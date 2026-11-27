@@ -94,6 +94,16 @@ final class AppState: ObservableObject {
 
     var focusedItem: ImageItem? { images.first { $0.id == focused } }
 
+    /// The current source's name, for the window title.
+    var sourceTitle: String {
+        switch sidebar {
+        case .folder(let id): return folders.first { $0.id == id }?.displayName ?? "Folder"
+        case .collection(let id): return collections.first { $0.id == id }?.name ?? "Collection"
+        case .keyword(let id): return keywords.first { $0.id == id }?.name ?? "Keyword"
+        default: return "All Photographs"
+        }
+    }
+
     func reload() {
         guard let core else { return }
         var q = Query(minRating: minRating)
@@ -359,9 +369,18 @@ final class AppState: ObservableObject {
         case "7": toggleLabel("yellow")
         case "8": toggleLabel("green")
         case "9": toggleLabel("blue")
+        // Mode keys switch instantly: keyboard actions never animate.
+        case "g": mode = .grid
+        case "d": enterDevelop()
         default: return false
         }
         return true
+    }
+
+    /// Develop needs a photo: use the focused one, else the first shown.
+    func enterDevelop() {
+        if focused == nil, let first = images.first { select(first.id) }
+        if focused != nil { mode = .loupe }
     }
 
     // MARK: import

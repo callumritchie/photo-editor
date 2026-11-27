@@ -54,11 +54,14 @@ struct PhotoEditorApp: App {
     @StateObject private var state = AppState()
 
     var body: some Scene {
-        WindowGroup("Photo Editor") {
+        WindowGroup("Fixer") {
             ContentView()
                 .environmentObject(state)
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 980, minHeight: 620)
+                .preferredColorScheme(.dark)
+                .tint(FX.C.accent)
         }
+        .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(after: .newItem) {
                 Button("Import Photos…") { state.showImport = true }
@@ -68,6 +71,12 @@ struct PhotoEditorApp: App {
                 Button("Export…") { state.showExport = true }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(state.exportTargets.isEmpty)
+            }
+            CommandGroup(after: .toolbar) {
+                Button("Larger Thumbnails") { state.thumbSize = min(360, state.thumbSize + 40) }
+                    .keyboardShortcut("=", modifiers: .command)
+                Button("Smaller Thumbnails") { state.thumbSize = max(100, state.thumbSize - 40) }
+                    .keyboardShortcut("-", modifiers: .command)
             }
             CommandGroup(replacing: .undoRedo) {
                 Button("Undo Edit") { state.undo() }.keyboardShortcut("z", modifiers: .command)
@@ -116,49 +125,28 @@ struct ContentView: View {
                     GridView()
                 }
             }
+            .background(FX.C.canvas)
             .toolbar {
-                ToolbarItemGroup {
-                    Picker("Rating", selection: $state.minRating) {
-                        Text("All").tag(0)
-                        ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0) + "+").tag($0) }
+                ToolbarItem(placement: .navigation) { titleBlock }
+                ToolbarItem(placement: .principal) {
+                    ModeSwitcher(mode: Binding(get: { state.mode },
+                                               set: { $0 == .loupe ? state.enterDevelop() : (state.mode = .grid) }),
+                                 canDevelop: !state.images.isEmpty)
+                }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if state.mode == .grid { libraryTools }
+                    ControlCapsule {
+                        FXIconButton(systemImage: "tag", label: "Keywords", shortcut: "⌘K", on: state.showKeywords, small: true) { state.showKeywords.toggle() }
+                        FXIconButton(systemImage: "square.and.arrow.down", label: "Import", shortcut: "⇧⌘I", small: true) { state.showImport = true }
                     }
-                    .frame(width: 110)
-                    Menu {
-                        Picker("Flag", selection: $state.flagFilter) {
-                            Text("Any flag").tag(Int?.none)
-                            Text("Picked").tag(Int?.some(1))
-                            Text("Unflagged").tag(Int?.some(0))
-                            Text("Rejected").tag(Int?.some(-1))
-                        }
-                        Picker("Colour label", selection: $state.labelFilter) {
-                            Text("Any label").tag(String?.none)
-                            ForEach(["red", "yellow", "green", "blue", "purple"], id: \.self) { Text($0.capitalized).tag(String?.some($0)) }
-                        }
-                        Divider()
-                        Button("Clear Filters") { state.flagFilter = nil; state.labelFilter = nil; state.minRating = 0; state.searchText = "" }
-                    } label: {
-                        Label("Filter", systemImage: state.flagFilter != nil || state.labelFilter != nil
-                              ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                    }
-                    Menu {
-                        Picker("Sort by", selection: $state.sort) {
-                            Text("Capture Time").tag("captureTime")
-                            Text("File Name").tag("fileName")
-                            Text("Rating").tag("rating")
-                            Text("Import Order").tag("imported")
-                        }
-                        Toggle("Descending", isOn: $state.descending)
-                        Divider()
-                        Toggle("Collapse Stacks", isOn: $state.collapseStacks)
-                    } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }
-                    Slider(value: $state.thumbSize, in: 100...360).frame(width: 120)
-                    Button { state.showKeywords.toggle() } label: { Label("Keywords", systemImage: "tag") }
-                        .help("Keywords of the selected photos (⌘K)")
-                    Button { state.showImport = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
-                    Button { state.showExport = true } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                    Button { state.showExport = true } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                        .buttonStyle(FXButtonStyle(kind: .primary))
                         .disabled(state.exportTargets.isEmpty)
+                        .help("Export the selected photos (⇧⌘E)")
                 }
             }
+            .toolbarBackground(FX.C.canvas, for: .windowToolbar)
+            .background(HiddenWindowTitle())
         }
         .onChange(of: state.sidebar) { state.reload() }
         .onChange(of: state.minRating) { state.reload() }
@@ -192,6 +180,32 @@ struct ContentView: View {
         .alert("Presets Imported", isPresented: .constant(state.presetImportNote != nil)) {
             Button("OK") { state.presetImportNote = nil }
         } message: { Text(state.presetImportNote ?? "") }
+    }
+
+    /// Where am I: the photo in Develop, the source in Library (count in its own slot).
+    @ViewBuilder private var titleBlock: some View {
+        if state.mode == .loupe, let item = state.focusedItem {
+            let i = (state.images.firstIndex { $0.id == item.id } ?? 0) + 1
+            WindowTitle(name: item.displayName, source: state.sourceTitle, count: "\(i) of \(state.images.count.formatted())")
+        } else {
+            WindowTitle(name: state.sourceTitle, source: "\(state.images.count.formatted()) photos",
+                        count: state.selection.count > 1 ? "\(state.selection.count) selected" : nil)
+        }
+    }
+
+    /// Library-only toolbar tools (filters, sort, thumbnail size).
+    @ViewBuilder var libraryTools: some View {
+            Menu {
+                Picker("Sort by", selection: $state.sort) {
+                    Text("Capture Time").tag("captureTime")
+                    Text("File Name").tag("fileName")
+                    Text("Rating").tag("rating")
+                    Text("Import Order").tag("imported")
+                }
+                Toggle("Descending", isOn: $state.descending)
+                Divider()
+                Toggle("Collapse Stacks", isOn: $state.collapseStacks)
+            } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }
     }
 }
 
@@ -270,10 +284,10 @@ struct GridView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: state.thumbSize, maximum: state.thumbSize * 1.4), spacing: 10)],
-                          spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: state.thumbSize, maximum: state.thumbSize * 1.4), spacing: FX.S.s4)],
+                          spacing: FX.S.s4) {
                     ForEach(state.images) { item in
-                        ThumbCell(item: item, selected: state.selection.contains(item.id) || state.focused == item.id)
+                        ThumbCell(item: item, selected: state.selection.contains(item.id))
                             .id(item.id)
                             .onTapGesture(count: 2) { state.select(item.id); state.mode = .loupe }
                             .onTapGesture {
@@ -282,19 +296,15 @@ struct GridView: View {
                             }
                     }
                 }
-                .padding(12)
+                .padding(FX.S.s4)
             }
+            .background(FX.C.canvas)
             .overlay {
                 if state.images.isEmpty && state.importProgress == nil {
-                    ContentUnavailableView {
-                        Label("No Photos", systemImage: "photo.stack")
-                    } description: {
-                        Text("Import a folder of photos to get started.")
-                    } actions: {
-                        Button("Import Photos…") { state.showImport = true }
-                    }
+                    EmptyLibraryView { state.showImport = true }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) { FilterBar() }
             .focusable()
             .focused($focused)
             .focusEffectDisabled()
@@ -324,40 +334,51 @@ struct ThumbCell: View {
     let item: ImageItem
     let selected: Bool
     @State private var image: NSImage?
+    @State private var hovering = false
+
+    private var isFocused: Bool { state.focused == item.id }
+    private var rejected: Bool { item.flag == "rejected" }
 
     var body: some View {
         VStack(spacing: 4) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .controlBackgroundColor))
                 if let image {
-                    Image(nsImage: image).resizable().scaledToFit().padding(6)
-                        .opacity(item.flag == "rejected" ? 0.35 : 1)
+                    Image(nsImage: image).resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: FX.R.xs))
+                        .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                        .opacity(rejected ? 0.32 : 1)
+                        .saturation(rejected ? 0.2 : 1)
                 } else {
                     ProgressView().controlSize(.small)
                 }
             }
-            .frame(height: state.thumbSize * 0.78)
-            .overlay(alignment: .topLeading) {
-                if item.flag == "picked" {
-                    Image(systemName: "flag.fill").foregroundStyle(.white).padding(6)
-                } else if item.flag == "rejected" {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.red).padding(6)
-                }
+            .frame(maxWidth: .infinity)
+            .frame(height: state.thumbSize * 0.72)
+            .overlay(alignment: .topLeading) { FlagBadge(flag: item.flag).padding(4) }
+            .overlay(alignment: .bottomLeading) { ThumbBadges(item: item).padding(4) }
+            HStack(spacing: 6) {
+                LabelDot(label: item.label)
+                Text(middleTruncated(item.displayName, max: 30))
+                    .font(FX.T.caption)
+                    .foregroundStyle(FX.C.textTertiary)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                // Unrated photos show no stars until hover or focus (audit 9).
+                if item.rating > 0 || hovering || isFocused { RatingView(rating: item.rating) }
             }
-            HStack(spacing: 4) {
-                Text(String(repeating: "★", count: item.rating) + String(repeating: "·", count: 5 - item.rating))
-                    .font(.caption).foregroundStyle(item.rating > 0 ? .yellow : .secondary)
-                Spacer()
-                if let l = item.label { Circle().fill(labelColor(l)).frame(width: 9, height: 9) }
-            }
-            .padding(.horizontal, 4)
+            .frame(height: 18)
+            .padding(.horizontal, 2)
         }
-        .padding(4)
-        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Color.accentColor.opacity(0.35) : .clear))
-        .overlay(alignment: .topTrailing) { ThumbBadges(item: item) }
+        .padding(EdgeInsets(top: 8, leading: 8, bottom: 4, trailing: 8))
+        .background(RoundedRectangle(cornerRadius: FX.R.md).fill(isFocused || hovering ? FX.C.surface3 : FX.C.surface2))
+        .overlay(RoundedRectangle(cornerRadius: FX.R.md)
+            .strokeBorder(FX.C.accent, lineWidth: isFocused ? 2 : (selected ? 1 : 0)))
+        .onHover { hovering = $0 }
         .contextMenu { PhotoContextMenu(item: item) }
         .draggable(String(item.id))
         .help("\(item.displayName)\n\(item.camera ?? "")  \(item.exposureSummary)")
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .task(id: "\(item.id)-\(state.thumbVersion[item.id, default: 0])") { image = await state.thumbnail(item.id) }
     }
 }
