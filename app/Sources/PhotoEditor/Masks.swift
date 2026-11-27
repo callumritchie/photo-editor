@@ -187,7 +187,7 @@ struct MaskPanel: View {
                     Button { model.deleteMask(i) } label: { Image(systemName: "trash") }.buttonStyle(.plain)
                 }
                 .padding(4)
-                .background(RoundedRectangle(cornerRadius: 5).fill(model.selectedMask == i ? Color.accentColor.opacity(0.25) : .clear))
+                .background(RoundedRectangle(cornerRadius: 5).fill(model.selectedMask == i ? FX.C.accentSubtle : .clear))
                 .contentShape(Rectangle())
                 .onTapGesture { model.selectedMask = model.selectedMask == i ? nil : i; model.activeComponent = 0 }
             }
@@ -224,7 +224,7 @@ struct MaskPanel: View {
             }
             .controlSize(.small)
             .padding(3)
-            .background(RoundedRectangle(cornerRadius: 4).stroke(model.activeComponent == k ? Color.accentColor : .clear))
+            .background(RoundedRectangle(cornerRadius: 4).stroke(model.activeComponent == k ? FX.C.accent : .clear))
             .contentShape(Rectangle())
             .onTapGesture { model.activeComponent = k }
             if model.activeComponent == k { shapeControls(i, k, c.shape) }

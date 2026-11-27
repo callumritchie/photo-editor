@@ -400,10 +400,22 @@ struct LoupeView: View {
 
     var body: some View {
         if let model = state.developSession() {
-            HStack(spacing: 0) {
+            let inset = FX.S.panelInset
+            ZStack(alignment: .topTrailing) {
+                FX.C.canvas
+                // The photo is padded clear of both panels: glass never covers the image.
                 LoupeImage(model: model)
-                Divider()
+                    .padding(.trailing, FX.S.inspectorWidth + inset * 2)
+                    .padding(.bottom, FX.S.dockHeight + inset * 2)
                 DevelopPanel(model: model)
+                    .frame(width: FX.S.inspectorWidth)
+                    .fxPanel()
+                    .padding(inset)
+                FilmstripDock()
+                    .padding(.leading, inset)
+                    .padding(.trailing, FX.S.inspectorWidth + inset * 2)
+                    .padding(.bottom, inset)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .id(model.item.id)
         }
@@ -419,7 +431,7 @@ struct LoupeImage: View {
     var body: some View {
         let item = model.item
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.92)
+            FX.C.canvas
             Group {
                 if model.zoomed && !model.cropping && !model.maskEditing && model.image != nil {
                     ZoomView(model: model).padding(.bottom, 36)
@@ -454,23 +466,22 @@ struct LoupeImage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 12) {
-                Text(item.displayName).bold().lineLimit(1)
                 Text([item.camera ?? "", item.exposureSummary].filter { !$0.isEmpty }.joined(separator: "  ·  "))
-                    .lineLimit(1).truncationMode(.tail).foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 8)
-                Text(String(repeating: "★", count: currentRating)).foregroundStyle(.yellow)
-                if model.zoomed { Text("1:1").font(.caption.bold()).foregroundStyle(.yellow) }
+                if currentRating > 0 { RatingView(rating: currentRating) }
+                if model.zoomed { Text("1:1").font(FX.T.micro).foregroundStyle(FX.C.accent) }
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(FX.T.value).foregroundStyle(FX.C.textTertiary)
                         .help("Preview renderer: \(Core.rendererName)")
                 }
                 if model.loading { ProgressView().controlSize(.small) }
             }
-            .font(.callout)
-            .foregroundStyle(.white)
-            .padding(10)
-            .background(.black.opacity(0.55))
+            .font(FX.T.caption)
+            .foregroundStyle(FX.C.textSecondary)
+            .padding(.horizontal, FX.S.s4)
+            .padding(.vertical, 8)
         }
         .focusable()
         .focused($focused)

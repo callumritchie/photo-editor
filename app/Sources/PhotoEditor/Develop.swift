@@ -234,45 +234,93 @@ struct DevelopPanel: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                header
-                section("White Balance") { whiteBalance }
-                collapsible("Masks") { MaskPanel(model: model) }
-                ForEach(sectionNames, id: \.self) { name in
-                    let params = schema.params.filter { $0.section == name }
-                    if params.allSatisfy({ $0.when == nil || $0.when == model.settings.treatment }) {
-                        collapsible(name) { paramSection(name, params) }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    HistogramView(image: model.image, exif: exif)
+                    header
+                    collapsible("White Balance", modified: model.settings.whiteBalance.mode != "asShot",
+                                onReset: { model.setWhiteBalanceMode("asShot") }) { whiteBalance }
+                    collapsible("Masks", modified: !model.settings.masks.isEmpty) { MaskPanel(model: model) }
+                        .id("Masks")
+                    ForEach(sectionNames, id: \.self) { name in
+                        let params = schema.params.filter { $0.section == name }
+                        if params.allSatisfy({ $0.when == nil || $0.when == model.settings.treatment }) {
+                            collapsible(name, modified: isModified(params), onReset: { reset(name, params) }) {
+                                paramSection(name, params)
+                            }
+                        }
                     }
+                    collapsible("Presets") { presets }
+                    collapsible("Snapshots") { snapshots }
+                    collapsible("History") { history }
                 }
-                section("Presets") { presets }
-                section("Snapshots") { snapshots }
-                section("History") { history }
+                .padding(.bottom, FX.S.s3)
             }
-            .padding(12)
+            .scrollIndicators(.never)
+            // Selecting a mask opens its section and brings it into view (audit 5).
+            .onChange(of: model.selectedMask) { _, m in
+                guard m != nil else { return }
+                expanded.insert("Masks")
+                proxy.scrollTo("Masks", anchor: .top)
+            }
+            .onAppear { if model.selectedMask != nil { expanded.insert("Masks") } }
         }
-        .frame(width: 300)
-        .background(Color(nsColor: .windowBackgroundColor))
         .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
         .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
     }
 
+    /// ISO · focal length · aperture · shutter, in the value style.
+    private var exif: [String] {
+        let i = model.item
+        var out: [String] = []
+        if let iso = i.iso { out.append("ISO \(iso)") }
+        if let f = i.focalLength { out.append(String(format: "%.0f\u{2009}mm", f)) }
+        if let n = i.fNumber { out.append(String(format: "f/%g", (n * 10).rounded() / 10)) }
+        if let t = i.exposureTime { out.append(t >= 1 ? String(format: "%.1f\u{2009}s", t) : "1/\(Int((1 / t).rounded()))\u{2009}s") }
+        return out.isEmpty ? ["No EXIF"] : out
+    }
+
     private var header: some View {
-        HStack {
-            Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                .disabled(!(model.state?.canUndo ?? false)).help("Undo (⌘Z)")
-            Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }
-                .disabled(!(model.state?.canRedo ?? false)).help("Redo (⇧⌘Z)")
-            Button("Reset") { model.reset() }.disabled(!(model.state?.edited ?? false))
+        HStack(spacing: 2) {
+            FXIconButton(systemImage: "arrow.uturn.backward", label: "Undo", shortcut: "⌘Z", small: true) { model.undo() }
+                .disabled(!(model.state?.canUndo ?? false))
+            FXIconButton(systemImage: "arrow.uturn.forward", label: "Redo", shortcut: "⇧⌘Z", small: true) { model.redo() }
+                .disabled(!(model.state?.canRedo ?? false))
             Spacer()
-            Menu("Settings") {
+            Menu {
                 Button("Copy Settings") { app.copiedSettings = model.settings }
                 Button("Paste Settings") { app.pasteSettings() }.disabled(app.copiedSettings == nil)
                 Button("Sync to Selected Photos") { app.syncSettings(from: model.settings) }
                     .disabled(app.selection.count < 2)
+            } label: {
+                Text("Settings").font(.system(size: 11, weight: .medium)).foregroundStyle(FX.C.textSecondary)
             }
+            .menuStyle(.borderlessButton)
             .fixedSize()
+            Button("Reset All") { model.reset() }
+                .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                .disabled(!(model.state?.edited ?? false))
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+    }
+
+    private func isModified(_ params: [ParamSpec]) -> Bool {
+        params.contains { abs((model.settings.number($0.key) ?? $0.default) - $0.default) > $0.step / 2 }
+    }
+
+    private func reset(_ name: String, _ params: [ParamSpec]) {
+        for p in params { binding(p).wrappedValue = p.default }
+        model.commit(label: "Reset \(displayTitle(name))")
+    }
+
+    /// Sentence case and British spelling for schema section names ("Color Mixer" → "Colour mixer").
+    private func displayTitle(_ s: String) -> String {
+        let words = s.replacingOccurrences(of: "Color", with: "Colour").split(separator: " ")
+        return words.enumerated().map { i, w in
+            i == 0 || w.allSatisfy(\.isUppercase) ? String(w) : w.lowercased()
+        }.joined(separator: " ")
     }
 
     @ViewBuilder private var whiteBalance: some View {
@@ -293,7 +341,7 @@ struct DevelopPanel: View {
 
     @ViewBuilder private var presets: some View {
         if app.presets.isEmpty {
-            Text("No presets yet").font(.caption).foregroundStyle(.secondary)
+            Text("No presets yet").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
         }
         ForEach(app.presets) { p in
             Button { model.applyPreset(p.id, amount: app.presetAmount) } label: {
@@ -348,7 +396,7 @@ struct DevelopPanel: View {
 
     @ViewBuilder private var history: some View {
         let steps = (model.state?.history ?? []).reversed()
-        if steps.isEmpty { Text("No edits yet").font(.caption).foregroundStyle(.secondary) }
+        if steps.isEmpty { Text("No edits yet").font(FX.T.caption).foregroundStyle(FX.C.textTertiary) }
         ForEach(Array(steps)) { step in
             Button { model.goTo(step.id) } label: {
                 HStack {
@@ -356,7 +404,8 @@ struct DevelopPanel: View {
                     Spacer()
                     if step.id == model.state?.currentStep { Image(systemName: "checkmark").font(.caption) }
                 }
-                .foregroundStyle(step.id == model.state?.currentStep ? Color.accentColor : .primary)
+                .font(FX.T.label)
+                .foregroundStyle(step.id == model.state?.currentStep ? FX.C.accent : FX.C.textSecondary)
             }
             .buttonStyle(.plain)
         }
@@ -422,25 +471,12 @@ struct DevelopPanel: View {
         }
     }
 
-    private func collapsible<C: View>(_ title: String, @ViewBuilder content: @escaping () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            DisclosureGroup(isExpanded: Binding(
-                get: { expanded.contains(title) },
-                set: { if $0 { expanded.insert(title) } else { expanded.remove(title) } })) {
-                VStack(alignment: .leading, spacing: 8) { content() }.padding(.top, 6)
-            } label: {
-                Text(title).font(.headline)
-            }
-            Divider()
-        }
-    }
-
-    private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline)
-            content()
-            Divider()
-        }
+    private func collapsible<C: View>(_ title: String, modified: Bool = false, onReset: (() -> Void)? = nil,
+                                      @ViewBuilder content: @escaping () -> C) -> some View {
+        PanelSection(title: displayTitle(title),
+                     isExpanded: Binding(get: { expanded.contains(title) },
+                                         set: { if $0 { expanded.insert(title) } else { expanded.remove(title) } }),
+                     isModified: modified, onReset: onReset, content: content)
     }
 
     private func binding(_ p: ParamSpec) -> Binding<Double> {
