@@ -348,7 +348,8 @@ struct ParamSlider: View {
     private var formatted: String {
         if spec.key == "temperature" && isWhiteBalance { return "\(Int(value.rounded()))\u{2009}K" }
         if spec.hue { return "\(Int(value.rounded()))°" }
-        let s = String(format: spec.min >= 0 ? "%.\(spec.precision)f" : "%+.\(spec.precision)f", value)
+        let signed = spec.min < 0 && abs(value) >= spec.step / 2  // zero carries no sign
+        let s = String(format: signed ? "%+.\(spec.precision)f" : "%.\(spec.precision)f", signed ? value : abs(value))
         return s.replacingOccurrences(of: "-", with: "\u{2212}")
     }
 
@@ -479,6 +480,9 @@ struct HistogramView: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     clipMarks(lo: bins.clipLo, hi: bins.clipHi)
+                } else {
+                    Text("Histogram appears when the preview is ready")
+                        .font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
                 }
             }
             .frame(height: 76)
