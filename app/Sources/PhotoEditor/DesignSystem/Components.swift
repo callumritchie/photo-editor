@@ -530,3 +530,58 @@ struct HistogramView: View {
         return (norm(r), norm(g), norm(b), (r[0] + g[0] + b[0]) / (3 * n) > 0.01, (r[63] + g[63] + b[63]) / (3 * n) > 0.01)
     }
 }
+
+// MARK: - Window chrome
+
+/// Hides the system window title (macOS 14 has no `.toolbar(removing: .title)`); `WindowTitle` replaces it.
+struct HiddenWindowTitle: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.titleVisibility = .hidden
+        }
+    }
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+// MARK: - Brand
+
+/// The Fixer mark: a safelight, lit above the line and latent below it.
+struct FixerMark: View {
+    var size: CGFloat = 48
+    var body: some View {
+        Canvas { ctx, s in
+            let r = s.width * 26 / 64, cx = s.width / 2, gap = s.width * 2 / 64
+            var top = Path(); top.addArc(center: CGPoint(x: cx, y: s.height / 2 - gap), radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false); top.closeSubpath()
+            var bottom = Path(); bottom.addArc(center: CGPoint(x: cx, y: s.height / 2 + gap), radius: r, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false); bottom.closeSubpath()
+            ctx.fill(top, with: .color(FX.C.accent))
+            ctx.fill(bottom, with: .color(Color(hex: 0x5A5A62)))
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel("Fixer")
+    }
+}
+
+/// First run / empty library: one headline, what Fixer does with your files, one primary action.
+struct EmptyLibraryView: View {
+    let onImport: () -> Void
+    var body: some View {
+        VStack(spacing: FX.S.s4) {
+            FixerMark(size: 48)
+            Text("Import your first photos").font(FX.T.display).foregroundStyle(FX.C.textPrimary)
+            Text("Fixer keeps your originals where they are and stores every edit as instructions, so nothing you do here changes the files on disk.")
+                .font(FX.T.body).foregroundStyle(FX.C.textSecondary).multilineTextAlignment(.center)
+            VStack(spacing: FX.S.s2) {
+                Button(action: onImport) { Label("Import Photos…", systemImage: "square.and.arrow.down") }
+                    .buttonStyle(FXButtonStyle(kind: .primary))
+                Text("or drop a folder or a memory card here · ⇧⌘I").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(FX.S.s6)
+            .overlay(RoundedRectangle(cornerRadius: FX.R.lg).strokeBorder(FX.C.borderDefault, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        }
+        .frame(maxWidth: 420)
+        .padding(FX.S.s8)
+    }
+}

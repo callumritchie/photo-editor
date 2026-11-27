@@ -375,25 +375,17 @@ struct ThumbBadges: View {
     var body: some View {
         HStack(spacing: 4) {
             if item.masterId != nil {
-                Image(systemName: "doc.on.doc").help(item.copyName ?? "Virtual copy")
+                PhotoBadge { Image(systemName: "doc.on.doc") }.help(item.copyName ?? "Virtual copy")
             }
             if item.stackId != nil && item.stackPosition == 0 {
                 Button { state.toggleStack(item) } label: {
-                    HStack(spacing: 2) {
-                        Image(systemName: "square.stack.3d.up")
-                        Text("\(item.stackSize)").monospacedDigit()
-                    }
+                    PhotoBadge { Image(systemName: "square.stack.3d.up"); Text("\(item.stackSize)").monospacedDigit() }
                 }
                 .buttonStyle(.plain)
                 .help(item.stackCollapsed ? "Expand stack" : "Collapse stack")
             } else if item.stackId != nil {
-                Text("\(item.stackPosition.map { $0 + 1 } ?? 0)/\(item.stackSize)").monospacedDigit()
+                PhotoBadge { Text("\(item.stackPosition.map { $0 + 1 } ?? 0)/\(item.stackSize)").monospacedDigit() }
             }
         }
-        .font(.caption2)
-        .padding(.horizontal, 5).padding(.vertical, 2)
-        .background(.black.opacity(item.masterId != nil || item.stackId != nil ? 0.55 : 0), in: Capsule())
-        .foregroundStyle(.white)
-        .padding(6)
     }
 }
