@@ -61,3 +61,14 @@ Severity: **H** breaks a task or misleads, **M** is friction, **L** is polish. E
 8. Crop inspector (14)
 9. Sidebar, empty state, toasts (15–17)
 10. Motion pass (18)
+
+## Direction decision (2026-11-27)
+After five direction boards and a four-variant live prototype (Booth, Floating, Monochrome, Hairline), **Floating** was chosen:
+- glass inspector, sidebar and filmstrip dock over a flat neutral backdrop (`#161618`), never over the photo;
+- pill controls, sentence-case sections and a safelight-amber accent;
+- a solid fallback when Reduce Transparency is on.
+
+Tokens are in `tokens.json`. The prototype's worst-case pass added three rules:
+- middle-truncate file names;
+- give the photo count its own slot in the title;
+- fade the filmstrip's trailing edge.
