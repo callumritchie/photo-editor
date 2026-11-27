@@ -466,41 +466,6 @@ struct DevelopPanel: View {
     }
 }
 
-/// Labelled slider: live updates while dragging, one commit when released; double-click label to reset.
-struct ParamSlider: View {
-    let spec: ParamSpec
-    @Binding var value: Double
-    let onCommit: () -> Void
-
-    private var formatted: String {
-        if spec.key == "temperature" && spec.group == "whiteBalance" { return "\(Int(value.rounded())) K" }
-        if spec.hue { return "\(Int(value.rounded()))°" }
-        return String(format: spec.min >= 0 ? "%.\(spec.precision)f" : "%+.\(spec.precision)f", value)
-    }
-
-    var body: some View {
-        VStack(spacing: 2) {
-            HStack {
-                Text(spec.label)
-                    .onTapGesture(count: 2) { value = spec.default; onCommit() }
-                    .help("Double-click to reset")
-                Spacer()
-                if spec.hue {
-                    Circle().fill(Color(hue: value / 360, saturation: 0.75, brightness: 0.9)).frame(width: 10, height: 10)
-                }
-                Text(formatted).monospacedDigit().foregroundStyle(.secondary)
-            }
-            .font(.callout)
-            // Rounded in the binding: a stepped Slider draws one tick mark per step.
-            Slider(value: Binding(get: { value }, set: { value = ($0 / spec.step).rounded() * spec.step }),
-                   in: spec.min...spec.max) { editing in
-                if !editing { onCommit() }
-            }
-            .controlSize(.small)
-        }
-    }
-}
-
 /// Save a new preset from the photo's settings, or edit an existing one (`editing`).
 struct SavePresetSheet: View {
     @EnvironmentObject var app: AppState
