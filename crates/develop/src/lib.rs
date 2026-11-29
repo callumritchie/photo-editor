@@ -112,7 +112,13 @@ impl Group {
             Group::Shadows => &["shadows"],
             Group::Whites => &["whites"],
             Group::Blacks => &["blacks"],
-            Group::ToneCurve => &["toneCurve"],
+            Group::ToneCurve => &[
+                "toneCurve",
+                "parametric",
+                "toneCurveRed",
+                "toneCurveGreen",
+                "toneCurveBlue",
+            ],
             Group::Presence => &["texture", "clarity", "dehaze"],
             Group::Color => &["vibrance", "saturation"],
             Group::ColorMixer => &["hsl"],
@@ -315,6 +321,41 @@ fn build_params() -> Vec<ParamSpec> {
         spec("vibrance", "Vibrance", Group::Color, "Presence"),
         spec("saturation", "Saturation", Group::Color, "Presence"),
     ];
+    // Region curve (drawn by the app inside its Tone Curve panel).
+    for (key, label) in [
+        ("shadows", "Shadows"),
+        ("darks", "Darks"),
+        ("lights", "Lights"),
+        ("highlights", "Highlights"),
+    ] {
+        v.push(ParamSpec {
+            subsection: Some("Region"),
+            ..spec(
+                format!("parametric.{key}"),
+                label,
+                Group::ToneCurve,
+                "Tone Curve",
+            )
+        });
+    }
+    for (key, label, default) in [
+        ("shadowSplit", "Shadow Split", 25.0),
+        ("midtoneSplit", "Midtone Split", 50.0),
+        ("highlightSplit", "Highlight Split", 75.0),
+    ] {
+        v.push(ParamSpec {
+            subsection: Some("Region"),
+            min: 5.0,
+            max: 95.0,
+            default,
+            ..spec(
+                format!("parametric.{key}"),
+                label,
+                Group::ToneCurve,
+                "Tone Curve",
+            )
+        });
+    }
     for (field, sub) in [
         ("hue", "Hue"),
         ("saturation", "Saturation"),

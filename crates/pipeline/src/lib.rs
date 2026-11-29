@@ -29,8 +29,8 @@ pub mod tone;
 pub mod wb;
 
 pub use settings::{
-    Crop, Demosaic, GradeWheel, Grading, Grain, Hsl, LensCorrection, NoiseReduction, ProfileMode,
-    Settings, Sharpening, Transform, Treatment, Vignette, WhiteBalance, HUE_BANDS, PROCESS_VERSION,
+    Crop, Demosaic, GradeWheel, Grading, Grain, Hsl, LensCorrection, NoiseReduction,
+    ParametricCurve, ProfileMode, Settings, Sharpening, Transform, Treatment, Vignette, WhiteBalance, HUE_BANDS, PROCESS_VERSION,
 };
 
 pub use pe_colour::ColorSpace;
@@ -567,10 +567,8 @@ pub fn sample_point(
     let luma: f32 = looked.iter().zip(REC2020_LUMA).map(|(v, k)| v * k).sum();
     let curve_input = pe_colour::srgb_encode(luma.clamp(0.0, 1.0)) * 255.0;
     let mut d = looked;
-    if let Some(cv) = tone::CurveLut::new(&s.tone_curve) {
-        for v in &mut d {
-            *v = pe_colour::srgb_decode(cv.apply(pe_colour::srgb_encode(v.clamp(0.0, 1.0))));
-        }
+    if let Some(cv) = tone::CurveSet::new(&s) {
+        cv.apply_linear(&mut d);
     }
     let to_srgb = ColorSpace::Srgb.from_space(&REC2020_TO_XYZ_D65);
     let lin = tone::gamut_map(apply(&to_srgb, d), ColorSpace::Srgb.luma());
@@ -689,8 +687,8 @@ fn render_display_in(
     let params = tone::ToneParams::new(settings.contrast, settings.whites, settings.blacks)
         .with_rendered(frame.rendered);
     let look_params = look::LookParams::new(&settings);
-    // The point curve is defined on sRGB-encoded display values, independent of the output space.
-    let curve = tone::CurveLut::new(&settings.tone_curve);
+    // The tone curves are defined on sRGB-encoded display values, independent of the output space.
+    let curve = tone::CurveSet::new(&settings);
     data.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
         for (x, px) in row.chunks_mut(3).enumerate() {
             let mut c = [px[0], px[1], px[2]];
@@ -734,10 +732,7 @@ fn render_display_in(
                 d = mp.apply_saturation(d, &values);
             }
             if let Some(cv) = &curve {
-                for v in &mut d {
-                    *v =
-                        pe_colour::srgb_decode(cv.apply(pe_colour::srgb_encode(v.clamp(0.0, 1.0))));
-                }
+                cv.apply_linear(&mut d);
             }
             px.copy_from_slice(&d);
         }
