@@ -62,7 +62,10 @@ struct PhotoEditorApp: App {
 
     var body: some Scene {
         WindowGroup("Fixer") {
-            ContentView()
+            Group {
+                if ProcessInfo.processInfo.environment["PE_GALLERY"] != nil { GalleryView() }
+                else { ContentView() }
+            }
                 .environmentObject(state)
                 .frame(minWidth: 980, minHeight: 620)
                 .preferredColorScheme(.dark)
@@ -235,9 +238,9 @@ struct SidebarView: View {
             Section("Folders") {
                 ForEach(state.folders) { f in
                     HStack {
-                        Label(f.displayName, systemImage: "folder")
+                        Label { Text(f.displayName).lineLimit(1) } icon: { Image(systemName: "folder") }
                         Spacer()
-                        Text("\(f.imageCount)").foregroundStyle(.secondary).monospacedDigit()
+                        SidebarCount(value: Int64(f.imageCount))
                     }
                     .help(f.path)
                     .tag(SidebarItem.folder(f.id))
@@ -245,7 +248,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
-        .frame(minWidth: 220)
+        .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 320)
     }
 }
 

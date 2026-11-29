@@ -11,18 +11,27 @@ struct FloatingPanel: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let solid = reduceTransparency || DevFlags.reduceTransparency
+        let strong = contrast == .increased || DevFlags.increaseContrast
         content
             .background {
-                if reduceTransparency {
+                if solid {
                     shape.fill(FX.C.glassFallback)
                 } else {
                     shape.fill(.ultraThinMaterial).overlay(shape.fill(Color(hex: 0x2C2C30, opacity: 0.62)))
                 }
             }
             .clipShape(shape)
-            .overlay(shape.strokeBorder(contrast == .increased ? FX.C.borderStrong : FX.C.glassEdge, lineWidth: 1))
+            .overlay(shape.strokeBorder(strong ? FX.C.borderStrong : FX.C.glassEdge, lineWidth: 1))
             .shadow(color: .black.opacity(0.4), radius: 16, y: 12)
     }
+}
+
+/// Dev-only stand-ins for system accessibility settings (SwiftUI's values are read-only), so the
+/// fallbacks can be snapshotted without changing System Settings.
+enum DevFlags {
+    static let reduceTransparency = ProcessInfo.processInfo.environment["PE_REDUCE_TRANSPARENCY"] != nil
+    static let increaseContrast = ProcessInfo.processInfo.environment["PE_INCREASE_CONTRAST"] != nil
 }
 
 extension View {
@@ -286,6 +295,8 @@ struct PanelSection<Content: View>: View {
                         Text(title)
                             .font(FX.T.section)
                             .foregroundStyle(isExpanded || hovering ? FX.C.textPrimary : FX.C.textTertiary)
+                            .lineLimit(1).truncationMode(.tail)
+                            .help(title)
                         Spacer(minLength: 4)
                         if isModified { Circle().fill(FX.C.accent).frame(width: 6, height: 6).help("Edited") }
                     }
@@ -372,7 +383,7 @@ struct ParamSlider: View {
         .frame(height: 34)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { reset() }
-        .help("Double-click to reset · Option-drag for fine control")
+        .help("\(spec.label) · double-click to reset · Option-drag for fine control")
         .onHover { hovering = $0 }
         .focusable()
         .focused($focused)

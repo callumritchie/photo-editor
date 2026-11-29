@@ -72,3 +72,34 @@ Tokens are in `tokens.json`. The prototype's worst-case pass added three rules:
 - middle-truncate file names;
 - give the photo count its own slot in the title;
 - fade the filmstrip's trailing edge.
+
+## Status after the SwiftUI build (2026-11-29)
+All 19 findings are addressed. The after snapshots are in `after/`. The component gallery runs with `PE_GALLERY=1`; add `PE_GALLERY_WORST=1` for worst-case data.
+
+| # | Finding | Fix |
+|---|---------|-----|
+| 1 | Light chrome around photos | Dark scheme, flat neutral canvas `#161618` |
+| 2 | Invisible pick flag | Solid FlagBadge; rejects are muted, never red |
+| 3 | No mode switch, generic title | ModeSwitcher (G/D), WindowTitle with the source and a count slot |
+| 4 | Sliders fill from the left | ParamSlider: fill from zero, gradient tracks, Option for fine control, keys, VoiceOver |
+| 5 | Masks section collapsed | Auto-opens and scrolls on mask select; amber overlay |
+| 6 | Low density, no histogram | 34 pt rows, off-main histogram with EXIF |
+| 7 | Keyword leaf hidden | Leaf first, path on a second line truncated from the start |
+| 8 | Parent keywords show 0 | Subtree counts (may double-count photos tagged twice in one subtree) |
+| 9 | Rating dots and no filename | Stars hidden at 0 until hover; middle-truncated names |
+| 10 | Selection unclear | Amber ring, 2 pt on the focused photo |
+| 11 | Inconsistent badges | One PhotoBadge, bottom-left inside the photo |
+| 12 | Toolbar crowding | Filter bar; compact fallback; thumbnail size moved to ⌘= / ⌘− |
+| 13 | Unanchored history row | Quiet undo/redo, Settings menu, ghost Reset All |
+| 14 | Crop shows the full panel | Crop tool panel |
+| 15 | Sidebar polish | Tabular counts, tooltips, a leading emoji used as the icon, 232 pt |
+| 16 | Generic empty state | Branded first run; "No photos match" for filtered-empty |
+| 17 | Toasts | One Toast, single slot at the top centre |
+| 18 | No motion | Motion pass (see commit ac5cb28); keyboard actions never animate |
+| 19 | No brand | Fixer name, Safelight mark, AppIcon.icns |
+
+Also fixed:
+- missing-file warnings in the grid and Develop;
+- slider drag performance: median main-thread tick 16.5 → 8.3 ms. Measure it with `PE_PERF_DRAG`.
+
+Fallbacks can be checked with the `PE_REDUCE_TRANSPARENCY` and `PE_INCREASE_CONTRAST` dev flags.
