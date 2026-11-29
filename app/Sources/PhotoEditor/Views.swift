@@ -204,9 +204,8 @@ struct ContentView: View {
         .alert("Error", isPresented: .constant(state.errorMessage != nil)) {
             Button("OK") { state.errorMessage = nil }
         } message: { Text(state.errorMessage ?? "") }
-        .alert("Presets Imported", isPresented: .constant(state.presetImportNote != nil)) {
-            Button("OK") { state.presetImportNote = nil }
-        } message: { Text(state.presetImportNote ?? "") }
+        .sheet(item: Binding(get: { state.presetImport.flatMap { $0.isClean ? nil : $0 } },
+                             set: { if $0 == nil { state.presetImport = nil } })) { PresetImportSheet(result: $0) }
     }
 
     /// Where am I: the photo in Develop, the source in Library (count in its own slot).
