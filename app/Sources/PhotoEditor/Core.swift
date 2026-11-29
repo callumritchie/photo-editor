@@ -212,6 +212,21 @@ final class Core: @unchecked Sendable {
 
     static func imageFromRGBA(_ p: UnsafeMutablePointer<UInt8>, _ w: Int, _ h: Int) -> NSImage? { makeImage(p, w, h) }
 
+    /// The develop preview, already colour-converted to the display's space in native BGRA. Core Animation
+    /// then uses it as-is; an sRGB image made it convert every frame on the main thread at commit
+    /// (about a third of main-thread time while dragging a slider). Call off the main thread.
+    static func displayImageFromRGBA(_ p: UnsafeMutablePointer<UInt8>, _ w: Int, _ h: Int) -> NSImage? {
+        guard let src = makeImage(p, w, h)?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: DisplayColor.space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return nil }
+        ctx.interpolationQuality = .none
+        ctx.draw(src, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let out = ctx.makeImage() else { return nil }
+        return NSImage(cgImage: out, size: NSSize(width: w, height: h))
+    }
+
     private static func makeImage(_ p: UnsafeMutablePointer<UInt8>, _ w: Int, _ h: Int) -> NSImage? {
         let data = Data(bytes: p, count: w * h * 4) as CFData
         guard let provider = CGDataProvider(data: data),

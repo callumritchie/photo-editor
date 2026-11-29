@@ -291,6 +291,6 @@ final class PreviewImage: @unchecked Sendable {
         var w: UInt32 = 0, h: UInt32 = 0
         guard let p = pe_image_render(handle, settings.json, &w, &h) else { return nil }
         defer { pe_bytes_free(p, Int(w) * Int(h) * 4) }
-        return Core.imageFromRGBA(p, Int(w), Int(h))
+        return Core.displayImageFromRGBA(p, Int(w), Int(h))
     }
 }
