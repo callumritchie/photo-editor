@@ -157,6 +157,30 @@ final class DevelopModel: ObservableObject {
         }
     }
 
+    /// Perf harness (dev only): PE_PERF_DRAG=n moves Exposure n times at 120 Hz like a fast drag and writes
+    /// main-thread tick lateness (ms) to PE_PERF_OUT. Late ticks mean view updates overran the frame budget.
+    func perfDragIfRequested() {
+        let env = ProcessInfo.processInfo.environment
+        guard let n = Int(env["PE_PERF_DRAG"] ?? ""), let out = env["PE_PERF_OUT"] else { return }
+        var i = 0, last = Date(), gaps: [Double] = []
+        Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { t in
+            MainActor.assumeIsolated {
+                let now = Date(); gaps.append(now.timeIntervalSince(last) * 1000); last = now
+                self.settings.setNumber("exposure", sin(Double(i) / 20) * 2)
+                self.requestRender()
+                i += 1
+                if i >= n {
+                    t.invalidate()
+                    let g = gaps.dropFirst().sorted()
+                    let p = { (q: Double) in g[min(g.count - 1, Int(Double(g.count) * q))] }
+                    let line = String(format: "ticks %d mean %.2f p50 %.2f p95 %.2f max %.2f over16.7 %d\n",
+                                      g.count, g.reduce(0, +) / Double(g.count), p(0.5), p(0.95), g.last ?? 0, g.filter { $0 > 16.7 }.count)
+                    try? line.write(toFile: out, atomically: true, encoding: .utf8)
+                }
+            }
+        }
+    }
+
     /// Commit the working settings as one history step (end of a gesture).
     func commit(label: String? = nil) {
         var cmd: [String: Any] = ["command": "set", "settings": settings.jsonObject]
@@ -312,7 +336,8 @@ struct DevelopPanel: View {
                         let params = schema.params.filter { $0.section == name }
                         if params.allSatisfy({ $0.when == nil || $0.when == model.settings.treatment }) {
                             collapsible(name, modified: isModified(params), onReset: { reset(name, params) }) {
-                                paramSection(name, params)
+                                // Skips re-evaluation unless this section's own values change (slider drag perf).
+                                Skippable(key: sectionKey(name, params)) { paramSection(name, params) }.equatable()
                             }
                         }
                     }
@@ -355,6 +380,19 @@ struct DevelopPanel: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+    }
+
+    /// Everything a parameter section reads, so an unchanged section can skip its body.
+    private func sectionKey(_ name: String, _ params: [ParamSpec]) -> [String] {
+        var k = params.map { "\($0.key)=\(model.settings.number($0.key) ?? $0.default)" }
+        k += schema.choices.filter { $0.section == name }.map { "\($0.key)=\(model.settings.string($0.key) ?? "")" }
+        k.append("tab=\(tabs[name] ?? "")")
+        k.append("treatment=\(model.settings.treatment)")
+        if name == "Geometry" {
+            k.append("crop=\(model.cropping)|\(model.cropAspect.label)|\(model.settings.crop == .full)|\(model.settings.cropAngle)")
+            k.append("lens=\(model.preview != nil)")
+        }
+        return k
     }
 
     private func isModified(_ params: [ParamSpec]) -> Bool {

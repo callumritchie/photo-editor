@@ -8,6 +8,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Needed when launched as a bare executable (e.g. `swift run`); harmless inside an .app bundle.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Previews are converted to the display's colour space on the render thread; keep it current.
+        DisplayColor.update()
+        for name in [NSApplication.didChangeScreenParametersNotification, NSWindow.didChangeScreenNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { DisplayColor.update() }
+            }
+        }
 
         // Development aid: PE_SNAPSHOT=/path/out.png renders the app's own window to a PNG after
         // PE_SNAPSHOT_DELAY seconds (default 6) and quits. Used for UI smoke tests; needs no permissions.
@@ -523,6 +530,7 @@ struct LoupeImage: View {
                 fallback = await Task.detached { Core.quickImage(path: path, orientation: o, longEdge: 2560) }.value ?? fallback
             }
             await model.load()
+            model.perfDragIfRequested()
         }
     }
 
