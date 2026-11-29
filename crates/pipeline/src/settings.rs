@@ -564,14 +564,23 @@ impl Settings {
             *v = v.clamp(-100.0, 100.0);
         }
         let pc = &mut self.parametric;
-        for v in [&mut pc.shadows, &mut pc.darks, &mut pc.lights, &mut pc.highlights] {
+        for v in [
+            &mut pc.shadows,
+            &mut pc.darks,
+            &mut pc.lights,
+            &mut pc.highlights,
+        ] {
             *v = v.clamp(-100.0, 100.0);
         }
         // Splits ordered, each band at least 5 % wide.
         const GAP: f32 = 5.0;
         pc.shadow_split = pc.shadow_split.clamp(GAP, 100.0 - 3.0 * GAP);
-        pc.midtone_split = pc.midtone_split.clamp(pc.shadow_split + GAP, 100.0 - 2.0 * GAP);
-        pc.highlight_split = pc.highlight_split.clamp(pc.midtone_split + GAP, 100.0 - GAP);
+        pc.midtone_split = pc
+            .midtone_split
+            .clamp(pc.shadow_split + GAP, 100.0 - 2.0 * GAP);
+        pc.highlight_split = pc
+            .highlight_split
+            .clamp(pc.midtone_split + GAP, 100.0 - GAP);
         self
     }
 }

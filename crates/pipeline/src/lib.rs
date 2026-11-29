@@ -30,7 +30,8 @@ pub mod wb;
 
 pub use settings::{
     Calibration, Crop, Demosaic, GradeWheel, Grading, Grain, Hsl, LensCorrection, NoiseReduction,
-    ParametricCurve, ProfileMode, Settings, Sharpening, Transform, Treatment, Vignette, WhiteBalance, HUE_BANDS, PROCESS_VERSION,
+    ParametricCurve, ProfileMode, Settings, Sharpening, Transform, Treatment, Vignette,
+    WhiteBalance, HUE_BANDS, PROCESS_VERSION,
 };
 
 pub use pe_colour::ColorSpace;

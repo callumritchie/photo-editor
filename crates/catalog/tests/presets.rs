@@ -356,7 +356,12 @@ fn xmp_region_curve_channel_curves_split_toning_and_profiles() {
     assert_eq!(s.tone_curve_blue.len(), 3);
     let g = &s.grading;
     assert_eq!(
-        (g.shadows.hue, g.shadows.saturation, g.highlights.hue, g.highlights.saturation),
+        (
+            g.shadows.hue,
+            g.shadows.saturation,
+            g.highlights.hue,
+            g.highlights.saturation
+        ),
         (240.0, 12.0, 45.0, 18.0)
     );
     assert_eq!((g.balance, g.blending), (5.0, 100.0));
