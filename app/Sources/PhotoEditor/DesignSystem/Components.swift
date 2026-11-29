@@ -501,7 +501,12 @@ struct HistogramView: View {
         }
         .padding(.horizontal, FX.S.s3)
         .padding(.top, FX.S.s3)
-        .task(id: image.map(ObjectIdentifier.init)) { bins = image.flatMap(Self.compute) }
+        .task(id: image.map(ObjectIdentifier.init)) {
+            // Off the main thread: downsampling every preview frame on main took over half of it during a drag.
+            guard let cg = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { bins = nil; return }
+            let result = await Self.computeOffMain(cg)
+            if !Task.isCancelled { bins = result }
+        }
     }
 
     private func clipMarks(lo: Bool, hi: Bool) -> some View {
@@ -517,9 +522,14 @@ struct HistogramView: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    /// Downsamples to 128 px wide first, so this stays well under a millisecond per render.
-    static func compute(_ image: NSImage) -> (r: [Double], g: [Double], b: [Double], clipLo: Bool, clipHi: Bool)? {
-        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil), cg.width > 0 else { return nil }
+    typealias Bins = (r: [Double], g: [Double], b: [Double], clipLo: Bool, clipHi: Bool)
+
+    /// Runs on the global executor (a nonisolated async function in Swift 5 mode), never on the main actor.
+    nonisolated static func computeOffMain(_ cg: CGImage) async -> Bins? { compute(cg) }
+
+    /// Downsamples to 128 px wide, then bins 64 levels per channel.
+    nonisolated static func compute(_ cg: CGImage) -> Bins? {
+        guard cg.width > 0 else { return nil }
         let w = 128, h = max(1, 128 * cg.height / cg.width)
         var px = [UInt8](repeating: 0, count: w * h * 4)
         guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
@@ -635,4 +645,15 @@ private struct EntranceModifier: ViewModifier {
             .offset(y: shown || reduce || scale ? 0 : 6)
             .animation((reduce ? Animation.easeOut(duration: 0.2) : FX.M.entrance).delay(delay), value: shown)
     }
+}
+
+// MARK: - Performance
+
+/// Re-evaluates `content` only when `key` changes. Use with `.equatable()` for subtrees that read a
+/// broadly published model (DevelopModel.settings changes on every slider tick).
+struct Skippable<Key: Equatable, Content: View>: View, Equatable {
+    let key: Key
+    @ViewBuilder let content: () -> Content
+    var body: some View { content() }
+    static func == (a: Self, b: Self) -> Bool { a.key == b.key }
 }
