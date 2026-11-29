@@ -101,10 +101,20 @@ flowchart LR
 The develop pipeline, from sensor data to the screen:
 
 ```mermaid
-flowchart LR
-  A[Raw decode] --> B[Black and white levels] --> C[Demosaic] --> D[White balance and highlight recovery]
-  D --> E[Rec.2020 scene-linear] --> F[Exposure] --> G[Local shadows and highlights] --> H[Contrast]
-  H --> I[Filmic display transform] --> J[Gamut-mapped output] --> K[Curve] --> L[Orientation]
+flowchart TB
+  subgraph decode [Decode]
+    direction LR
+    A[Raw decode] --> B[Black and white levels] --> C[Demosaic] --> D[White balance and<br/>highlight recovery]
+  end
+  subgraph tone [Scene-linear Rec.2020]
+    direction LR
+    E[Exposure] --> F[Local shadows<br/>and highlights] --> G[Contrast]
+  end
+  subgraph output [Display]
+    direction LR
+    H[Filmic display transform] --> I[Gamut-mapped output] --> J[Curve] --> K[Orientation]
+  end
+  decode --> tone --> output
 ```
 
 See [`docs/PIPELINE.md`](docs/PIPELINE.md) for how each stage works.
