@@ -101,7 +101,7 @@ struct FXIconButtonStyle: ButtonStyle {
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .opacity(enabled ? 1 : 0.35)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(FX.M.gated(FX.M.press, reduce: reduceMotion), value: configuration.isPressed)
     }
 }
@@ -136,12 +136,15 @@ struct ControlCapsule<Content: View>: View {
 
 // MARK: - Mode switcher
 
-/// Library ↔ Develop. The accent thumb slides (250 ms ease-out); Reduce Motion jumps.
+/// Library ↔ Develop. On click only the accent thumb slides (250 ms ease-out); the mode itself, and
+/// with it the whole workspace, changes instantly. Keyboard changes (G/D) move the thumb instantly too.
 struct ModeSwitcher: View {
     @Binding var mode: ViewMode
     var canDevelop = true
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Where the thumb is drawn; animated locally so the animation never reaches the workspace.
+    @State private var thumb: ViewMode?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -153,12 +156,14 @@ struct ModeSwitcher: View {
         .overlay(Capsule().strokeBorder(FX.C.glassEdge))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Mode")
+        .onChange(of: mode) { _, m in thumb = m }  // keyboard path: no animation
     }
 
     private func segment(_ title: String, _ m: ViewMode, shortcut: String) -> some View {
-        let selected = mode == m
+        let selected = (thumb ?? mode) == m
         return Button {
-            withAnimation(FX.M.gated(FX.M.easeOut, reduce: reduceMotion)) { mode = m }
+            withAnimation(FX.M.gated(FX.M.easeOut, reduce: reduceMotion)) { thumb = m }
+            mode = m  // outside the animation: the workspace swaps instantly
         } label: {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
@@ -334,7 +339,7 @@ struct ParamSlider: View {
     let onCommit: () -> Void
 
     @State private var anchor: (x: CGFloat, v: Double, fine: Bool)?
-    @State private var hovering = false
+    @State private var cursorPushed = false
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -384,7 +389,6 @@ struct ParamSlider: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { reset() }
         .help("\(spec.label) · double-click to reset · Option-drag for fine control")
-        .onHover { hovering = $0 }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -420,13 +424,19 @@ struct ParamSlider: View {
                 .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
                 .overlay(Circle().strokeBorder(focused ? FX.C.accent : .black.opacity(0.2), lineWidth: focused ? 2 : 0.5))
                 .frame(width: thumb, height: thumb)
-                .scaleEffect(hovering || anchor != nil ? 1.15 : 1)
-                // Hover eases (120 ms); a drag never animates (value: hovering only).
-                .animation(anchor != nil || reduceMotion ? nil : FX.M.hover, value: hovering)
+                // Grows only while held (state, shown instantly on pointer-down); hover shows a cursor, not motion.
+                .scaleEffect(anchor != nil ? 1.15 : 1)
                 .offset(x: p - thumb / 2)
         }
         .frame(width: w, height: 16)
         .contentShape(Rectangle())
+        .onHover { inside in
+            guard inside != cursorPushed else { return }
+            if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+            cursorPushed = inside
+        }
+        // A slider that disappears under the pointer (photo switch, section collapse) must not strand the cursor.
+        .onDisappear { if cursorPushed { NSCursor.pop(); cursorPushed = false } }
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .local)
                 .onChanged { g in drag(to: g.location.x, startX: g.startLocation.x, width: w) }
