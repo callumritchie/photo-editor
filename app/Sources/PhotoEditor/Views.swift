@@ -204,9 +204,8 @@ struct ContentView: View {
         .alert("Error", isPresented: .constant(state.errorMessage != nil)) {
             Button("OK") { state.errorMessage = nil }
         } message: { Text(state.errorMessage ?? "") }
-        .alert("Presets Imported", isPresented: .constant(state.presetImportNote != nil)) {
-            Button("OK") { state.presetImportNote = nil }
-        } message: { Text(state.presetImportNote ?? "") }
+        .sheet(item: Binding(get: { state.presetImport.flatMap { $0.isClean ? nil : $0 } },
+                             set: { if $0 == nil { state.presetImport = nil } })) { PresetImportSheet(result: $0) }
     }
 
     /// Where am I: the photo in Develop, the source in Library (count in its own slot).
@@ -609,7 +608,12 @@ struct ImportSheet: View {
             Section("Develop") {
                 Picker("Apply preset", selection: $developPreset) {
                     Text("None").tag(Int64?.none)
-                    ForEach(state.presets) { Text($0.name).tag(Int64?.some($0.id)) }
+                    ForEach(state.presetFolders, id: \.self) { f in
+                        Section(f) {
+                            ForEach(state.presets.filter { $0.folder == f }) { Text($0.name).tag(Int64?.some($0.id)) }
+                        }
+                    }
+                    ForEach(state.presets.filter { $0.folder.isEmpty }) { Text($0.name).tag(Int64?.some($0.id)) }
                 }
             }
         }

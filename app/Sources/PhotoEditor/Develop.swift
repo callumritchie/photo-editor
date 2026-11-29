@@ -98,6 +98,11 @@ final class DevelopModel: ObservableObject {
 
     /// Settings shown instead of the photo's own while hovering a preset.
     private var presetPreview: DevelopSettings?
+    /// The preset applied by the latest history step made here (marked in the list); cleared by any other edit.
+    @Published private(set) var appliedPreset: Int64?
+    /// A just-applied preset is not previewed again until the pointer leaves its row: a preview on top of
+    /// the applied settings would apply it twice, and moving away would then look like it was undone.
+    private var previewSuppressed: Int64?
     private(set) var preview: PreviewImage?
     private var rendering = false
     private var pending = false
@@ -166,6 +171,18 @@ final class DevelopModel: ObservableObject {
         default: break
         }
         if env["PE_START_CLIP"] != nil { showClipping = true }
+        // PE_TEST_PRESET=<id> (dev only): hover a preset, click it, then move away, like the panel does.
+        if let pid = Int64(env["PE_TEST_PRESET"] ?? "") {
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                previewPreset(pid, amount: 1)
+                try? await Task.sleep(for: .milliseconds(400))
+                applyPreset(pid)
+                previewPreset(pid, amount: 1)  // SwiftUI may report the hover again after the panel updates
+                try? await Task.sleep(for: .milliseconds(300))
+                previewPreset(nil, amount: 1)
+            }
+        }
         if let h = env["PE_HOVER"]?.split(separator: ",").compactMap({ Double($0) }), h.count == 2 {
             Task {
                 while analysis == nil { try? await Task.sleep(for: .milliseconds(50)) }
@@ -265,6 +282,7 @@ final class DevelopModel: ObservableObject {
     func run(_ command: [String: Any]) {
         do {
             if let st = try core.develop([item.id], command).first {
+                appliedPreset = command["command"] as? String == "applyPreset" ? command["presetId"] as? Int64 : nil
                 state = st
                 if st.settings != settings { settings = st.settings }
                 requestRender()
@@ -282,12 +300,17 @@ final class DevelopModel: ObservableObject {
     func deleteSnapshot(_ id: Int64) { run(["command": "deleteSnapshot", "snapshotId": id]) }
     func applyPreset(_ id: Int64, amount: Double = 1) {
         presetPreview = nil
+        previewSuppressed = id
         run(["command": "applyPreset", "presetId": id, "amount": amount])
     }
 
     /// Show what a preset would do (on hover) without applying it; `nil` shows the photo again.
     func previewPreset(_ id: Int64?, amount: Double) {
-        presetPreview = id.flatMap { try? core.previewPreset(image: item.id, preset: $0, amount: amount) }
+        if id == nil { previewSuppressed = nil }
+        if let id, id == previewSuppressed { return }
+        let next = id.flatMap { try? core.previewPreset(image: item.id, preset: $0, amount: amount) }
+        if next == nil && presetPreview == nil { return }
+        presetPreview = next
         requestRender()
     }
 
@@ -312,6 +335,11 @@ struct DevelopPanel: View {
     @ObservedObject var model: DevelopModel
     @State private var showSavePreset = false
     @State private var editingPreset: PresetItem?
+    /// Preset folders opened in the list (PE_PRESET_FOLDERS="A,B" opens some for snapshots).
+    @State private var openPresetFolders: Set<String> = Set(
+        ProcessInfo.processInfo.environment["PE_PRESET_FOLDERS"]?.split(separator: ",").map(String.init) ?? [])
+    /// Tone curve channel being edited ("RGB", "Red", "Green", "Blue").
+    @State private var curveChannel = ProcessInfo.processInfo.environment["PE_CURVE_CHANNEL"] ?? "RGB"
     // Development aid for UI snapshots: PE_PANEL_SECTIONS="Color Mixer,Color Grading".
     @State private var expanded: Set<String> = Set(
         ProcessInfo.processInfo.environment["PE_PANEL_SECTIONS"]?.split(separator: ",").map(String.init)
@@ -327,7 +355,8 @@ struct DevelopPanel: View {
     /// Section names in schema order.
     private var sectionNames: [String] {
         var seen: [String] = []
-        for p in schema.params where !seen.contains(p.section) { seen.append(p.section) }
+        // The Tone Curve section draws its own controls (curve editor, channels, region sliders).
+        for p in schema.params where !seen.contains(p.section) && p.section != "Tone Curve" { seen.append(p.section) }
         return seen
     }
 
@@ -442,9 +471,10 @@ struct DevelopPanel: View {
                             }
                         }
                         if name == "Presence" {
-                            collapsible("Tone Curve", modified: !Self.isStraight(model.settings.toneCurve),
+                            collapsible("Tone Curve", modified: curveModified,
                                         onReset: {
-                                            model.settings.toneCurve = []
+                                            for c in Self.curveChannels { model.settings.setCurve(c.key, []) }
+                                            for p in regionParams { model.settings.setNumber(p.key, p.default) }
                                             model.requestRender()
                                             model.commit(label: "Reset Tone Curve")
                                         },
@@ -553,17 +583,50 @@ struct DevelopPanel: View {
         return h.weight(i)
     }
 
+    /// Curve channels: (label, settings key, tint).
+    static let curveChannels: [(label: String, key: String, tint: Color)] = [
+        ("RGB", "toneCurve", FX.C.textPrimary),
+        ("Red", "toneCurveRed", FX.C.curveRed),
+        ("Green", "toneCurveGreen", FX.C.curveGreen),
+        ("Blue", "toneCurveBlue", FX.C.curveBlue),
+    ]
+
+    /// Region curve sliders (amounts, then splits).
+    private var regionParams: [ParamSpec] { schema.params.filter { $0.section == "Tone Curve" } }
+
+    private var curveModified: Bool {
+        Self.curveChannels.contains { !Self.isStraight(model.settings.curve($0.key)) }
+            || regionParams.contains { abs((model.settings.number($0.key) ?? $0.default) - $0.default) > 1e-6 }
+    }
+
     @ViewBuilder private var toneCurve: some View {
         let targeting = model.tool == .targeted && model.activeTarget == .curve
-        CurveEditor(points: Binding(get: { model.settings.toneCurve }, set: { model.settings.toneCurve = $0 }),
+        // The targeted tool works on the RGB curve, so it shows that one.
+        let channel = targeting ? Self.curveChannels[0] : (Self.curveChannels.first { $0.label == curveChannel } ?? Self.curveChannels[0])
+        Picker("Channel", selection: Binding(get: { channel.label }, set: { curveChannel = $0 })) {
+            ForEach(Self.curveChannels, id: \.label) { c in
+                Text(Self.isStraight(model.settings.curve(c.key)) ? c.label : "\(c.label) •").tag(c.label)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .disabled(targeting)
+        CurveEditor(points: Binding(get: { model.settings.curve(channel.key) }, set: { model.settings.setCurve(channel.key, $0) }),
                     marker: targeting ? model.hoverSample?.curveInput : nil,
-                    activeIndex: model.curveActivePoint,
+                    activeIndex: targeting ? model.curveActivePoint : nil,
+                    tint: channel.tint,
                     onChange: { model.requestRender() },
                     onCommit: { model.commit() })
+            .id(channel.key)
         if targeting, let s = model.hoverSample {
             Text("Input \(Int(s.curveInput.rounded()))  Output \(Int(ToneCurveShape(model.settings.toneCurve)(s.curveInput).rounded()))")
                 .font(FX.T.value)
                 .foregroundStyle(FX.C.textTertiary)
+        }
+        // Region curve: lifts or lowers bands of tone (applied before the point curves).
+        Text("Regions").font(FX.T.caption).foregroundStyle(FX.C.textTertiary).padding(.top, 4)
+        ForEach(regionParams, id: \.key) { p in
+            ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() })
         }
     }
 
@@ -669,30 +732,32 @@ struct DevelopPanel: View {
         if app.presets.isEmpty {
             Text("No presets yet").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
         }
-        ForEach(app.presets) { p in
-            Button { model.applyPreset(p.id, amount: app.presetAmount) } label: {
-                HStack {
-                    Text(p.name)
+        // Folders first (each opens and closes), then presets in no folder.
+        ForEach(app.presetFolders, id: \.self) { folder in
+            let items = app.presets.filter { $0.folder == folder }
+            let open = openPresetFolders.contains(folder) || items.contains { $0.id == model.appliedPreset }
+            Button {
+                if open { openPresetFolders.remove(folder) } else { openPresetFolders.insert(folder) }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .bold)).foregroundStyle(FX.C.textTertiary)
+                        .frame(width: 10)
+                    Image(systemName: "folder").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                    Text(folder).lineLimit(1).truncationMode(.middle).foregroundStyle(FX.C.textSecondary)
                     Spacer()
-                    Text("\(p.groups.count) groups").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                    Text("\(items.count)").font(FX.T.caption).monospacedDigit().foregroundStyle(FX.C.textTertiary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .onHover { inside in model.previewPreset(inside ? p.id : nil, amount: app.presetAmount) }
-            .help("Click to apply; hover to preview")
-            .contextMenu {
-                Button("Apply") { model.applyPreset(p.id, amount: app.presetAmount) }
-                Button("Update with Current Settings") {
-                    app.updatePreset(p.id, name: p.name, groups: p.groups, settings: model.settings)
-                }
-                Button("Edit…") { editingPreset = p }
-                Button("Duplicate") { app.duplicatePreset(p.id) }
-                Button("Export…") { app.exportPreset(p) }
-                Divider()
-                Button("Delete Preset", role: .destructive) { app.deletePreset(p.id) }
+            .help(folder)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            if open {
+                ForEach(items) { p in presetRow(p).padding(.leading, 16) }
             }
         }
+        ForEach(app.presets.filter { $0.folder.isEmpty }) { p in presetRow(p) }
         if !app.presets.isEmpty {
             HStack {
                 Text("Amount")
@@ -708,6 +773,46 @@ struct DevelopPanel: View {
             Button("Import…") { app.importPresets() }
         }
         .controlSize(.small)
+    }
+
+    @ViewBuilder private func presetRow(_ p: PresetItem) -> some View {
+            Button { model.applyPreset(p.id, amount: app.presetAmount) } label: {
+                HStack {
+                    Text(p.name)
+                        .lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(model.appliedPreset == p.id ? FX.C.accent : FX.C.textPrimary)
+                    Spacer()
+                    if model.appliedPreset == p.id {
+                        Image(systemName: "checkmark").font(FX.T.caption).foregroundStyle(FX.C.accent)
+                            .accessibilityLabel("Applied")
+                    } else {
+                        Text("\(p.groups.count) group\(p.groups.count == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { inside in model.previewPreset(inside ? p.id : nil, amount: app.presetAmount) }
+            .help("Click to apply; hover to preview")
+            .contextMenu {
+                Button("Apply") { model.applyPreset(p.id, amount: app.presetAmount) }
+                Button("Update with Current Settings") {
+                    app.updatePreset(p.id, name: p.name, groups: p.groups, settings: model.settings)
+                }
+                Button("Edit…") { editingPreset = p }
+                Menu("Move to Folder") {
+                    ForEach(app.presetFolders.filter { $0 != p.folder }, id: \.self) { f in
+                        Button(f) { app.setPresetFolder(p.id, folder: f) }
+                    }
+                    if !p.folder.isEmpty { Divider(); Button("No Folder") { app.setPresetFolder(p.id, folder: "") } }
+                    Divider()
+                    Button("New Folder…") { editingPreset = p }
+                }
+                Button("Duplicate") { app.duplicatePreset(p.id) }
+                Button("Export…") { app.exportPreset(p) }
+                Divider()
+                Button("Delete Preset", role: .destructive) { app.deletePreset(p.id) }
+            }
     }
 
     @ViewBuilder private var snapshots: some View {
@@ -860,12 +965,24 @@ struct SavePresetSheet: View {
     let settings: DevelopSettings
     var editing: PresetItem? = nil
     @State private var name = ""
+    @State private var folder = ""
     @State private var groups: Set<String> = Set(DevelopSchema.shared.groups.filter(\.look).map(\.id))
     @State private var takeValues = false
 
     var body: some View {
         Form {
             TextField("Preset name", text: $name)
+            HStack {
+                TextField("Folder (optional)", text: $folder)
+                if !app.presetFolders.isEmpty {
+                    Menu("") {
+                        ForEach(app.presetFolders, id: \.self) { f in Button(f) { folder = f } }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .accessibilityLabel("Choose a folder")
+                }
+            }
             if editing != nil {
                 Toggle("Update values from this photo", isOn: $takeValues)
             }
@@ -878,7 +995,7 @@ struct SavePresetSheet: View {
             }
         }
         .onAppear {
-            if let e = editing { name = e.name; groups = Set(e.groups) }
+            if let e = editing { name = e.name; folder = e.folder; groups = Set(e.groups) }
         }
         .formStyle(.grouped)
         .frame(width: 340)
@@ -888,9 +1005,10 @@ struct SavePresetSheet: View {
                 Button("Save") {
                     let ordered = DevelopSchema.shared.groups.map(\.id).filter { groups.contains($0) }
                     if let e = editing {
-                        app.updatePreset(e.id, name: name, groups: ordered, settings: takeValues ? settings : nil)
+                        app.updatePreset(e.id, name: name, groups: ordered, settings: takeValues ? settings : nil,
+                                         folder: folder)
                     } else {
-                        app.savePreset(name: name, groups: ordered, settings: settings)
+                        app.savePreset(name: name, groups: ordered, settings: settings, folder: folder)
                     }
                     dismiss()
                 }

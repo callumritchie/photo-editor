@@ -11,6 +11,8 @@ struct CurveEditor: View {
     var marker: Double? = nil
     /// Point being moved by a targeted drag on the photo.
     var activeIndex: Int? = nil
+    /// Colour of the curve and its points (the channel being edited).
+    var tint: Color = FX.C.textPrimary
     let onChange: () -> Void
     let onCommit: () -> Void
 
@@ -47,13 +49,13 @@ struct CurveEditor: View {
                     let p = CGPoint(x: w * CGFloat(x / 255), y: h * (1 - CGFloat(min(255, max(0, shape(x))) / 255)))
                     if i == 0 { curve.move(to: p) } else { curve.addLine(to: p) }
                 }
-                ctx.stroke(curve, with: .color(FX.C.textPrimary), lineWidth: 1.5)
+                ctx.stroke(curve, with: .color(tint), lineWidth: 1.5)
                 for (i, p) in pts.enumerated() {
                     let active = i == activeIndex || i == drag?.index
                     let r: CGFloat = active ? 5 : 3.5
                     let c = view(p, size)
                     let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-                    ctx.fill(dot, with: .color(active ? FX.C.accent : FX.C.textPrimary))
+                    ctx.fill(dot, with: .color(active ? FX.C.accent : tint))
                     ctx.stroke(dot, with: .color(FX.C.canvas), lineWidth: 1.5)
                 }
             }

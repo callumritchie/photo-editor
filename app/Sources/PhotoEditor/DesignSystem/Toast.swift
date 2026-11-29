@@ -56,7 +56,7 @@ struct ToastCenter: View {
     @EnvironmentObject var state: AppState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Slot: Equatable { case importing, exporting, rendering, exported, imported, none }
+    private enum Slot: Equatable { case importing, exporting, rendering, exported, imported, presets, none }
 
     private var slot: Slot {
         if state.importProgress != nil { return .importing }
@@ -64,6 +64,7 @@ struct ToastCenter: View {
         if state.pendingRenders > 0 { return .rendering }
         if state.lastExport != nil { return .exported }
         if state.lastReport != nil { return .imported }
+        if state.presetImport?.isClean == true { return .presets }
         return .none
     }
 
@@ -111,6 +112,10 @@ struct ToastCenter: View {
                            r.failed.isEmpty ? nil : "\(r.failed.count) could not be read"].compactMap { $0 }.joined(separator: " · "))
                 .onTapGesture { state.lastReport = nil }
                 .task { try? await Task.sleep(for: .seconds(r.failed.isEmpty ? 4 : 10)); state.lastReport = nil }
+        case .presets:
+            Toast(kind: .success, title: state.presetImport!.title, detail: "Everything carried over")
+                .onTapGesture { state.presetImport = nil }
+                .task { try? await Task.sleep(for: .seconds(4)); state.presetImport = nil }
         case .none:
             EmptyView()
         }

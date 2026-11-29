@@ -181,8 +181,20 @@ struct PresetItem: Codable, Hashable, Identifiable {
     let id: Int64
     let uuid: String
     let name: String
+    var folder: String = ""
     let groups: [String]
     let settings: DevelopSettings
+
+    enum CodingKeys: String, CodingKey { case id, uuid, name, folder, groups, settings }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int64.self, forKey: .id)
+        uuid = try c.decode(String.self, forKey: .uuid)
+        name = try c.decode(String.self, forKey: .name)
+        folder = try c.decodeIfPresent(String.self, forKey: .folder) ?? ""
+        groups = try c.decode([String].self, forKey: .groups)
+        settings = try c.decode(DevelopSettings.self, forKey: .settings)
+    }
 }
 
 private struct ErrorReply: Decodable { let error: String }
@@ -234,6 +246,11 @@ extension Core {
     }
 
     @discardableResult
+    func setPresetFolder(_ id: Int64, folder: String) throws -> PresetItem {
+        try decodeOwned(pe_catalog_set_preset_folder(handlePointer, id, folder))
+    }
+
+    @discardableResult
     func duplicatePreset(_ id: Int64) throws -> PresetItem { try decodeOwned(pe_catalog_duplicate_preset(handlePointer, id)) }
 
     /// A preset as `.pepreset` file text.
@@ -245,7 +262,13 @@ extension Core {
         return text
     }
 
-    struct ImportedPreset: Decodable { let preset: PresetItem; let unmapped: [String] }
+    struct ImportedPreset: Decodable {
+        let preset: PresetItem
+        let applied: [String]
+        let approximated: [String]
+        let leftOut: [String]
+        let unmapped: [String]
+    }
 
     /// Import `.pepreset` or Adobe-style `.xmp` text.
     func importPreset(text: String, fileName: String) throws -> ImportedPreset {

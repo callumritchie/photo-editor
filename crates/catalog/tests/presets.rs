@@ -292,13 +292,108 @@ fn adobe_style_xmp_presets_map_onto_our_settings() {
         );
     }
     assert!(!r.preset.groups.contains(&Group::Highlights));
-    // Reported: the profile, lens profile and red curve; not bookkeeping or neutral values.
-    assert_eq!(
-        r.unmapped,
-        vec!["CameraProfile", "LensProfileEnable", "ToneCurvePV2012Red"]
-    );
+    // The red curve is carried over.
+    assert_eq!(s.tone_curve_red, vec![[0.0, 0.0], [255.0, 240.0]]);
+    // Reported: the creative profile and the lens profile; not bookkeeping or neutral values.
+    assert!(r.unmapped.is_empty());
+    assert_eq!(r.left_out, vec!["Profile \u{201c}Some Profile\u{201d}"]);
+    assert_eq!(s.lens.profile, pe_pipeline::ProfileMode::On);
+    assert!(r.approximated.is_empty());
+    assert!(r.applied.contains(&"Tone Curve".to_string()));
     // No settings we can use: refused.
     assert!(cat
         .import_preset(r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="r"><rdf:Description crs:Version="1" xmlns:crs="c"/></rdf:RDF></x:xmpmeta>"#, "empty.xmp")
         .is_err());
+}
+
+#[test]
+fn xmp_region_curve_channel_curves_split_toning_and_profiles() {
+    let (_t, mut cat, _) = setup(1);
+    // Written for this test: a split-toned preset with a region curve, an identity red curve, a real
+    // blue curve, a standard profile, a nested look (whose own curve must be ignored) and one
+    // calibration value.
+    let xmp = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+    crs:Version="14.0" crs:ProcessVersion="11.0" crs:Contrast2012="+10"
+    crs:ParametricShadows="-18" crs:ParametricDarks="+11" crs:ParametricLights="+20"
+    crs:ParametricHighlights="+7" crs:ParametricShadowSplit="25" crs:ParametricMidtoneSplit="50"
+    crs:ParametricHighlightSplit="75"
+    crs:SplitToningShadowHue="240" crs:SplitToningShadowSaturation="12"
+    crs:SplitToningHighlightHue="45" crs:SplitToningHighlightSaturation="18"
+    crs:SplitToningBalance="+5"
+    crs:CameraProfile="Adobe Standard" crs:OverrideLookVignette="False"
+    crs:RedHue="0" crs:BlueSaturation="+20" crs:ShadowTint="0"
+    crs:PostCropVignetteAmount="0" crs:PostCropVignetteStyle="2"
+    crs:DefringePurpleAmount="0" crs:DefringePurpleHueLo="30">
+   <crs:Name><rdf:Alt><rdf:li xml:lang="x-default">Two Tone</rdf:li></rdf:Alt></crs:Name>
+   <crs:Group><rdf:Alt><rdf:li xml:lang="x-default">Toning</rdf:li></rdf:Alt></crs:Group>
+   <crs:Look>
+    <rdf:Description crs:Name="Adobe Color" crs:Amount="1">
+     <crs:Parameters><rdf:Description crs:Exposure2012="+3.00">
+      <crs:ToneCurvePV2012><rdf:Seq><rdf:li>0, 100</rdf:li><rdf:li>255, 100</rdf:li></rdf:Seq></crs:ToneCurvePV2012>
+     </rdf:Description></crs:Parameters>
+    </rdf:Description>
+   </crs:Look>
+   <crs:ToneCurvePV2012><rdf:Seq><rdf:li>0, 0</rdf:li><rdf:li>255, 255</rdf:li></rdf:Seq></crs:ToneCurvePV2012>
+   <crs:ToneCurvePV2012Red><rdf:Seq><rdf:li>0, 0</rdf:li><rdf:li>255, 255</rdf:li></rdf:Seq></crs:ToneCurvePV2012Red>
+   <crs:ToneCurvePV2012Blue><rdf:Seq><rdf:li>0, 12</rdf:li><rdf:li>128, 120</rdf:li><rdf:li>255, 250</rdf:li></rdf:Seq></crs:ToneCurvePV2012Blue>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>"#;
+    let r = cat.import_preset(xmp, "two.xmp").unwrap();
+    let s = &r.preset.settings;
+    assert_eq!(r.preset.name, "Two Tone");
+    // The look's own values stay out.
+    assert_eq!(s.exposure, 0.0);
+    assert!(s.tone_curve.is_empty());
+    let p = s.parametric;
+    assert_eq!(
+        (p.shadows, p.darks, p.lights, p.highlights),
+        (-18.0, 11.0, 20.0, 7.0)
+    );
+    assert!(s.tone_curve_red.is_empty(), "identity curve stays empty");
+    assert_eq!(s.tone_curve_blue.len(), 3);
+    let g = &s.grading;
+    assert_eq!(
+        (
+            g.shadows.hue,
+            g.shadows.saturation,
+            g.highlights.hue,
+            g.highlights.saturation
+        ),
+        (240.0, 12.0, 45.0, 18.0)
+    );
+    assert_eq!((g.balance, g.blending), (5.0, 100.0));
+    assert!(r.preset.groups.contains(&Group::ToneCurve));
+    assert!(r.preset.groups.contains(&Group::ColorGrading));
+    assert_eq!(r.approximated, vec!["Split toning (as Color Grading)"]);
+    assert!(r.left_out.is_empty(), "{:?}", r.left_out);
+    assert!(r.unmapped.is_empty());
+    assert_eq!(s.calibration.blue_saturation, 20.0);
+    assert!(r.preset.groups.contains(&Group::Calibration));
+
+    assert_eq!(r.preset.folder, "Toning");
+    // The region and channel curves, and the folder, survive our own preset file.
+    let text = cat.export_preset(r.preset.id).unwrap();
+    let back = cat.import_preset(&text, "two.pepreset").unwrap();
+    assert_eq!(back.preset.folder, "Toning");
+    assert_eq!(cat.preset_folders().unwrap(), vec!["Toning"]);
+    let moved = cat.set_preset_folder(back.preset.id, " ").unwrap();
+    assert_eq!(moved.folder, "");
+    // Foldered presets list first, by folder then name.
+    let names: Vec<String> = cat.presets().unwrap().into_iter().map(|p| p.name).collect();
+    assert_eq!(names.first().map(String::as_str), Some("Two Tone"));
+    assert_eq!(back.preset.settings.parametric, s.parametric);
+    assert_eq!(back.preset.settings.tone_curve_blue, s.tone_curve_blue);
+
+    // Explicit grading values win over split toning, silently.
+    let graded = xmp.replace(
+        "crs:SplitToningBalance=\"+5\"",
+        "crs:SplitToningBalance=\"+5\" crs:ColorGradeShadowHue=\"200\" crs:ColorGradeShadowSat=\"30\"",
+    );
+    let r = cat.import_preset(&graded, "graded.xmp").unwrap();
+    assert_eq!(r.preset.settings.grading.shadows.hue, 200.0);
+    assert_eq!(r.preset.settings.grading.highlights.saturation, 0.0);
+    assert!(r.approximated.is_empty());
 }

@@ -10,7 +10,7 @@
 
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 const V1: &str = r#"
 CREATE TABLE meta (
@@ -184,6 +184,11 @@ CREATE INDEX image_keywords_keyword ON image_keywords (keyword_id);
 "#;
 
 /// v5: mask rasters (subject / sky selections) referenced by masks in develop settings.
+/// v6: preset folders ('' = not in a folder).
+const V6: &str = r#"
+ALTER TABLE presets ADD COLUMN folder TEXT NOT NULL DEFAULT '';
+"#;
+
 const V5: &str = r#"
 CREATE TABLE mask_rasters (
     id         TEXT PRIMARY KEY,         -- UUID, referenced from settings JSON
@@ -241,6 +246,12 @@ pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
         let tx = conn.transaction()?;
         tx.execute_batch(V5)?;
         tx.pragma_update(None, "user_version", 5)?;
+        tx.commit()?;
+    }
+    if version < 6 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(V6)?;
+        tx.pragma_update(None, "user_version", 6)?;
         tx.commit()?;
     }
     Ok(())

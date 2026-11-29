@@ -30,6 +30,8 @@ pub enum Group {
     /// Treatment (colour / black and white) and the black-and-white mix.
     BlackWhite,
     ColorGrading,
+    /// Primary hue and saturation, and shadow tint.
+    Calibration,
     Sharpening,
     NoiseReduction,
     Vignette,
@@ -45,7 +47,7 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [Group; 22] = [
+    pub const ALL: [Group; 23] = [
         Group::WhiteBalance,
         Group::Exposure,
         Group::Contrast,
@@ -59,6 +61,7 @@ impl Group {
         Group::ColorMixer,
         Group::BlackWhite,
         Group::ColorGrading,
+        Group::Calibration,
         Group::Sharpening,
         Group::NoiseReduction,
         Group::Vignette,
@@ -90,6 +93,7 @@ impl Group {
             Group::ColorMixer => "Color Mixer",
             Group::BlackWhite => "Black & White",
             Group::ColorGrading => "Color Grading",
+            Group::Calibration => "Calibration",
             Group::Sharpening => "Sharpening",
             Group::NoiseReduction => "Noise Reduction",
             Group::Vignette => "Vignette",
@@ -112,12 +116,19 @@ impl Group {
             Group::Shadows => &["shadows"],
             Group::Whites => &["whites"],
             Group::Blacks => &["blacks"],
-            Group::ToneCurve => &["toneCurve"],
+            Group::ToneCurve => &[
+                "toneCurve",
+                "parametric",
+                "toneCurveRed",
+                "toneCurveGreen",
+                "toneCurveBlue",
+            ],
             Group::Presence => &["texture", "clarity", "dehaze"],
             Group::Color => &["vibrance", "saturation"],
             Group::ColorMixer => &["hsl"],
             Group::BlackWhite => &["treatment", "bwMix"],
             Group::ColorGrading => &["grading"],
+            Group::Calibration => &["calibration"],
             Group::Sharpening => &["sharpening"],
             Group::NoiseReduction => &["noiseReduction"],
             Group::Vignette => &["vignette"],
@@ -315,6 +326,41 @@ fn build_params() -> Vec<ParamSpec> {
         spec("vibrance", "Vibrance", Group::Color, "Presence"),
         spec("saturation", "Saturation", Group::Color, "Presence"),
     ];
+    // Region curve (drawn by the app inside its Tone Curve panel).
+    for (key, label) in [
+        ("shadows", "Shadows"),
+        ("darks", "Darks"),
+        ("lights", "Lights"),
+        ("highlights", "Highlights"),
+    ] {
+        v.push(ParamSpec {
+            subsection: Some("Region"),
+            ..spec(
+                format!("parametric.{key}"),
+                label,
+                Group::ToneCurve,
+                "Tone Curve",
+            )
+        });
+    }
+    for (key, label, default) in [
+        ("shadowSplit", "Shadow Split", 25.0),
+        ("midtoneSplit", "Midtone Split", 50.0),
+        ("highlightSplit", "Highlight Split", 75.0),
+    ] {
+        v.push(ParamSpec {
+            subsection: Some("Region"),
+            min: 5.0,
+            max: 95.0,
+            default,
+            ..spec(
+                format!("parametric.{key}"),
+                label,
+                Group::ToneCurve,
+                "Tone Curve",
+            )
+        });
+    }
     for (field, sub) in [
         ("hue", "Hue"),
         ("saturation", "Saturation"),
@@ -565,6 +611,22 @@ fn build_params() -> Vec<ParamSpec> {
         Group::LensCorrections,
         "Lens",
     ));
+    for (key, label) in [
+        ("redHue", "Red Hue"),
+        ("redSaturation", "Red Saturation"),
+        ("greenHue", "Green Hue"),
+        ("greenSaturation", "Green Saturation"),
+        ("blueHue", "Blue Hue"),
+        ("blueSaturation", "Blue Saturation"),
+        ("shadowTint", "Shadow Tint"),
+    ] {
+        v.push(spec(
+            format!("calibration.{key}"),
+            label,
+            Group::Calibration,
+            "Calibration",
+        ));
+    }
     v
 }
 
