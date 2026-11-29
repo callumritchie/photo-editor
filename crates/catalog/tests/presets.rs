@@ -362,8 +362,10 @@ fn xmp_region_curve_channel_curves_split_toning_and_profiles() {
     assert!(r.preset.groups.contains(&Group::ToneCurve));
     assert!(r.preset.groups.contains(&Group::ColorGrading));
     assert_eq!(r.approximated, vec!["Split toning (as Color Grading)"]);
-    assert_eq!(r.left_out, vec!["Camera calibration"]);
-    assert_eq!(r.unmapped, vec!["BlueSaturation"]);
+    assert!(r.left_out.is_empty(), "{:?}", r.left_out);
+    assert!(r.unmapped.is_empty());
+    assert_eq!(s.calibration.blue_saturation, 20.0);
+    assert!(r.preset.groups.contains(&Group::Calibration));
 
     // The region and channel curves survive our own preset file.
     let text = cat.export_preset(r.preset.id).unwrap();
