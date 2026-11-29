@@ -465,10 +465,11 @@ fn tone(px: vec3<f32>) -> vec3<f32> {
     return o;
 }
 
-fn curve(v: f32) -> f32 {
+// Curve tables for red, green and blue are stored back to back.
+fn curve(v: f32, channel: u32) -> f32 {
     let x = clamp(v, 0.0, 1.0) * f32(LUT_SIZE - 1u);
-    let i = min(u32(x), LUT_SIZE - 2u);
-    let t = x - f32(i);
+    let i = min(u32(x), LUT_SIZE - 2u) + channel * LUT_SIZE;
+    let t = x - f32(i - channel * LUT_SIZE);
     return lut[i] * (1.0 - t) + lut[i + 1u] * t;
 }
 
@@ -821,7 +822,7 @@ fn develop_pixel(j: u32, sx: u32, sy: u32) -> vec3<f32> {
     }
     if (P.dims2.w != 0u) {
         for (var k = 0; k < 3; k++) {
-            e[k] = srgb_decode(curve(srgb_encode(clamp(e[k], 0.0, 1.0))));
+            e[k] = srgb_decode(curve(srgb_encode(clamp(e[k], 0.0, 1.0)), u32(k)));
         }
     }
     return e;

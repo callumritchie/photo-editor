@@ -100,6 +100,9 @@ pub struct Preset {
     pub id: i64,
     pub uuid: String,
     pub name: String,
+    /// Folder the preset is listed under ("" = none).
+    #[serde(default)]
+    pub folder: String,
     pub groups: Vec<Group>,
     pub settings: Settings,
 }
@@ -370,21 +373,30 @@ impl Catalog {
     }
 
     pub fn presets(&self) -> Result<Vec<Preset>> {
-        let rows: Vec<(i64, String, String, String, String)> = self
+        let rows: Vec<(i64, String, String, String, String, String)> = self
             .conn
             .prepare(
-                "SELECT id, uuid, name, groups, settings FROM presets ORDER BY name COLLATE NOCASE",
+                "SELECT id, uuid, name, groups, settings, folder FROM presets
+                 ORDER BY folder = '', folder COLLATE NOCASE, name COLLATE NOCASE",
             )?
             .query_map([], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
             })?
             .collect::<rusqlite::Result<_>>()?;
         rows.into_iter()
-            .map(|(id, uuid, name, groups, settings)| {
+            .map(|(id, uuid, name, groups, settings, folder)| {
                 Ok(Preset {
                     id,
                     uuid,
                     name,
+                    folder,
                     groups: serde_json::from_str(&groups)
                         .map_err(|e| CatalogError::Invalid(e.to_string()))?,
                     settings: parse_settings(&settings)?,

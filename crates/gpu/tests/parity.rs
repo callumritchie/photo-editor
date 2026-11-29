@@ -52,6 +52,22 @@ fn cases() -> Vec<(&'static str, Settings)> {
             },
         ),
         (
+            "region curve, channel curves",
+            Settings {
+                parametric: pe_pipeline::ParametricCurve {
+                    shadows: -30.0,
+                    darks: 20.0,
+                    lights: 40.0,
+                    highlights: -25.0,
+                    midtone_split: 55.0,
+                    ..Default::default()
+                },
+                tone_curve_red: vec![[0.0, 0.0], [128.0, 150.0], [255.0, 255.0]],
+                tone_curve_blue: vec![[0.0, 20.0], [128.0, 120.0], [255.0, 240.0]],
+                ..d.clone()
+            },
+        ),
+        (
             "custom wb, negative",
             Settings {
                 white_balance: WhiteBalance::Custom {

@@ -178,13 +178,20 @@ struct ToneCurveShape {
 extension DevelopSettings {
     /// The point curve as (input, output) pairs on 0...255; empty means identity.
     var toneCurve: [[Double]] {
-        get {
-            guard case .array(let a)? = value[["toneCurve"][...]] else { return [] }
-            return a.compactMap { p -> [Double]? in
-                guard case .array(let xy) = p, xy.count == 2, let x = xy[0].double, let y = xy[1].double else { return nil }
-                return [x, y]
-            }
+        get { curve("toneCurve") }
+        set { setCurve("toneCurve", newValue) }
+    }
+
+    /// A point curve by settings key (`toneCurve`, `toneCurveRed`, `toneCurveGreen`, `toneCurveBlue`).
+    func curve(_ key: String) -> [[Double]] {
+        guard case .array(let a)? = value[[Substring(key)][...]] else { return [] }
+        return a.compactMap { p -> [Double]? in
+            guard case .array(let xy) = p, xy.count == 2, let x = xy[0].double, let y = xy[1].double else { return nil }
+            return [x, y]
         }
-        set { value[["toneCurve"][...]] = .array(newValue.map { .array([.number($0[0]), .number($0[1])]) }) }
+    }
+
+    mutating func setCurve(_ key: String, _ points: [[Double]]) {
+        value[[Substring(key)][...]] = .array(points.map { .array([.number($0[0]), .number($0[1])]) })
     }
 }
