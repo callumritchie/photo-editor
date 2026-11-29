@@ -18,6 +18,21 @@ use pe_pipeline::{
     detail, effects, geometry, local, look, masks, region, tone, wb, Settings, WhiteBalance,
 };
 use pe_raw::{Layout, RawFrame};
+
+/// Everything the curve tables are built from.
+type CurveKey = (pe_pipeline::ParametricCurve, [Vec<[f32; 2]>; 4]);
+
+fn curve_key(s: &pe_pipeline::Settings) -> CurveKey {
+    (
+        s.parametric,
+        [
+            s.tone_curve.clone(),
+            s.tone_curve_red.clone(),
+            s.tone_curve_green.clone(),
+            s.tone_curve_blue.clone(),
+        ],
+    )
+}
 use wgpu::util::DeviceExt;
 
 #[derive(Debug, thiserror::Error)]
@@ -344,7 +359,7 @@ pub struct GpuFrame {
     src: wgpu::Buffer,
     pool: wgpu::Buffer,
     lut: wgpu::Buffer,
-    lut_state: Mutex<Option<Vec<[f32; 2]>>>,
+    lut_state: Mutex<Option<CurveKey>>,
     out: wgpu::Buffer,
     readback: wgpu::Buffer,
     /// Packed mask records (fixed size) and their raster / colour data (grows as needed).
@@ -690,7 +705,7 @@ impl Gpu {
             usage: U::STORAGE,
         });
         let pool = buffer("pool", pool_bytes, U::STORAGE);
-        let lut = buffer("lut", 4096 * 4, U::STORAGE | U::COPY_DST);
+        let lut = buffer("lut", (3 * tone::CURVE_SIZE * 4) as u64, U::STORAGE | U::COPY_DST);
         let out = buffer("out", n as u64 * 4, U::STORAGE | U::COPY_SRC);
         let readback = buffer("readback", n as u64 * 4, U::MAP_READ | U::COPY_DST);
         let params = buffer(
@@ -898,16 +913,20 @@ impl Gpu {
             + airlight[2] * pe_colour::REC2020_LUMA[2])
             .max(1e-6);
 
-        // Curve table: upload only when the curve changes.
-        let curve = tone::CurveLut::new(&s.tone_curve);
+        // Curve tables (red, green, blue, back to back): upload only when a curve changes.
+        let curve = tone::CurveSet::new(&s);
         {
+            let key = curve_key(&s);
             let mut state = f.lut_state.lock().unwrap();
-            if state.as_deref() != Some(&s.tone_curve[..]) {
+            if state.as_ref() != Some(&key) {
                 if let Some(c) = &curve {
-                    self.queue
-                        .write_buffer(&f.lut, 0, bytemuck::cast_slice(c.table()));
+                    for ch in 0..3 {
+                        let offset = (ch * tone::CURVE_SIZE * 4) as u64;
+                        self.queue
+                            .write_buffer(&f.lut, offset, bytemuck::cast_slice(c.table(ch)));
+                    }
                 }
-                *state = Some(s.tone_curve.clone());
+                *state = Some(key);
             }
         }
 

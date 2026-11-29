@@ -89,6 +89,48 @@ impl Default for Grading {
     }
 }
 
+/// Region (parametric) tone curve: four sliders that lift (+) or lower (-) a band of tones, on
+/// display-encoded values. The three splits (percent of the 0..1 range) bound the bands.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ParametricCurve {
+    /// Darkest band (0 .. shadow split). -100..100.
+    pub shadows: f32,
+    /// Shadow split .. midtone split. -100..100.
+    pub darks: f32,
+    /// Midtone split .. highlight split. -100..100.
+    pub lights: f32,
+    /// Highlight split .. 1. -100..100.
+    pub highlights: f32,
+    /// Band boundaries in percent; kept ordered with a minimum gap.
+    pub shadow_split: f32,
+    pub midtone_split: f32,
+    pub highlight_split: f32,
+}
+
+impl Default for ParametricCurve {
+    fn default() -> Self {
+        Self {
+            shadows: 0.0,
+            darks: 0.0,
+            lights: 0.0,
+            highlights: 0.0,
+            shadow_split: 25.0,
+            midtone_split: 50.0,
+            highlight_split: 75.0,
+        }
+    }
+}
+
+impl ParametricCurve {
+    /// True when the curve changes nothing.
+    pub fn is_neutral(&self) -> bool {
+        [self.shadows, self.darks, self.lights, self.highlights]
+            .iter()
+            .all(|v| v.abs() < 1e-6)
+    }
+}
+
 /// Capture sharpening.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -295,6 +337,13 @@ pub struct Settings {
     pub blacks: f32,
     /// Point curve on display-encoded values, as (input, output) pairs on 0..255. Empty = identity.
     pub tone_curve: Vec<[f32; 2]>,
+    /// Region curve, applied before the point curve.
+    pub parametric: ParametricCurve,
+    /// Per-channel point curves (0..255 pairs, empty = identity), applied after the point curve to the
+    /// encoded red, green and blue values.
+    pub tone_curve_red: Vec<[f32; 2]>,
+    pub tone_curve_green: Vec<[f32; 2]>,
+    pub tone_curve_blue: Vec<[f32; 2]>,
     /// Fine detail: + enhances, - smooths. -100..100.
     pub texture: f32,
     /// Midtone local contrast: + adds punch, - softens. -100..100.
@@ -340,6 +389,10 @@ impl Default for Settings {
             whites: 0.0,
             blacks: 0.0,
             tone_curve: Vec::new(),
+            parametric: ParametricCurve::default(),
+            tone_curve_red: Vec::new(),
+            tone_curve_green: Vec::new(),
+            tone_curve_blue: Vec::new(),
             texture: 0.0,
             clarity: 0.0,
             dehaze: 0.0,
@@ -471,10 +524,26 @@ impl Settings {
             *temperature = temperature.clamp(pe_colour::cct::T_MIN, pe_colour::cct::T_MAX);
             *tint = tint.clamp(-150.0, 150.0);
         }
-        for p in &mut self.tone_curve {
-            p[0] = p[0].clamp(0.0, 255.0);
-            p[1] = p[1].clamp(0.0, 255.0);
+        for curve in [
+            &mut self.tone_curve,
+            &mut self.tone_curve_red,
+            &mut self.tone_curve_green,
+            &mut self.tone_curve_blue,
+        ] {
+            for p in curve.iter_mut() {
+                p[0] = p[0].clamp(0.0, 255.0);
+                p[1] = p[1].clamp(0.0, 255.0);
+            }
         }
+        let pc = &mut self.parametric;
+        for v in [&mut pc.shadows, &mut pc.darks, &mut pc.lights, &mut pc.highlights] {
+            *v = v.clamp(-100.0, 100.0);
+        }
+        // Splits ordered, each band at least 5 % wide.
+        const GAP: f32 = 5.0;
+        pc.shadow_split = pc.shadow_split.clamp(GAP, 100.0 - 3.0 * GAP);
+        pc.midtone_split = pc.midtone_split.clamp(pc.shadow_split + GAP, 100.0 - 2.0 * GAP);
+        pc.highlight_split = pc.highlight_split.clamp(pc.midtone_split + GAP, 100.0 - GAP);
         self
     }
 }

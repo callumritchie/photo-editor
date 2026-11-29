@@ -16,6 +16,11 @@
 //! - **Gamut mapping**: after conversion to the output space, out-of-gamut (negative) components are
 //!   brought in by desaturating towards the pixel's luminance.
 //! - **Point curve**: monotone cubic (Fritsch & Carlson 1980) through user points, on encoded values.
+//! - **Region curve**: four bands of encoded tone (bounded by 0, three splits and 1) are each lifted or
+//!   lowered by a raised-cosine bump centred on the band and as wide as two bands, so neighbours blend
+//!   smoothly. The end points stay pinned and the result is forced monotone.
+//! - **Curve order**: region curve, then point curve, then the red/green/blue channel curves. All three
+//!   are folded into one table per channel ([`CurveSet`]).
 
 pub const MID_GREY: f32 = 0.18;
 /// Maximum base-layer shift for Shadows/Highlights at +/-100, in stops.
@@ -170,13 +175,131 @@ pub fn gamut_map(px: [f32; 3], weights: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+/// Samples in every curve table.
+pub const CURVE_SIZE: usize = 4096;
+
 /// Lookup table for a monotone cubic point curve on 0..1 encoded values.
 pub struct CurveLut {
     lut: Vec<f32>,
 }
 
+#[inline]
+fn lerp_table(lut: &[f32], v: f32) -> f32 {
+    let n = lut.len();
+    let x = v.clamp(0.0, 1.0) * (n - 1) as f32;
+    let i = (x as usize).min(n - 2);
+    let t = x - i as f32;
+    lut[i] * (1.0 - t) + lut[i + 1] * t
+}
+
+/// The region curve as a table on 0..1, or `None` when it is neutral.
+pub fn parametric_table(p: &crate::settings::ParametricCurve) -> Option<Vec<f32>> {
+    if p.is_neutral() {
+        return None;
+    }
+    let b = [
+        0.0,
+        p.shadow_split / 100.0,
+        p.midtone_split / 100.0,
+        p.highlight_split / 100.0,
+        1.0,
+    ];
+    let amounts = [p.shadows, p.darks, p.lights, p.highlights];
+    // Peak lift of a band at +/-100, as a fraction of the band's width.
+    const STRENGTH: f32 = 0.6;
+    let lift = |x: f32| -> f32 {
+        let mut d = 0.0;
+        for i in 0..4 {
+            let (lo, hi) = (b[i], b[i + 1]);
+            let width = (hi - lo).max(1e-3);
+            let c = (lo + hi) / 2.0;
+            let t = (x - c) / width;
+            if t.abs() < 1.0 {
+                let w = 0.5 * (1.0 + (std::f32::consts::PI * t).cos());
+                d += amounts[i] / 100.0 * STRENGTH * width * w;
+            }
+        }
+        // Pin the end points: fade the lift out over the last few percent at each end.
+        d * (8.0 * x * (1.0 - x)).min(1.0)
+    };
+    let mut lut: Vec<f32> = (0..CURVE_SIZE)
+        .map(|i| {
+            let x = i as f32 / (CURVE_SIZE - 1) as f32;
+            (x + lift(x)).clamp(0.0, 1.0)
+        })
+        .collect();
+    for i in 1..CURVE_SIZE {
+        lut[i] = lut[i].max(lut[i - 1]);
+    }
+    Some(lut)
+}
+
+/// All tone curves (region, point, per-channel) folded into one table per output channel.
+pub struct CurveSet {
+    /// Red, green, blue tables, `CURVE_SIZE` each.
+    tables: [Vec<f32>; 3],
+}
+
+impl CurveSet {
+    /// `None` when every curve is identity.
+    pub fn new(s: &crate::Settings) -> Option<Self> {
+        let param = parametric_table(&s.parametric);
+        let point = CurveLut::new(&s.tone_curve);
+        let chans = [
+            CurveLut::new(&s.tone_curve_red),
+            CurveLut::new(&s.tone_curve_green),
+            CurveLut::new(&s.tone_curve_blue),
+        ];
+        if param.is_none() && point.is_none() && chans.iter().all(Option::is_none) {
+            return None;
+        }
+        let master = |x: f32| -> f32 {
+            let mut v = x;
+            if let Some(t) = &param {
+                v = lerp_table(t, v);
+            }
+            if let Some(c) = &point {
+                v = c.apply(v);
+            }
+            v
+        };
+        let tables = std::array::from_fn(|c| {
+            (0..CURVE_SIZE)
+                .map(|i| {
+                    let v = master(i as f32 / (CURVE_SIZE - 1) as f32);
+                    match &chans[c] {
+                        Some(l) => l.apply(v),
+                        None => v,
+                    }
+                })
+                .collect()
+        });
+        Some(Self { tables })
+    }
+
+    /// The table for channel `c` (0 = red, 1 = green, 2 = blue).
+    pub fn table(&self, c: usize) -> &[f32] {
+        &self.tables[c]
+    }
+
+    /// Curve an encoded value of channel `c`.
+    #[inline]
+    pub fn apply(&self, v: f32, c: usize) -> f32 {
+        lerp_table(&self.tables[c], v)
+    }
+
+    /// Curve a display-linear RGB pixel (encoding with sRGB's transfer function, as the curves are
+    /// defined on encoded values).
+    #[inline]
+    pub fn apply_linear(&self, px: &mut [f32; 3]) {
+        for (c, v) in px.iter_mut().enumerate() {
+            *v = pe_colour::srgb_decode(self.apply(pe_colour::srgb_encode(v.clamp(0.0, 1.0)), c));
+        }
+    }
+}
+
 impl CurveLut {
-    const SIZE: usize = 4096;
+    const SIZE: usize = CURVE_SIZE;
 
     /// `points` are (input, output) on 0..255. Returns `None` for an empty or identity curve.
     pub fn new(points: &[[f32; 2]]) -> Option<Self> {
@@ -247,10 +370,7 @@ impl CurveLut {
 
     #[inline]
     pub fn apply(&self, v: f32) -> f32 {
-        let x = v.clamp(0.0, 1.0) * (Self::SIZE - 1) as f32;
-        let i = (x as usize).min(Self::SIZE - 2);
-        let t = x - i as f32;
-        self.lut[i] * (1.0 - t) + self.lut[i + 1] * t
+        lerp_table(&self.lut, v)
     }
 }
 
@@ -312,5 +432,78 @@ mod tests {
             prev = y;
         }
         assert!((c.apply(64.0 / 255.0) - 40.0 / 255.0).abs() < 1e-3);
+    }
+
+    fn region(shadows: f32, darks: f32, lights: f32, highlights: f32) -> crate::Settings {
+        let mut s = crate::Settings::default();
+        s.parametric.shadows = shadows;
+        s.parametric.darks = darks;
+        s.parametric.lights = lights;
+        s.parametric.highlights = highlights;
+        s
+    }
+
+    #[test]
+    fn curve_set_is_none_when_everything_is_identity() {
+        let mut s = crate::Settings::default();
+        assert!(CurveSet::new(&s).is_none());
+        s.tone_curve_red = vec![[0.0, 0.0], [255.0, 255.0]];
+        s.parametric.shadow_split = 30.0;
+        assert!(CurveSet::new(&s).is_none());
+    }
+
+    #[test]
+    fn each_region_slider_moves_mostly_its_own_band() {
+        // Band centres for the default splits.
+        let centres = [0.125, 0.375, 0.625, 0.875];
+        for band in 0..4 {
+            let mut a = [0.0; 4];
+            a[band] = 100.0;
+            let cs = CurveSet::new(&region(a[0], a[1], a[2], a[3])).unwrap();
+            let lifts: Vec<f32> = centres.iter().map(|&x| cs.apply(x, 1) - x).collect();
+            let own = lifts[band];
+            assert!(own > 0.05, "band {band} lifts its centre: {lifts:?}");
+            for (i, l) in lifts.iter().enumerate() {
+                if i != band {
+                    assert!(*l < own, "band {band} moves band {i} less: {lifts:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn region_curve_pins_ends_and_stays_monotone_at_extremes() {
+        for a in [
+            [100.0, -100.0, 100.0, -100.0],
+            [-100.0, -100.0, -100.0, -100.0],
+            [100.0, 100.0, 100.0, 100.0],
+        ] {
+            let mut s = region(a[0], a[1], a[2], a[3]);
+            s.parametric.shadow_split = 40.0;
+            s.parametric.midtone_split = 45.0;
+            s.parametric.highlight_split = 50.0;
+            let cs = CurveSet::new(&s.clamped()).unwrap();
+            assert!(cs.apply(0.0, 0).abs() < 1e-4);
+            assert!((cs.apply(1.0, 0) - 1.0).abs() < 1e-4);
+            let t = cs.table(0);
+            assert!(t.windows(2).all(|w| w[1] >= w[0]), "monotone for {a:?}");
+        }
+    }
+
+    #[test]
+    fn channel_curve_changes_only_its_channel_and_follows_the_point_curve() {
+        let mut s = crate::Settings::default();
+        s.tone_curve_red = vec![[0.0, 0.0], [128.0, 160.0], [255.0, 255.0]];
+        let cs = CurveSet::new(&s).unwrap();
+        assert!(cs.apply(0.5, 0) > 0.55);
+        assert!((cs.apply(0.5, 1) - 0.5).abs() < 1e-4);
+        assert!((cs.apply(0.5, 2) - 0.5).abs() < 1e-4);
+        // Point curve first, then the channel curve.
+        s.tone_curve = vec![[0.0, 0.0], [128.0, 96.0], [255.0, 255.0]];
+        let cs = CurveSet::new(&s).unwrap();
+        let point = CurveLut::new(&s.tone_curve).unwrap();
+        let red = CurveLut::new(&s.tone_curve_red).unwrap();
+        assert!((cs.apply(0.5, 0) - red.apply(point.apply(0.5))).abs() < 1e-3);
+        assert!((cs.apply(0.5, 1) - point.apply(0.5)).abs() < 1e-3);
     }
 }
