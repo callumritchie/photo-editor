@@ -241,7 +241,7 @@ struct CollectionSheetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
+            Text(title).font(FX.T.title).foregroundStyle(FX.C.textPrimary)
             if case .edit = sheet {} else {
                 TextField("Name", text: $name).frame(width: 320)
             }

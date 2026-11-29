@@ -437,7 +437,7 @@ struct DevelopPanel: View {
                 HStack {
                     Text(p.name)
                     Spacer()
-                    Text("\(p.groups.count) groups").font(.caption).foregroundStyle(.secondary)
+                    Text("\(p.groups.count) groups").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
                 }
                 .contentShape(Rectangle())
             }
@@ -462,7 +462,7 @@ struct DevelopPanel: View {
                 Slider(value: $app.presetAmount, in: 0...2)
                 Text("\(Int((app.presetAmount * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
             }
-            .font(.caption)
+            .font(FX.T.caption)
             .onTapGesture(count: 2) { app.presetAmount = 1 }
             .help("Strength of the next preset applied (double-click to reset to 100%)")
         }
@@ -491,7 +491,7 @@ struct DevelopPanel: View {
                 HStack {
                     Text(step.label).lineLimit(1)
                     Spacer()
-                    if step.id == model.state?.currentStep { Image(systemName: "checkmark").font(.caption) }
+                    if step.id == model.state?.currentStep { Image(systemName: "checkmark").font(FX.T.caption) }
                 }
                 .font(FX.T.label)
                 .foregroundStyle(step.id == model.state?.currentStep ? FX.C.accent : FX.C.textSecondary)
@@ -545,8 +545,8 @@ struct DevelopPanel: View {
             if current == "Lens", let info = model.preview?.lensProfile() {
                 Text(info.profile.map { "Profile: \($0)" }
                      ?? info.lens.map { "No profile for \($0)" } ?? "Lens not recorded")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(FX.T.caption)
+                    .foregroundStyle(FX.C.textSecondary)
                     .lineLimit(2)
                     .help("Lens profiles come from the Lensfun database (CC BY-SA 3.0)")
             }

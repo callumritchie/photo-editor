@@ -335,7 +335,7 @@ struct ThumbCell: View {
                     Image(nsImage: image).resizable().scaledToFit()
                         .transition(.opacity)
                         .clipShape(RoundedRectangle(cornerRadius: FX.R.xs))
-                        .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                        .shadow(color: FX.C.photoShadow, radius: 1, y: 1)
                         .opacity(rejected ? 0.32 : 1)
                         .saturation(rejected ? 0.2 : 1)
                 } else {
@@ -576,7 +576,7 @@ struct ImportSheet: View {
                         Button("Choose…") { destination = choose(directories: true, multiple: false).first }
                     }
                     TextField("Folder pattern", text: $template)
-                    Text("Tokens: %Y year, %m month, %d day (from capture date)").font(.caption).foregroundStyle(.secondary)
+                    Text("Tokens: %Y year, %m month, %d day (from capture date)").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 }
                 Toggle("Don't import suspected duplicates", isOn: $skipDuplicates)
             }
@@ -619,7 +619,7 @@ struct RenameKeywordSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Rename Keyword").font(.headline)
+            Text("Rename Keyword").font(FX.T.title).foregroundStyle(FX.C.textPrimary)
             TextField("Name", text: $name).frame(width: 280)
             HStack {
                 Spacer()

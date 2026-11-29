@@ -31,7 +31,7 @@ struct ExportSheet: View {
                     .fixedSize()
                     Button("Save as Preset…") { showSavePreset = true }
                     Spacer()
-                    Text("\(ids.count) photo\(ids.count == 1 ? "" : "s")").foregroundStyle(.secondary)
+                    Text("\(ids.count) photo\(ids.count == 1 ? "" : "s")").foregroundStyle(FX.C.textSecondary)
                 }
             }
             Section("Location") {
@@ -45,7 +45,7 @@ struct ExportSheet: View {
             Section("File naming") {
                 TextField("Name", text: $o.fileNaming)
                 Text("Tokens: {name} {seq} {seq:3} {date} {year} {month} {day} {time} {camera}")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 Stepper("Start numbering at \(o.startNumber)", value: $o.startNumber, in: 0...999_999)
                 Picker("If a file exists", selection: $o.collision) {
                     Text("Add a number").tag("rename")
@@ -85,7 +85,7 @@ struct ExportSheet: View {
                     }
                     if o.format == .jpeg && o.colorSpace == "proPhoto" {
                         Text("ProPhoto in 8 bits can show banding; consider 16-bit TIFF or PNG.")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(FX.T.caption).foregroundStyle(FX.C.warning)
                     }
                 }
             }
@@ -153,7 +153,7 @@ struct ExportSheet: View {
         }
         .sheet(isPresented: $showSavePreset) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Save Export Preset").font(.headline)
+                Text("Save Export Preset").font(FX.T.title).foregroundStyle(FX.C.textPrimary)
                 TextField("Preset name", text: $presetName).frame(width: 280)
                 HStack {
                     Spacer()
