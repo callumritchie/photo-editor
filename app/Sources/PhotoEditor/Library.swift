@@ -26,11 +26,18 @@ struct CollectionsSection: View {
     }
 
     private func row(_ c: CollectionItem) -> AnyView {
+        // A leading emoji becomes the row's icon instead of sitting beside the kind icon.
+        let (emoji, title) = splitLeadingEmoji(c.name)
         let label = HStack {
-            Label(c.name, systemImage: c.icon)
+            if let emoji {
+                Label { Text(title).lineLimit(1) } icon: { Text(emoji) }
+            } else {
+                Label { Text(c.name).lineLimit(1) } icon: { Image(systemName: c.icon) }
+            }
             Spacer()
-            if c.kind != "set" { Text("\(c.imageCount)").foregroundStyle(.secondary).monospacedDigit() }
+            if c.kind != "set" { SidebarCount(value: c.imageCount) }
         }
+        .help(c.name)
         .tag(SidebarItem.collection(c.id))
         .contextMenu { menu(c) }
         .dropDestination(for: String.self) { items, _ in
@@ -89,7 +96,7 @@ struct KeywordsSection: View {
                     }
                     Text(k.name).lineLimit(1).truncationMode(.tail)
                     Spacer()
-                    Text("\(totals[k.id] ?? k.imageCount)").font(FX.T.value).foregroundStyle(FX.C.textTertiary)
+                    SidebarCount(value: totals[k.id] ?? k.imageCount)
                 }
                 .padding(.leading, CGFloat(k.depth) * 12)
                 .help(k.imageCount == (totals[k.id] ?? k.imageCount) ? k.path : "\(k.path)\nCount includes the keywords below it")
@@ -113,6 +120,20 @@ func subtreeCounts(_ keywords: [KeywordItem]) -> [Int64: Int64] {
         while let id = p { totals[id, default: 0] += k.imageCount; p = parent[id] }
     }
     return totals
+}
+
+/// Right-aligned sidebar count: tabular figures in text-tertiary, so counts recede behind names.
+struct SidebarCount: View {
+    let value: Int64
+    var body: some View { Text(value.formatted()).font(FX.T.value).foregroundStyle(FX.C.textTertiary) }
+}
+
+/// "🌅 Sunsets" → ("🌅", "Sunsets"); names without a leading emoji are returned whole.
+func splitLeadingEmoji(_ name: String) -> (String?, String) {
+    guard let first = name.first, first.unicodeScalars.first?.properties.isEmojiPresentation == true
+            || (first.unicodeScalars.count > 1 && first.unicodeScalars.first?.properties.isEmoji == true) else { return (nil, name) }
+    let rest = name.dropFirst().trimmingCharacters(in: .whitespaces)
+    return rest.isEmpty ? (nil, name) : (String(first), rest)
 }
 
 // MARK: - Keyword panel (inspector)
