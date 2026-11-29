@@ -946,6 +946,61 @@ pub unsafe extern "C" fn pe_image_pick_color(
     }
 }
 
+/// Sample the preview at frame fractions (fx, fy) for the on-photo tools:
+/// `{"oklab","oklch","bands":[a,b,t],"curveInput","displaySrgb"}`, or `{"error"}`.
+#[no_mangle]
+pub unsafe extern "C" fn pe_image_sample_json(
+    img: *mut PeImage,
+    settings_json: *const c_char,
+    fx: f32,
+    fy: f32,
+) -> *mut c_char {
+    let Some(img) = img.as_ref() else {
+        return error_out("null image");
+    };
+    let s: pe_pipeline::Settings = match str_in(settings_json).map(serde_json::from_str).transpose()
+    {
+        Ok(s) => s.unwrap_or_default(),
+        Err(e) => return error_out(e),
+    };
+    match pe_pipeline::sample_point(&img.preview, &s, fx, fy) {
+        Ok(p) => json_out(&p),
+        Err(e) => error_out(e),
+    }
+}
+
+/// White-balance eyedropper: the temperature and tint that make the area at frame fractions
+/// (fx, fy) neutral. False (outputs untouched) where the area is clipped or too dark.
+#[no_mangle]
+pub unsafe extern "C" fn pe_image_neutral_wb(
+    img: *mut PeImage,
+    settings_json: *const c_char,
+    fx: f32,
+    fy: f32,
+    temperature: *mut f32,
+    tint: *mut f32,
+) -> bool {
+    let Some(img) = img.as_ref() else {
+        return false;
+    };
+    if temperature.is_null() || tint.is_null() {
+        return false;
+    }
+    let s: pe_pipeline::Settings = match str_in(settings_json).map(serde_json::from_str).transpose()
+    {
+        Ok(s) => s.unwrap_or_default(),
+        Err(_) => return false,
+    };
+    match pe_pipeline::neutral_white_balance(&img.preview, &s, fx, fy) {
+        Some((t, k)) => {
+            *temperature = t;
+            *tint = k;
+            true
+        }
+        None => false,
+    }
+}
+
 /// Size of the full-resolution output (after crop and geometry) for `settings_json`.
 #[no_mangle]
 pub unsafe extern "C" fn pe_image_output_size(
@@ -1683,6 +1738,38 @@ mod tests {
             let px = pe_image_render(img, ptr::null(), &mut w, &mut hh);
             assert!(!px.is_null() && w >= 1024 && hh > 0);
             pe_bytes_free(px, (w * hh * 4) as usize);
+            pe_image_close(img);
+        }
+    }
+
+    #[test]
+    fn on_photo_sampling_through_the_c_api() {
+        let raw = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/raw/Nikon-D750.nef");
+        if !raw.exists() {
+            return;
+        }
+        unsafe {
+            let p = CString::new(raw.to_str().unwrap()).unwrap();
+            let img = pe_image_open(p.as_ptr(), 512);
+            let v: serde_json::Value =
+                serde_json::from_str(&take(pe_image_sample_json(img, ptr::null(), 0.5, 0.5)))
+                    .unwrap();
+            assert_eq!(v["bands"].as_array().unwrap().len(), 3);
+            assert!(v["curveInput"].as_f64().is_some() && v["displaySrgb"][2].as_f64().is_some());
+            let (mut t, mut k) = (0.0f32, 0.0f32);
+            let hit = (1..10).any(|i| {
+                pe_image_neutral_wb(img, ptr::null(), i as f32 / 10.0, 0.5, &mut t, &mut k)
+            });
+            assert!(hit && t > 1000.0);
+            assert!(!pe_image_neutral_wb(
+                ptr::null_mut(),
+                ptr::null(),
+                0.5,
+                0.5,
+                &mut t,
+                &mut k
+            ));
             pe_image_close(img);
         }
     }

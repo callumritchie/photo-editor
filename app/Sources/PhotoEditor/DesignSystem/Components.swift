@@ -280,6 +280,8 @@ struct PanelSection<Content: View>: View {
     @Binding var isExpanded: Bool
     var isModified = false
     var onReset: (() -> Void)? = nil
+    /// An optional control at the trailing end of the header (e.g. a targeted-adjustment button).
+    var accessory: AnyView? = nil
     @ViewBuilder var content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
@@ -315,6 +317,7 @@ struct PanelSection<Content: View>: View {
                 if isModified, let onReset {
                     FXIconButton(systemImage: "arrow.counterclockwise", label: "Reset \(title)", small: true, action: onReset)
                 }
+                if let accessory { accessory }
             }
             .padding(.horizontal, 6)
             if isExpanded {
@@ -482,6 +485,10 @@ struct ParamSlider: View {
 struct HistogramView: View {
     let image: NSImage?
     let exif: [String]
+    /// The pixel under the pointer (0...1 sRGB per channel), drawn as one tick per channel.
+    var marker: [Double]? = nil
+    /// When given, the corner triangles toggle the clipping overlay on the photo (J).
+    var clipping: Binding<Bool>? = nil
     @State private var bins: (r: [Double], g: [Double], b: [Double], clipLo: Bool, clipHi: Bool)?
 
     var body: some View {
@@ -503,6 +510,17 @@ struct HistogramView: View {
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
+                    if let marker, marker.count == 3 {
+                        Canvas { ctx, size in
+                            for (v, color) in zip(marker, [Color(hex: 0xFF7A7A), Color(hex: 0x6BE29A), Color(hex: 0x7AAAFF)]) {
+                                let x = (size.width * CGFloat(v)).rounded() + 0.5
+                                ctx.stroke(Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x, y: size.height)) },
+                                           with: .color(color), lineWidth: 1.5)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
                     clipMarks(lo: bins.clipLo, hi: bins.clipHi)
                 } else {
                     Text("Histogram appears when the preview is ready")
@@ -531,16 +549,31 @@ struct HistogramView: View {
     }
 
     private func clipMarks(lo: Bool, hi: Bool) -> some View {
-        HStack {
-            Image(systemName: "triangle.fill").rotationEffect(.degrees(-90))
-                .foregroundStyle(lo ? Color(hex: 0x4C8DFF) : FX.C.textTertiary.opacity(0.5)).help("Shadow clipping")
+        let on = clipping?.wrappedValue ?? false
+        return HStack {
+            clipMark(rotation: -90, color: on ? FX.C.clipShadow : (lo ? Color(hex: 0x4C8DFF) : FX.C.textTertiary.opacity(0.5)),
+                     label: "Shadow clipping")
             Spacer()
-            Image(systemName: "triangle.fill").rotationEffect(.degrees(90))
-                .foregroundStyle(hi ? FX.C.warning : FX.C.textTertiary.opacity(0.5)).help("Highlight clipping")
+            clipMark(rotation: 90, color: on ? FX.C.clipHigh : (hi ? FX.C.warning : FX.C.textTertiary.opacity(0.5)),
+                     label: "Highlight clipping")
         }
-        .font(.system(size: 6))
-        .padding(5)
+        .padding(2)
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder private func clipMark(rotation: Double, color: Color, label: String) -> some View {
+        let glyph = Image(systemName: "triangle.fill").rotationEffect(.degrees(rotation))
+            .font(.system(size: 6)).foregroundStyle(color)
+        if let clipping {
+            // A toggle: the overlay appears and disappears instantly.
+            Button { clipping.wrappedValue.toggle() } label: { glyph.frame(width: 18, height: 18).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .help("\(label) · click to show clipping on the photo (J)")
+                .accessibilityLabel("Show clipping")
+                .accessibilityAddTraits(clipping.wrappedValue ? .isSelected : [])
+        } else {
+            glyph.padding(3).help(label)
+        }
     }
 
     typealias Bins = (r: [Double], g: [Double], b: [Double], clipLo: Bool, clipHi: Bool)

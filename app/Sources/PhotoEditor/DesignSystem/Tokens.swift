@@ -47,6 +47,10 @@ enum FX {
         /// Not a design token: an invisible fill that makes an empty area receive clicks and drags.
         static let hitTarget = Color.white.opacity(0.001)
         static let scrim = Color.black.opacity(0xA6 / 255)
+        /// Clipping overlay on the photo (data colours, never interface colours). They differ in
+        /// lightness as well as hue, so they stay apart without colour vision.
+        static let clipHigh = Color(hex: 0xFF3B6B)
+        static let clipShadow = Color(hex: 0x3D7BFF)
 
         static func label(_ name: String) -> Color {
             switch name {
@@ -96,6 +100,8 @@ enum FX {
         static let hover = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.12)
         /// Toast enter (exit is a plain fade).
         static let enter = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)
+        /// On-photo HUD leaving (it appears instantly on the press).
+        static let hudExit = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.1)
         /// First-run entrances only (the delight budget).
         static let entrance = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.3)
         /// Returns nil (no animation) when Reduce Motion is on.

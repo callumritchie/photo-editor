@@ -45,6 +45,7 @@ struct ZoomView: View {
                         .interpolation(.none)
                         .resizable()
                         .frame(width: img.size.width / scale, height: img.size.height / scale)
+                        .overlay { OnPhotoOverlay(model: model, image: img) }
                 }
                 if model.zoomImage == nil { ProgressView() }
             }
@@ -82,6 +83,8 @@ extension DevelopModel {
         if on {
             zoomImage = nil
             requestZoomRender()
+        } else {
+            requestAnalysis(now: true)  // the readout and clipping follow the fitted view again
         }
     }
 }

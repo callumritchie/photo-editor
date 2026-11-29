@@ -449,18 +449,47 @@ pub fn pick_color(
     fx: f32,
     fy: f32,
 ) -> Result<[f32; 3], RenderError> {
-    let settings = settings.clone().clamped();
-    let s = Settings {
-        masks: Vec::new(),
-        ..settings.clone()
-    };
-    let st = scene_stage(frame, &s)?;
-    let (w, h) = (st.w, st.h);
-    let (fw, fh) = (st.geo.frame_w as f32, st.geo.frame_h as f32);
-    // Find the sensor pixel whose frame position is nearest (search via the inverse mapping).
-    let (px, py) = (fx.clamp(0.0, 1.0) * fw, fy.clamp(0.0, 1.0) * fh);
+    Ok(sample_point(frame, settings, fx, fy)?.oklab)
+}
+
+/// What the on-photo tools need to know about one point of the picture (a 5x5 neighbourhood
+/// average, so noise does not decide the result). Masks are ignored: targeted tools edit the global
+/// controls, so they look at the picture as those controls see it.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PixelSample {
+    /// OKLab after the global tone stage, before the colour stage (what colour-range masks and the
+    /// colour mixer's hue bands see). Stays put while a targeted mixer drag changes the colour.
+    pub oklab: [f32; 3],
+    /// The same as OKLCh: lightness, chroma, hue in degrees (0..360).
+    pub oklch: [f32; 3],
+    /// The two colour-mixer bands around the hue and the weight of the second, as
+    /// [`look::LookParams::bands`] returns them.
+    pub bands: (usize, usize, f32),
+    /// The value the point curve sees (0..255): the sRGB-encoded Rec.2020 luminance after the colour
+    /// stage, before the curve.
+    pub curve_input: f32,
+    /// The finished pixel (after the curve; before geometry and effects) as encoded sRGB in 0..1.
+    pub display_srgb: [f32; 3],
+}
+
+/// Sensor pixel (column, row) of a `w` x `h` image nearest to frame fractions (fx, fy) of the
+/// oriented, uncropped `frame_w` x `frame_h` frame.
+fn sensor_xy(
+    w: usize,
+    h: usize,
+    frame_w: usize,
+    frame_h: usize,
+    orientation: u8,
+    fx: f32,
+    fy: f32,
+) -> (usize, usize) {
+    let (px, py) = (
+        fx.clamp(0.0, 1.0) * frame_w as f32,
+        fy.clamp(0.0, 1.0) * frame_h as f32,
+    );
     let (sw, sh) = (w as f32, h as f32);
-    let (sx, sy) = match st.geo.orientation {
+    let (sx, sy) = match orientation {
         2 => (sw - px, py),
         3 => (sw - px, sh - py),
         4 => (px, sh - py),
@@ -470,27 +499,135 @@ pub fn pick_color(
         8 => (sw - py, px),
         _ => (px, py),
     };
-    let (x, y) = (
+    (
         (sx.max(0.0) as usize).min(w - 1),
         (sy.max(0.0) as usize).min(h - 1),
-    );
-    let params =
-        tone::ToneParams::new(s.contrast, s.whites, s.blacks).with_rendered(frame.rendered);
-    // Average a small neighbourhood to avoid picking noise.
+    )
+}
+
+/// Mean of the 5x5 neighbourhood around (x, y) of interleaved RGB `data` (`w` x `h`), each pixel
+/// passed through `f` first.
+fn mean5(
+    data: &[f32],
+    w: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+    mut f: impl FnMut([f32; 3]) -> [f32; 3],
+) -> [f32; 3] {
     let mut acc = [0.0f32; 3];
     let mut n = 0.0;
     for yy in y.saturating_sub(2)..(y + 3).min(h) {
         for xx in x.saturating_sub(2)..(x + 3).min(w) {
             let i = (yy * w + xx) * 3;
-            let d = params.apply([st.data[i], st.data[i + 1], st.data[i + 2]], REC2020_LUMA);
+            let d = f([data[i], data[i + 1], data[i + 2]]);
             for k in 0..3 {
                 acc[k] += d[k];
             }
             n += 1.0;
         }
     }
+    acc.map(|v| v / n)
+}
+
+/// Sample the picture at frame fractions (fx, fy) (oriented, uncropped) for the on-photo tools.
+pub fn sample_point(
+    frame: &RawFrame,
+    settings: &Settings,
+    fx: f32,
+    fy: f32,
+) -> Result<PixelSample, RenderError> {
+    let s = Settings {
+        masks: Vec::new(),
+        ..settings.clone().clamped()
+    };
+    let st = scene_stage(frame, &s)?;
+    let (x, y) = sensor_xy(
+        st.w,
+        st.h,
+        st.geo.frame_w,
+        st.geo.frame_h,
+        st.geo.orientation,
+        fx,
+        fy,
+    );
+    let params =
+        tone::ToneParams::new(s.contrast, s.whites, s.blacks).with_rendered(frame.rendered);
+    let toned = mean5(&st.data, st.w, st.h, x, y, |c| {
+        params.apply(c, REC2020_LUMA)
+    });
+
     let mp = masks::MaskParams::new(&[], &Default::default(), 1, 1);
-    Ok(mp.oklab(acc.map(|v| v / n)))
+    let oklab = mp.oklab(toned);
+    let chroma = oklab[1].hypot(oklab[2]);
+    let hue = oklab[2].atan2(oklab[1]).to_degrees().rem_euclid(360.0);
+    let look_params = look::LookParams::new(&s);
+
+    let looked = look_params.apply(toned);
+    let luma: f32 = looked.iter().zip(REC2020_LUMA).map(|(v, k)| v * k).sum();
+    let curve_input = pe_colour::srgb_encode(luma.clamp(0.0, 1.0)) * 255.0;
+    let mut d = looked;
+    if let Some(cv) = tone::CurveLut::new(&s.tone_curve) {
+        for v in &mut d {
+            *v = pe_colour::srgb_decode(cv.apply(pe_colour::srgb_encode(v.clamp(0.0, 1.0))));
+        }
+    }
+    let to_srgb = ColorSpace::Srgb.from_space(&REC2020_TO_XYZ_D65);
+    let lin = tone::gamut_map(apply(&to_srgb, d), ColorSpace::Srgb.luma());
+    Ok(PixelSample {
+        oklab,
+        oklch: [oklab[0], chroma, hue],
+        bands: look_params.bands(hue),
+        curve_input,
+        display_srgb: lin.map(|v| ColorSpace::Srgb.encode(v)),
+    })
+}
+
+/// Custom white balance (temperature, tint) that makes the area around frame fractions (fx, fy)
+/// (oriented, uncropped) neutral, for a white-balance eyedropper. `None` where the area is too dark
+/// or has a clipped channel (its true colour is unknown) or the camera matrix gives no answer.
+pub fn neutral_white_balance(
+    frame: &RawFrame,
+    settings: &Settings,
+    fx: f32,
+    fy: f32,
+) -> Option<(f32, f32)> {
+    let s = settings.clone().clamped();
+    let geo = geometry::GeometryParams::for_frame(&s, frame, frame.width, frame.height);
+    let (x, y) = sensor_xy(
+        frame.width,
+        frame.height,
+        geo.frame_w,
+        geo.frame_h,
+        geo.orientation,
+        fx,
+        fy,
+    );
+    // Prepared previews are already linear RGB; only a mosaic needs demosaicing first.
+    let demosaiced;
+    let cam: &[f32] = match &frame.layout {
+        Layout::LinearRgb => &frame.data,
+        Layout::Mosaic(_) => {
+            demosaiced = camera_rgb(frame, &s);
+            &demosaiced
+        }
+    };
+    // Reject clipped pixels individually (one blown pixel in the 5x5 would skew the mean).
+    let mut clipped = false;
+    let c = mean5(cam, frame.width, frame.height, x, y, |p| {
+        if p.iter().any(|v| *v >= CLIP_THRESHOLD) {
+            clipped = true;
+        }
+        p
+    });
+    if clipped || c.iter().any(|v| *v < 0.002) {
+        return None;
+    }
+    let (t, tint) = wb::temperature_of(&frame.xyz_to_cam, [c[1] / c[0], 1.0, c[1] / c[2]])?;
+    Some((
+        t.clamp(pe_colour::cct::T_MIN, pe_colour::cct::T_MAX),
+        tint.clamp(-150.0, 150.0),
+    ))
 }
 
 pub fn render_display(frame: &RawFrame, settings: &Settings) -> Result<RgbImage, RenderError> {

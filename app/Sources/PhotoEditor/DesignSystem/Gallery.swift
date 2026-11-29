@@ -8,6 +8,8 @@ struct GalleryView: View {
     @State private var mode: ViewMode = .loupe
     @State private var open = true
     @State private var values: [String: Double] = [:]
+    @State private var curve: [[Double]] = []
+    @StateObject private var live = OnPhotoState()
 
     private var d: GalleryData { worst ? .worst : .demo }
 
@@ -24,6 +26,25 @@ struct GalleryView: View {
                     .pickerStyle(.segmented)
                     .frame(width: 220)
                     .help("Dev only: swaps the data fed to every component")
+                }
+                VStack(alignment: .leading, spacing: FX.S.s2) {
+                    Text("On-photo tools").font(FX.T.section).foregroundStyle(FX.C.textTertiary)
+                    HStack(alignment: .top, spacing: FX.S.s6) {
+                        // A narrow photo (a portrait crop in a small window) is where the HUD has least room.
+                        VStack(alignment: .leading, spacing: FX.S.s3) {
+                            ForEach(Array(d.huds.enumerated()), id: \.offset) { _, h in HUDChip(hud: h).fixedSize() }
+                        }
+                        .padding(FX.S.s3)
+                        .frame(width: 360, alignment: .topLeading)
+                        .background(RoundedRectangle(cornerRadius: FX.R.xs).fill(FX.C.surface2))
+                        VStack(alignment: .leading, spacing: FX.S.s3) {
+                            ReadoutRow(live: live)
+                            CurveEditor(points: $curve, marker: d.curveMarker, onChange: {}, onCommit: {})
+                        }
+                        .padding(FX.S.s3)
+                        .frame(width: FX.S.inspectorWidth)
+                        .fxPanel()
+                    }
                 }
                 row("Buttons") {
                     Button("Export \(d.count) Photos") {}.buttonStyle(FXButtonStyle(kind: .primary))
@@ -90,7 +111,13 @@ struct GalleryView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .background(FX.C.canvas)
-        .onChange(of: worst) { values = [:] }
+        .onChange(of: worst) { values = [:]; loadOnPhoto() }
+        .onAppear { loadOnPhoto() }
+    }
+
+    private func loadOnPhoto() {
+        curve = d.curve
+        live.readout = PixelReadout(rgb: d.readoutRGB)
     }
 
     private func row<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -108,6 +135,10 @@ private struct GalleryData {
     let exif: [String]
     let sliders: [ParamSpec]
     let initial: [String: Double]
+    var huds: [OnPhotoHUD] = []
+    var readoutRGB: [Double] = [0.5, 0.5, 0.5]
+    var curve: [[Double]] = []
+    var curveMarker: Double? = nil
 
     static let exposure = ParamSpec(key: "exposure", label: "Exposure", group: "light", min: -5, max: 5, step: 0.01, default: 0, precision: 2)
     static let temperature = ParamSpec(key: "temperature", label: "Temperature", group: "whiteBalance", min: 2000, max: 50000, step: 50, default: 5500, precision: 0)
@@ -121,7 +152,12 @@ private struct GalleryData {
         exif: ["ISO 100", "31\u{2009}mm", "f/8", "1/250\u{2009}s"],
         sliders: [exposure, temperature, tint, hue,
                   ParamSpec(key: "contrast", label: "Contrast", group: "light", min: -100, max: 100, step: 1, default: 0, precision: 0)],
-        initial: ["exposure": 0.35, "temperature": 5600, "tint": -11, "hue": 210, "contrast": 18])
+        initial: ["exposure": 0.35, "temperature": 5600, "tint": -11, "hue": 210, "contrast": 18],
+        huds: [OnPhotoHUD(title: "Saturation", value: "Red +9 · Orange +23", hint: "Esc cancels", anchor: .zero),
+               OnPhotoHUD(title: "White balance", value: "4,870\u{2009}K  +6", anchor: .zero)],
+        readoutRGB: [0.576, 0.494, 0.427],
+        curve: [[0, 0], [64, 52], [190, 206], [255, 255]],
+        curveMarker: 142)
 
     static let worst = GalleryData(
         fileName: "DSC_2026_11_27_wedding_reception_ceremony_final_edit_v12_FINAL_really_final_for_client_approval.NEF",
@@ -133,5 +169,14 @@ private struct GalleryData {
         exif: ["ISO 102400", "—", "f/1.2", "1/32000\u{2009}s"],
         sliders: [exposure, temperature, tint, hue,
                   ParamSpec(key: "lnr", label: "Luminanzrauschreduzierung Detailschwelle", group: "detail", min: 0, max: 100, step: 1, default: 0, precision: 0)],
-        initial: ["exposure": -5, "temperature": 50000, "tint": 150, "hue": 360, "lnr": 100])
+        initial: ["exposure": -5, "temperature": 50000, "tint": 150, "hue": 360, "lnr": 100],
+        huds: [OnPhotoHUD(title: "Saturation", value: "Magenta \u{2212}100 · Purple \u{2212}100", hint: "Esc cancels", anchor: .zero),
+               OnPhotoHUD(title: "Can't use this area", hint: "Pick a neutral area with detail, not a highlight or deep shadow",
+                          kind: .warning, anchor: .zero),
+               OnPhotoHUD(title: "White balance", value: "25,000\u{2009}K  \u{2212}150", hint: "\u{2325} keeps the picker", anchor: .zero)],
+        readoutRGB: [1, 1, 1],
+        // 16 points, as a preset imported from another editor can carry, with a duplicate input.
+        curve: [[0, 30], [16, 10], [32, 60], [48, 20], [64, 90], [80, 40], [96, 120], [96, 125], [128, 90], [144, 170],
+                [160, 120], [176, 210], [192, 150], [208, 240], [224, 190], [255, 255]],
+        curveMarker: 255)
 }

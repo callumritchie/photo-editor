@@ -469,6 +469,10 @@ struct LoupeImage: View {
                                         }
                                 }
                             }
+                            if !model.maskEditing && !model.cropping, let shown = model.image {
+                                // On-photo tools; with no tool it only tracks hover and lets clicks through.
+                                OnPhotoOverlay(model: model, image: shown)
+                            }
                             if model.cropping && model.image != nil {
                                 CropOverlay(
                                     rect: Binding(get: { model.settings.crop },
@@ -507,7 +511,8 @@ struct LoupeImage: View {
         .focusEffectDisabled()
         .onAppear { focused = true }
         .onKeyPress(.escape) {
-            if model.zoomed { model.setZoom(false) }
+            if model.tool != .none { model.setTool(model.tool) }  // puts the tool away
+            else if model.zoomed { model.setZoom(false) }
             else if model.cropping { model.cropping = false }
             else if model.maskEditing { model.selectedMask = nil; model.pickingColor = false }
             else { state.mode = .grid }
@@ -518,6 +523,10 @@ struct LoupeImage: View {
             return .ignored
         }
         .onKeyPress("r") { model.cropping.toggle(); return .handled }
+        // On-photo tools. Keys switch instantly (keyboard actions never animate).
+        .onKeyPress("w") { toolKey { model.setTool(.whiteBalance) } }
+        .onKeyPress("t") { toolKey { model.setTool(.targeted) } }
+        .onKeyPress("j") { toolKey { model.showClipping.toggle() } }
         .onKeyPress("z") { model.setZoom(!model.zoomed); return .handled }
         .onKeyPress(.leftArrow) { state.move(by: -1); return .handled }
         .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
@@ -546,6 +555,12 @@ struct LoupeImage: View {
             await model.load()
             model.perfDragIfRequested()
         }
+    }
+
+    private func toolKey(_ action: () -> Void) -> KeyPress.Result {
+        guard !model.cropping && !model.maskEditing else { return .ignored }
+        action()
+        return .handled
     }
 
     private var currentRating: Int { state.images.first { $0.id == model.item.id }?.rating ?? model.item.rating }
