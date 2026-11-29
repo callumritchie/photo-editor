@@ -299,7 +299,12 @@ fn main() -> Result<()> {
             if import.is_empty() && export.is_none() {
                 for p in cat.presets()? {
                     let groups: Vec<&str> = p.groups.iter().map(|g| g.label()).collect();
-                    println!("{:>4}  {}  [{}]", p.id, p.name, groups.join(", "));
+                    let folder = if p.folder.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{} / ", p.folder)
+                    };
+                    println!("{:>4}  {folder}{}  [{}]", p.id, p.name, groups.join(", "));
                 }
             }
             Ok(())

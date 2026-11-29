@@ -608,7 +608,12 @@ struct ImportSheet: View {
             Section("Develop") {
                 Picker("Apply preset", selection: $developPreset) {
                     Text("None").tag(Int64?.none)
-                    ForEach(state.presets) { Text($0.name).tag(Int64?.some($0.id)) }
+                    ForEach(state.presetFolders, id: \.self) { f in
+                        Section(f) {
+                            ForEach(state.presets.filter { $0.folder == f }) { Text($0.name).tag(Int64?.some($0.id)) }
+                        }
+                    }
+                    ForEach(state.presets.filter { $0.folder.isEmpty }) { Text($0.name).tag(Int64?.some($0.id)) }
                 }
             }
         }

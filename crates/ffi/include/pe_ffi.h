@@ -45,6 +45,8 @@ bool pe_catalog_delete_preset(PeCatalog *h, int64_t id);
 /* Rename / regroup a preset; settings_json may be NULL to keep its values. */
 char *pe_catalog_update_preset_json(PeCatalog *h, int64_t id, const char *name, const char *groups_json, const char *settings_json);
 char *pe_catalog_duplicate_preset(PeCatalog *h, int64_t id);
+/* Put a preset in a folder ("" or NULL = none): the preset JSON. */
+char *pe_catalog_set_preset_folder(PeCatalog *h, int64_t id, const char *folder);
 /* A preset as .pepreset file text. */
 char *pe_catalog_export_preset(PeCatalog *h, int64_t id);
 /* Import .pepreset / .xmp text: {"preset", "applied", "approximated", "leftOut", "unmapped"}. */

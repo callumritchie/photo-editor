@@ -77,7 +77,8 @@ Suspected duplicates are skipped. Imports are crash-safe and resumable. Progress
 In the Presets section of the inspector:
 - **Save** the photo's settings as a preset, choosing which groups to include.
 - **Preview and apply:** hover a preset to preview it on the photo, and click to apply it at an **Amount** from 0 to 200 %. The applied preset turns amber with a ✓, and its values land in the sliders and curves for fine-tuning.
-- **Manage** from its menu: edit (rename, change groups, update from the current photo), duplicate, export and delete.
+- **Manage** from its menu: edit (rename, folder, change groups, update from the current photo), move to a folder, duplicate, export and delete.
+- **Folders:** presets can sit in folders, which open and close in the list (the folder holding the applied preset stays open). Imported presets keep their group as the folder, and `.pepreset` files carry theirs.
 - **Import…** reads `.pepreset` files and `.xmp` presets. These are mapped onto Fixer's controls, so the look is similar rather than identical.
   - Carried over: tone, presence, colour mixer, black & white, colour grading, calibration, the point, region and red/green/blue curves, detail, effects, white balance and the lens-profile switch. Split toning becomes colour grading (shadow and highlight wheels).
   - A standard profile counts as Fixer's own rendering. Creative profiles, defringe, automatic fringe removal and a few others have no equivalent.
@@ -167,6 +168,7 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_START_MODE=loupe`, `PE_START_INDEX=<n>` | Start in Develop and/or on the n-th photo. |
 | `PE_START_CROP`, `PE_ADD_MASK=linear\|radial\|…`, `PE_SELECT_MASK=<n>`, `PE_START_ZOOM=x,y` | Start in crop, with a new or selected mask, or at 1:1 at a point. |
 | `PE_PANEL_SECTIONS=Tone,Presence`, `PE_PANEL_TAB=Geometry=Lens`, `PE_CURVE_CHANNEL=Red` | Choose which inspector sections, tabs and tone curve channel start open. |
+| `PE_PRESET_FOLDERS=A,B` | Open these preset folders at launch. |
 | `PE_TEST_PRESET=<id>` | Hover, click, re-hover and leave a preset as the panel does (checks that an applied preset sticks). |
 | `PE_START_PRESET_IMPORT=<folder>` | Import every `.xmp`/`.pepreset` in the folder at launch (snapshots of the import summary). |
 | `PE_SHOW_KEYWORDS`, `PE_START_EXPORT`, `PE_EDIT_COLLECTION=<id>` | Start with the keyword panel, the export sheet or a smart-collection editor open. |

@@ -240,10 +240,11 @@ final class AppState: ObservableObject {
         runDevelop(ids, ["command": "paste", "settings": settings.jsonObject, "groups": groups, "label": "Sync Settings"])
     }
 
-    func savePreset(name: String, groups: [String], settings: DevelopSettings) {
+    func savePreset(name: String, groups: [String], settings: DevelopSettings, folder: String = "") {
         guard let core else { return }
         do {
-            try core.savePreset(name: name, groups: groups, settings: settings)
+            let p = try core.savePreset(name: name, groups: groups, settings: settings)
+            if p.folder != folder { try core.setPresetFolder(p.id, folder: folder) }
             presets = try core.presets()
         } catch { errorMessage = error.localizedDescription }
     }
@@ -258,12 +259,26 @@ final class AppState: ObservableObject {
     /// The latest preset import: a sheet when something was approximated, left out or failed, else a toast.
     @Published var presetImport: PresetImportResult?
 
-    func updatePreset(_ id: Int64, name: String, groups: [String], settings: DevelopSettings?) {
+    func updatePreset(_ id: Int64, name: String, groups: [String], settings: DevelopSettings?, folder: String? = nil) {
         guard let core else { return }
         do {
             try core.updatePreset(id, name: name, groups: groups, settings: settings)
+            if let folder { try core.setPresetFolder(id, folder: folder) }
             presets = try core.presets()
         } catch { errorMessage = error.localizedDescription }
+    }
+
+    func setPresetFolder(_ id: Int64, folder: String) {
+        guard let core else { return }
+        do {
+            try core.setPresetFolder(id, folder: folder)
+            presets = try core.presets()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Folder names in use, in list order.
+    var presetFolders: [String] {
+        presets.map(\.folder).filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
     }
 
     func duplicatePreset(_ id: Int64) {

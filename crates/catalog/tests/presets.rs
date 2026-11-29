@@ -327,6 +327,7 @@ fn xmp_region_curve_channel_curves_split_toning_and_profiles() {
     crs:PostCropVignetteAmount="0" crs:PostCropVignetteStyle="2"
     crs:DefringePurpleAmount="0" crs:DefringePurpleHueLo="30">
    <crs:Name><rdf:Alt><rdf:li xml:lang="x-default">Two Tone</rdf:li></rdf:Alt></crs:Name>
+   <crs:Group><rdf:Alt><rdf:li xml:lang="x-default">Toning</rdf:li></rdf:Alt></crs:Group>
    <crs:Look>
     <rdf:Description crs:Name="Adobe Color" crs:Amount="1">
      <crs:Parameters><rdf:Description crs:Exposure2012="+3.00">
@@ -367,9 +368,17 @@ fn xmp_region_curve_channel_curves_split_toning_and_profiles() {
     assert_eq!(s.calibration.blue_saturation, 20.0);
     assert!(r.preset.groups.contains(&Group::Calibration));
 
-    // The region and channel curves survive our own preset file.
+    assert_eq!(r.preset.folder, "Toning");
+    // The region and channel curves, and the folder, survive our own preset file.
     let text = cat.export_preset(r.preset.id).unwrap();
     let back = cat.import_preset(&text, "two.pepreset").unwrap();
+    assert_eq!(back.preset.folder, "Toning");
+    assert_eq!(cat.preset_folders().unwrap(), vec!["Toning"]);
+    let moved = cat.set_preset_folder(back.preset.id, " ").unwrap();
+    assert_eq!(moved.folder, "");
+    // Foldered presets list first, by folder then name.
+    let names: Vec<String> = cat.presets().unwrap().into_iter().map(|p| p.name).collect();
+    assert_eq!(names.first().map(String::as_str), Some("Two Tone"));
     assert_eq!(back.preset.settings.parametric, s.parametric);
     assert_eq!(back.preset.settings.tone_curve_blue, s.tone_curve_blue);
 
