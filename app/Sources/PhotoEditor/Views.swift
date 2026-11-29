@@ -8,6 +8,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Needed when launched as a bare executable (e.g. `swift run`); harmless inside an .app bundle.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Previews are converted to the display's colour space on the render thread; keep it current.
+        DisplayColor.update()
+        for name in [NSApplication.didChangeScreenParametersNotification, NSWindow.didChangeScreenNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { DisplayColor.update() }
+            }
+        }
+
+        // Development aid: PE_WINDOW_SIZE=1280x800 sizes the main window's content at launch, so README and
+        // UI snapshots don't depend on a saved window frame.
+        let sizeParts = (ProcessInfo.processInfo.environment["PE_WINDOW_SIZE"] ?? "").split(separator: "x").compactMap { Double($0) }
+        if sizeParts.count == 2 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                guard let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) else { return }
+                w.setContentSize(NSSize(width: sizeParts[0], height: sizeParts[1]))
+                w.center()
+            }
+        }
 
         // Development aid: PE_SNAPSHOT=/path/out.png renders the app's own window to a PNG after
         // PE_SNAPSHOT_DELAY seconds (default 6) and quits. Used for UI smoke tests; needs no permissions.
@@ -54,11 +72,17 @@ struct PhotoEditorApp: App {
     @StateObject private var state = AppState()
 
     var body: some Scene {
-        WindowGroup("Photo Editor") {
-            ContentView()
+        WindowGroup("Fixer") {
+            Group {
+                if ProcessInfo.processInfo.environment["PE_GALLERY"] != nil { GalleryView() }
+                else { ContentView() }
+            }
                 .environmentObject(state)
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 980, minHeight: 620)
+                .preferredColorScheme(.dark)
+                .tint(FX.C.accent)
         }
+        .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(after: .newItem) {
                 Button("Import Photos…") { state.showImport = true }
@@ -68,6 +92,12 @@ struct PhotoEditorApp: App {
                 Button("Export…") { state.showExport = true }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(state.exportTargets.isEmpty)
+            }
+            CommandGroup(after: .toolbar) {
+                Button("Larger Thumbnails") { state.thumbSize = min(360, state.thumbSize + 40) }
+                    .keyboardShortcut("=", modifiers: .command)
+                Button("Smaller Thumbnails") { state.thumbSize = max(100, state.thumbSize - 40) }
+                    .keyboardShortcut("-", modifiers: .command)
             }
             CommandGroup(replacing: .undoRedo) {
                 Button("Undo Edit") { state.undo() }.keyboardShortcut("z", modifiers: .command)
@@ -116,49 +146,35 @@ struct ContentView: View {
                     GridView()
                 }
             }
+            .background(FX.C.canvas)
             .toolbar {
-                ToolbarItemGroup {
-                    Picker("Rating", selection: $state.minRating) {
-                        Text("All").tag(0)
-                        ForEach(1...5, id: \.self) { Text(String(repeating: "★", count: $0) + "+").tag($0) }
+                ToolbarItem(placement: .navigation) { titleBlock }
+                ToolbarItem(placement: .principal) {
+                    ModeSwitcher(mode: Binding(get: { state.mode },
+                                               set: { $0 == .loupe ? state.enterDevelop() : (state.mode = .grid) }),
+                                 canDevelop: !state.images.isEmpty)
+                }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if state.mode == .grid { libraryTools }
+                    ControlCapsule {
+                        FXIconButton(systemImage: "tag", label: "Keywords", shortcut: "⌘K", on: state.showKeywords, small: true) { state.showKeywords.toggle() }
+                        FXIconButton(systemImage: "square.and.arrow.down", label: "Import", shortcut: "⇧⌘I", small: true) { state.showImport = true }
+                        // While the keywords inspector narrows the toolbar, Export joins the capsule so it never overflows.
+                        if state.showKeywords {
+                            FXIconButton(systemImage: "square.and.arrow.up", label: "Export", shortcut: "⇧⌘E", small: true) { state.showExport = true }
+                                .disabled(state.exportTargets.isEmpty)
+                        }
                     }
-                    .frame(width: 110)
-                    Menu {
-                        Picker("Flag", selection: $state.flagFilter) {
-                            Text("Any flag").tag(Int?.none)
-                            Text("Picked").tag(Int?.some(1))
-                            Text("Unflagged").tag(Int?.some(0))
-                            Text("Rejected").tag(Int?.some(-1))
-                        }
-                        Picker("Colour label", selection: $state.labelFilter) {
-                            Text("Any label").tag(String?.none)
-                            ForEach(["red", "yellow", "green", "blue", "purple"], id: \.self) { Text($0.capitalized).tag(String?.some($0)) }
-                        }
-                        Divider()
-                        Button("Clear Filters") { state.flagFilter = nil; state.labelFilter = nil; state.minRating = 0; state.searchText = "" }
-                    } label: {
-                        Label("Filter", systemImage: state.flagFilter != nil || state.labelFilter != nil
-                              ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    if !state.showKeywords {
+                        Button { state.showExport = true } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                            .buttonStyle(FXButtonStyle(kind: .primary))
+                            .disabled(state.exportTargets.isEmpty)
+                            .help("Export the selected photos (⇧⌘E)")
                     }
-                    Menu {
-                        Picker("Sort by", selection: $state.sort) {
-                            Text("Capture Time").tag("captureTime")
-                            Text("File Name").tag("fileName")
-                            Text("Rating").tag("rating")
-                            Text("Import Order").tag("imported")
-                        }
-                        Toggle("Descending", isOn: $state.descending)
-                        Divider()
-                        Toggle("Collapse Stacks", isOn: $state.collapseStacks)
-                    } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }
-                    Slider(value: $state.thumbSize, in: 100...360).frame(width: 120)
-                    Button { state.showKeywords.toggle() } label: { Label("Keywords", systemImage: "tag") }
-                        .help("Keywords of the selected photos (⌘K)")
-                    Button { state.showImport = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
-                    Button { state.showExport = true } label: { Label("Export", systemImage: "square.and.arrow.up") }
-                        .disabled(state.exportTargets.isEmpty)
                 }
             }
+            .toolbarBackground(FX.C.canvas, for: .windowToolbar)
+            .background(HiddenWindowTitle())
         }
         .onChange(of: state.sidebar) { state.reload() }
         .onChange(of: state.minRating) { state.reload() }
@@ -184,14 +200,39 @@ struct ContentView: View {
         }
         .sheet(isPresented: $state.showImport) { ImportSheet() }
         .sheet(isPresented: $state.showExport) { ExportSheet() }
-        .overlay(alignment: .bottom) { StatusBar() }
-        .overlay(alignment: .bottomTrailing) { ExportStatus() }
+        .overlay(alignment: .top) { ToastCenter() }
         .alert("Error", isPresented: .constant(state.errorMessage != nil)) {
             Button("OK") { state.errorMessage = nil }
         } message: { Text(state.errorMessage ?? "") }
         .alert("Presets Imported", isPresented: .constant(state.presetImportNote != nil)) {
             Button("OK") { state.presetImportNote = nil }
         } message: { Text(state.presetImportNote ?? "") }
+    }
+
+    /// Where am I: the photo in Develop, the source in Library (count in its own slot).
+    @ViewBuilder private var titleBlock: some View {
+        if state.mode == .loupe, let item = state.focusedItem {
+            let i = (state.images.firstIndex { $0.id == item.id } ?? 0) + 1
+            WindowTitle(name: item.displayName, source: state.sourceTitle, count: "\(i) of \(state.images.count.formatted())")
+        } else {
+            WindowTitle(name: state.sourceTitle, source: "\(state.images.count.formatted()) photos",
+                        count: state.selection.count > 1 ? "\(state.selection.count) selected" : nil)
+        }
+    }
+
+    /// Library-only toolbar tools (filters, sort, thumbnail size).
+    @ViewBuilder var libraryTools: some View {
+            Menu {
+                Picker("Sort by", selection: $state.sort) {
+                    Text("Capture Time").tag("captureTime")
+                    Text("File Name").tag("fileName")
+                    Text("Rating").tag("rating")
+                    Text("Import Order").tag("imported")
+                }
+                Toggle("Descending", isOn: $state.descending)
+                Divider()
+                Toggle("Collapse Stacks", isOn: $state.collapseStacks)
+            } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }
     }
 }
 
@@ -208,9 +249,9 @@ struct SidebarView: View {
             Section("Folders") {
                 ForEach(state.folders) { f in
                     HStack {
-                        Label(f.displayName, systemImage: "folder")
+                        Label { Text(f.displayName).lineLimit(1) } icon: { Image(systemName: "folder") }
                         Spacer()
-                        Text("\(f.imageCount)").foregroundStyle(.secondary).monospacedDigit()
+                        SidebarCount(value: Int64(f.imageCount))
                     }
                     .help(f.path)
                     .tag(SidebarItem.folder(f.id))
@@ -218,46 +259,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
-        .frame(minWidth: 220)
-    }
-}
-
-struct StatusBar: View {
-    @EnvironmentObject var state: AppState
-
-    var body: some View {
-        VStack(spacing: 0) {
-            importStatus
-            if state.pendingRenders > 0 && state.importProgress == nil {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Rendering previews · \(state.pendingRenders) left").font(.callout)
-                }
-                .padding(8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                .padding(.bottom, 12)
-            }
-        }
-    }
-
-    @ViewBuilder private var importStatus: some View {
-        if let p = state.importProgress {
-            HStack {
-                ProgressView(value: Double(p.done), total: Double(max(p.total, 1))).frame(width: 200)
-                Text(p.total == 0 ? "Scanning…" : "Importing \(p.done) of \(p.total)")
-            }
-            .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-            .padding()
-        } else if let r = state.lastReport {
-            Text("Imported \(r.imported) · duplicates skipped \(r.duplicates) · already in library \(r.alreadyInCatalog)"
-                 + (r.failed.isEmpty ? "" : " · failed \(r.failed.count)"))
-                .padding(8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                .padding()
-                .onTapGesture { state.lastReport = nil }
-                .task { try? await Task.sleep(for: .seconds(6)); state.lastReport = nil }
-        }
+        .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 320)
     }
 }
 
@@ -270,10 +272,10 @@ struct GridView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: state.thumbSize, maximum: state.thumbSize * 1.4), spacing: 10)],
-                          spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: state.thumbSize, maximum: state.thumbSize * 1.4), spacing: FX.S.s4)],
+                          spacing: FX.S.s4) {
                     ForEach(state.images) { item in
-                        ThumbCell(item: item, selected: state.selection.contains(item.id) || state.focused == item.id)
+                        ThumbCell(item: item, selected: state.selection.contains(item.id))
                             .id(item.id)
                             .onTapGesture(count: 2) { state.select(item.id); state.mode = .loupe }
                             .onTapGesture {
@@ -282,18 +284,23 @@ struct GridView: View {
                             }
                     }
                 }
-                .padding(12)
+                .padding(FX.S.s4)
             }
+            .background(FX.C.canvas)
             .overlay {
                 if state.images.isEmpty && state.importProgress == nil {
-                    ContentUnavailableView {
-                        Label("No Photos", systemImage: "photo.stack")
-                    } description: {
-                        Text("Import a folder of photos to get started.")
-                    } actions: {
-                        Button("Import Photos…") { state.showImport = true }
+                    if state.filtersActive {
+                        NoMatchesView { state.clearFilters() }
+                    } else if state.sidebar == .all || state.sidebar == nil {
+                        EmptyLibraryView { state.showImport = true }
+                    } else {
+                        NoMatchesView(title: "Nothing here yet", message: "Drag photos onto \(state.sourceTitle) in the sidebar to add them.", action: nil)
                     }
                 }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // A filter bar over an empty library is noise; it returns once there is something to filter.
+                if !state.images.isEmpty || state.filtersActive { FilterBar() }
             }
             .focusable()
             .focused($focused)
@@ -307,7 +314,8 @@ struct GridView: View {
             .onKeyPress(.space) { if state.focused != nil { state.mode = .loupe }; return .handled }
             .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
             .onChange(of: state.focused) { _, id in
-                if let id { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) } }
+                // No animation: focus moves by arrow keys, and keyboard actions never animate.
+                if let id { proxy.scrollTo(id) }
             }
         }
     }
@@ -324,41 +332,71 @@ struct ThumbCell: View {
     let item: ImageItem
     let selected: Bool
     @State private var image: NSImage?
+    @State private var hovering = false
+    @State private var missing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isFocused: Bool { state.focused == item.id }
+    private var rejected: Bool { item.flag == "rejected" }
 
     var body: some View {
         VStack(spacing: 4) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .controlBackgroundColor))
                 if let image {
-                    Image(nsImage: image).resizable().scaledToFit().padding(6)
-                        .opacity(item.flag == "rejected" ? 0.35 : 1)
+                    Image(nsImage: image).resizable().scaledToFit()
+                        .transition(.opacity)
+                        .clipShape(RoundedRectangle(cornerRadius: FX.R.xs))
+                        .shadow(color: FX.C.photoShadow, radius: 1, y: 1)
+                        .opacity(rejected ? 0.32 : 1)
+                        .saturation(rejected ? 0.2 : 1)
                 } else {
                     ProgressView().controlSize(.small)
                 }
             }
-            .frame(height: state.thumbSize * 0.78)
-            .overlay(alignment: .topLeading) {
-                if item.flag == "picked" {
-                    Image(systemName: "flag.fill").foregroundStyle(.white).padding(6)
-                } else if item.flag == "rejected" {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.red).padding(6)
+            .frame(maxWidth: .infinity)
+            .frame(height: state.thumbSize * 0.72)
+            .overlay(alignment: .topLeading) { FlagBadge(flag: item.flag).padding(4) }
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 4) {
+                    ThumbBadges(item: item)
+                    if missing {
+                        PhotoBadge(tint: FX.C.warning) { Image(systemName: "exclamationmark.triangle.fill"); Text("Missing") }
+                            .help("The original file can't be found at \(item.path)")
+                    }
                 }
+                .padding(4)
             }
-            HStack(spacing: 4) {
-                Text(String(repeating: "★", count: item.rating) + String(repeating: "·", count: 5 - item.rating))
-                    .font(.caption).foregroundStyle(item.rating > 0 ? .yellow : .secondary)
-                Spacer()
-                if let l = item.label { Circle().fill(labelColor(l)).frame(width: 9, height: 9) }
+            HStack(spacing: 6) {
+                LabelDot(label: item.label)
+                Text(middleTruncated(item.displayName, max: 30))
+                    .font(FX.T.caption)
+                    .foregroundStyle(FX.C.textTertiary)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                // Unrated photos show no stars until hover or focus (audit 9).
+                if item.rating > 0 || hovering || isFocused { RatingView(rating: item.rating) }
             }
-            .padding(.horizontal, 4)
+            .frame(height: 18)
+            .padding(.horizontal, 2)
         }
-        .padding(4)
-        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Color.accentColor.opacity(0.35) : .clear))
-        .overlay(alignment: .topTrailing) { ThumbBadges(item: item) }
+        .padding(EdgeInsets(top: 8, leading: 8, bottom: 4, trailing: 8))
+        .background(RoundedRectangle(cornerRadius: FX.R.md).fill(isFocused || hovering ? FX.C.surface3 : FX.C.surface2))
+        .overlay(RoundedRectangle(cornerRadius: FX.R.md)
+            .strokeBorder(FX.C.accent, lineWidth: isFocused ? 2 : (selected ? 1 : 0)))
+        .onHover { hovering = $0 }
         .contextMenu { PhotoContextMenu(item: item) }
         .draggable(String(item.id))
         .help("\(item.displayName)\n\(item.camera ?? "")  \(item.exposureSummary)")
-        .task(id: "\(item.id)-\(state.thumbVersion[item.id, default: 0])") { image = await state.thumbnail(item.id) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .task(id: "\(item.id)-\(state.thumbVersion[item.id, default: 0])") {
+            let start = Date()
+            let loaded = await state.thumbnail(item.id)
+            // Fade only when the image arrives late; cached thumbnails appear at once.
+            let late = Date().timeIntervalSince(start) > 0.05 && image == nil && !reduceMotion
+            withAnimation(late ? FX.M.hover : nil) { image = loaded }
+            missing = !FileManager.default.fileExists(atPath: item.path)
+        }
     }
 }
 
@@ -379,10 +417,22 @@ struct LoupeView: View {
 
     var body: some View {
         if let model = state.developSession() {
-            HStack(spacing: 0) {
+            let inset = FX.S.panelInset
+            ZStack(alignment: .topTrailing) {
+                FX.C.canvas
+                // The photo is padded clear of both panels: glass never covers the image.
                 LoupeImage(model: model)
-                Divider()
+                    .padding(.trailing, FX.S.inspectorWidth + inset * 2)
+                    .padding(.bottom, FX.S.dockHeight + inset * 2)
                 DevelopPanel(model: model)
+                    .frame(width: FX.S.inspectorWidth)
+                    .fxPanel()
+                    .padding(inset)
+                FilmstripDock()
+                    .padding(.leading, inset)
+                    .padding(.trailing, FX.S.inspectorWidth + inset * 2)
+                    .padding(.bottom, inset)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .id(model.item.id)
         }
@@ -394,11 +444,13 @@ struct LoupeImage: View {
     @ObservedObject var model: DevelopModel
     @FocusState private var focused: Bool
     @State private var fallback: NSImage?
+    @State private var missing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let item = model.item
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.92)
+            FX.C.canvas
             Group {
                 if model.zoomed && !model.cropping && !model.maskEditing && model.image != nil {
                     ZoomView(model: model).padding(.bottom, 36)
@@ -433,23 +485,22 @@ struct LoupeImage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 12) {
-                Text(item.displayName).bold().lineLimit(1)
                 Text([item.camera ?? "", item.exposureSummary].filter { !$0.isEmpty }.joined(separator: "  ·  "))
-                    .lineLimit(1).truncationMode(.tail).foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 8)
-                Text(String(repeating: "★", count: currentRating)).foregroundStyle(.yellow)
-                if model.zoomed { Text("1:1").font(.caption.bold()).foregroundStyle(.yellow) }
+                if currentRating > 0 { RatingView(rating: currentRating) }
+                if model.zoomed { Text("1:1").font(FX.T.micro).foregroundStyle(FX.C.accent) }
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(FX.T.value).foregroundStyle(FX.C.textTertiary)
                         .help("Preview renderer: \(Core.rendererName)")
                 }
                 if model.loading { ProgressView().controlSize(.small) }
             }
-            .font(.callout)
-            .foregroundStyle(.white)
-            .padding(10)
-            .background(.black.opacity(0.55))
+            .font(FX.T.caption)
+            .foregroundStyle(FX.C.textSecondary)
+            .padding(.horizontal, FX.S.s4)
+            .padding(.vertical, 8)
         }
         .focusable()
         .focused($focused)
@@ -471,7 +522,19 @@ struct LoupeImage: View {
         .onKeyPress(.leftArrow) { state.move(by: -1); return .handled }
         .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
         .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
+        .overlay(alignment: .top) {
+            ZStack {
+                if missing {
+                    Toast(kind: .error, title: "The original file can't be found",
+                          detail: "Showing a saved preview. Reconnect the drive that holds \(item.name), or move the file back, then open it again.")
+                        .padding(.top, FX.S.s3)
+                        .transition(.toast(reduceMotion: reduceMotion))
+                }
+            }
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : FX.M.enter, value: missing)
+        }
         .task(id: item.id) {
+            missing = !FileManager.default.fileExists(atPath: item.path)
             fallback = nil
             if let cached = await state.cachedPreview(item.id) { fallback = cached }
             else { fallback = await state.thumbnail(item.id) }
@@ -481,6 +544,7 @@ struct LoupeImage: View {
                 fallback = await Task.detached { Core.quickImage(path: path, orientation: o, longEdge: 2560) }.value ?? fallback
             }
             await model.load()
+            model.perfDragIfRequested()
         }
     }
 
@@ -523,7 +587,7 @@ struct ImportSheet: View {
                         Button("Choose…") { destination = choose(directories: true, multiple: false).first }
                     }
                     TextField("Folder pattern", text: $template)
-                    Text("Tokens: %Y year, %m month, %d day (from capture date)").font(.caption).foregroundStyle(.secondary)
+                    Text("Tokens: %Y year, %m month, %d day (from capture date)").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 }
                 Toggle("Don't import suspected duplicates", isOn: $skipDuplicates)
             }
@@ -566,7 +630,7 @@ struct RenameKeywordSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Rename Keyword").font(.headline)
+            Text("Rename Keyword").font(FX.T.title).foregroundStyle(FX.C.textPrimary)
             TextField("Name", text: $name).frame(width: 280)
             HStack {
                 Spacer()

@@ -158,7 +158,7 @@ extension PreviewImage {
         return GreyRaster(width: Int(w), height: Int(h), bytes: Array(UnsafeBufferPointer(start: p, count: n)))
     }
 
-    /// Red overlay (alpha = mask value) of mask `index` over the uncropped frame.
+    /// Overlay of mask `index` over the uncropped frame: the overlay-mask token, safelight amber at up to 50%.
     func maskOverlay(_ settings: DevelopSettings, index: Int) -> NSImage? {
         var w: UInt32 = 0, h: UInt32 = 0
         guard let p = pe_image_mask_overlay(handlePointer, settings.json, UInt32(index), &w, &h) else { return nil }
@@ -166,10 +166,12 @@ extension PreviewImage {
         defer { pe_bytes_free(p, n) }
         var rgba = [UInt8](repeating: 0, count: n * 4)
         for i in 0..<n {
-            let a = p[i]
-            // Premultiplied red.
-            rgba[i * 4] = UInt8(min(255, Int(a) * 230 / 255))
-            rgba[i * 4 + 3] = UInt8(Int(a) * 140 / 255)
+            let alpha = Int(p[i]) * 128 / 255  // 50% at full mask strength
+            // Premultiplied #FF8A2B.
+            rgba[i * 4] = UInt8(255 * alpha / 255)
+            rgba[i * 4 + 1] = UInt8(138 * alpha / 255)
+            rgba[i * 4 + 2] = UInt8(43 * alpha / 255)
+            rgba[i * 4 + 3] = UInt8(alpha)
         }
         return rgba.withUnsafeMutableBufferPointer { buf -> NSImage? in
             guard let ctx = CGContext(data: buf.baseAddress, width: Int(w), height: Int(h), bitsPerComponent: 8,

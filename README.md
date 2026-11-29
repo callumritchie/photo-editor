@@ -1,117 +1,149 @@
-# photo-editor
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.png">
+    <img src="docs/images/wordmark-light.png" alt="Fixer" width="232">
+  </picture>
+</p>
 
-An experimental, non-destructive raw photo editor and photo library for macOS. It has a Rust core and a SwiftUI shell.
+<p align="center"><b>A darkroom for raw photos on the Mac.</b></p>
 
-This is a personal, non-commercial project, built in the open for learning. It is not a product and not affiliated with any camera or
-software vendor.
+<p align="center">
+  <a href="https://github.com/callumritchie/photo-editor/actions/workflows/ci.yml"><img src="https://github.com/callumritchie/photo-editor/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="Licence: GPL-3.0-or-later">
+  <img src="https://img.shields.io/badge/macOS-14%2B-lightgrey" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/core-Rust-orange" alt="Rust core">
+</p>
 
-## Status
+![Fixer's Develop view: a raw photo of a boat on a canal, with the floating inspector showing the histogram and the Tone section](docs/images/develop.png)
 
-**M0–M8 done.** There is a working Mac app (photo library, import, grid, an editing view with live GPU-rendered sliders, history, snapshots and presets, cached previews, and export), and the core decodes and renders raws.
+Fixer is an experimental, non-destructive raw photo editor and photo library for macOS, with a Rust core and a SwiftUI shell.
+Your originals stay where they are; every edit is stored as instructions in the library. It's a personal, non-commercial
+project, built in the open for learning, and not affiliated with any camera or software vendor.
 
-**Rendering (M2).** The core decodes raw files from all major camera makes (Bayer and X-Trans sensors, and DNG)
-and JPEGs (which are fully editable too: an untouched JPEG renders exactly as it was), and renders them. DNGs get
-their built-in lens corrections (the distortion and shading corrections cameras such as Leica write into the file):
+**Status:** milestones M0–M8 are done. That covers the library, import, editing with live GPU sliders, history, snapshots, presets, masks, cached previews and export. See the [roadmap](docs/ROADMAP.md).
 
-black/white levels → edge-directed demosaic with false-colour suppression → white balance (as-shot, auto, or temperature/tint) with
-highlight reconstruction → wide-gamut (Rec.2020) scene-linear working space → exposure → local shadows/highlights → contrast →
-filmic display transform (whites/blacks) → gamut-mapped sRGB → point curve → orientation.
+## Highlights
 
-See [`docs/PIPELINE.md`](docs/PIPELINE.md) for how each stage works and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what comes next.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/library.png" alt="Library grid with ratings, pick flags, colour labels and the filter bar"><br><sub><b>Library:</b> ratings, flags, labels, stacks and a filter bar that always shows what's filtered.</sub></td>
+    <td width="50%"><img src="docs/images/masks.png" alt="A linear gradient mask over the sky of a river photo, with the amber overlay"><br><sub><b>Masks:</b> gradients, brush, colour and luminance ranges, Select Subject and Select Sky.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/crop.png" alt="Crop mode on a coastal photo, with aspect ratio presets and an angle slider"><br><sub><b>Crop and straighten:</b> aspect presets and an angle slider, in their own panel.</sub></td>
+    <td width="50%"><img src="docs/images/keywords.png" alt="Keywords panel and sidebar keyword tree with counts"><br><sub><b>Organise:</b> hierarchical keywords, collections, smart collections and search.</sub></td>
+  </tr>
+</table>
 
-## Build and run
+- **Live GPU rendering.** Sliders update the full develop pipeline on Metal in about 5–15 ms, and the 1:1 view matches the exported file.
+- **Every major raw format:** Bayer and X-Trans sensors, DNG (with its built-in lens corrections), and fully editable JPEGs.
+- **Non-destructive edits** with per-gesture history, snapshots, presets (including Adobe-style `.xmp` import), virtual copies, and copy, paste and sync of settings.
+- **Local adjustments:** masks you can add, subtract, intersect and invert, each with its own tone, colour and detail settings.
+- **Export** to JPEG, PNG or TIFF in sRGB, Display P3, Adobe RGB or ProPhoto, with resizing, output sharpening, metadata and file-name templates.
+- **Built to judge colour:** a flat neutral surround and floating panels that never sit over the photo. One amber accent, dark only, and it respects Reduce Motion and Reduce Transparency.
 
-Requires a stable Rust toolchain (1.89+).
+<p align="center">
+  <img src="docs/images/develop-drag.gif" alt="Dragging the Exposure slider: the photo and histogram update live" width="720"><br>
+  <sub>Exposure updates the render and the histogram live. The main thread keeps a median 8.3 ms per update during a 120 Hz drag.</sub>
+</p>
+
+## Quick start
+
+Requires macOS 14+, Xcode command-line tools and a stable Rust toolchain (1.89+).
 
 ```sh
+app/build.sh                                                     # Rust core + SwiftUI app → app/build/PhotoEditor.app
+open app/build/PhotoEditor.app                                   # library: ~/Pictures/PhotoEditor Library.pecat
+open --env PE_CATALOG=/tmp/Test.pecat app/build/PhotoEditor.app  # or try it on a throwaway library
+```
+
+Then **Import** (⇧⌘I) a folder of photos. For the command-line tool and sample raws:
+
+```sh
+scripts/fetch-samples.sh                                  # CC0 sample raws into fixtures/raw/ (about 260 MB)
 cargo build --release
-scripts/fetch-samples.sh              # downloads CC0 sample raws into fixtures/raw/ (about 260 MB, SHA-256 verified)
-./target/release/pe info fixtures/raw/Nikon-D750.nef
-./target/release/pe render fixtures/raw/Nikon-D750.nef out.tif
-./target/release/pe render fixtures/raw/Nikon-D750.nef out.tif \
-    --exposure 0.5 --shadows 40 --highlights -60 --contrast 20 --wb 5600,5 --curve "0,0;64,52;192,206;255,255"
-./target/release/pe settings > look.json && ./target/release/pe render in.raw out.tif --settings look.json
-cargo test --workspace --release      # unit tests, sample renders, golden-image regression
+./target/release/pe render fixtures/raw/Nikon-D750.nef out.tif --exposure 0.5 --highlights -60
+cargo test --workspace --release                          # unit tests, sample renders, golden images
 ```
 
-Golden images (`fixtures/golden/`) are small renders of the CC0 samples. After an intended visual change, re-baseline with
-`PE_UPDATE_GOLDEN=1 cargo test --release -p pe-cli --test golden` and review the diff.
+The [guide](docs/GUIDE.md) covers every feature, the full `pe` command line and the developer switches.
 
-## Mac app (M1)
+## Keyboard
 
-```sh
-app/build.sh                      # builds the Rust core + SwiftUI shell into app/build/PhotoEditor.app
-open app/build/PhotoEditor.app    # library defaults to ~/Pictures/PhotoEditor Library.pecat
-open --env PE_CATALOG=/path/Test.pecat app/build/PhotoEditor.app   # use another library
+| Keys | Action | Keys | Action |
+|---|---|---|---|
+| `G` / `D` | Library / Develop | `R` | Crop |
+| `0`–`5` | Rating | `Z` | 1:1 zoom |
+| `P` / `X` / `U` | Pick / reject / unflag | `⌘Z` / `⇧⌘Z` | Undo / redo |
+| `6`–`9` | Red / yellow / green / blue label | `⌘K` | Keywords |
+| Arrows | Move through photos | `⇧⌘I` / `⇧⌘E` | Import / export |
+| `Return` | Open in Develop, or apply crop | `⌘=` / `⌘−` | Thumbnail size |
+| `Esc` | Back (leaves crop, zoom or Develop) | `⌥⌘L` | Clear filters |
+
+## How it works
+
+```mermaid
+flowchart LR
+  app["SwiftUI app<br/>(app/)"] -->|C ABI| ffi["pe-ffi"]
+  cli["pe CLI"] --> catalog
+  ffi --> catalog["pe-catalog<br/>library, import, history"]
+  ffi --> develop["pe-develop<br/>edit model"]
+  ffi --> gpu["pe-gpu<br/>Metal render"]
+  ffi --> export["pe-export"]
+  catalog --> preview["pe-preview"]
+  gpu --> pipeline["pe-pipeline<br/>CPU reference"]
+  export --> pipeline
+  pipeline --> raw["pe-raw<br/>decode"]
+  pipeline --> colour["pe-colour"]
+  pipeline --> lens["pe-lens<br/>Lensfun profiles"]
 ```
 
-- **Import** (⇧⌘I) a folder: *Add* catalogs files in place; *Copy* puts them into dated folders (e.g. `%Y/%Y-%m-%d`).
-  Suspected duplicates are skipped. Imports are crash-safe and resumable.
-- **Grid:** folders in the sidebar, rating filter, thumbnail size. Keys: `0`–`5` rating, `P` pick, `X` reject, `U` unflag,
-  `6`–`9` red/yellow/green/blue label, arrows to move, `Return`/`Space` to open in the loupe.
-- **Edit (loupe):** `Return` on a photo opens it with the Develop panel: white balance (as shot / auto / custom temperature and tint),
-  exposure, contrast, highlights, shadows, whites and blacks; texture, clarity and dehaze; vibrance and saturation; a colour mixer (hue, saturation and
-  luminance for eight colour bands); black & white with a per-colour mix; colour grading for shadows, midtones, highlights
-  and overall; sharpening and noise reduction (luminance and colour); vignette and grain; crop and straighten (press `R`
-  for the crop overlay, with aspect presets), perspective, and lens corrections: automatic profiles for calibrated lenses (distortion, colour fringing and
-  fall-off, from the Lensfun database) plus manual distortion, fringing and fall-off. Sliders update a live preview while you drag, rendered on the GPU (Metal)
-  in about 5–15 ms; without a GPU the CPU takes 25–55 ms. Each release records one history step. ⌘Z/⇧⌘Z undo and redo; click any history step to return to it.
-  You can also create snapshots and copy, paste or sync settings to
-  selected photos (⇧⌘C / ⇧⌘V). Edits are stored in the library, never in your files. Grid thumbnails update to show edits.
-  Click the photo (or press `Z`) to view it at 1:1 there; drag to pan, click or `Esc` to go back. The 1:1 view renders
-  only the visible part, at full resolution on the GPU (demosaic included), and matches the exported file.
-  `Esc` returns to the grid.
-- **Presets** (Presets section of the editing panel): save the photo's settings as a preset (choosing which groups to
-  include); hover a preset to preview it on the photo and click to apply it, at an **Amount** from 0 to 200 %; edit
-  (rename, change groups, update from the current photo), duplicate, export and delete from its menu. **Import…**
-  reads our own `.pepreset` files and Adobe-style `.xmp` presets (mapped onto our controls, so the look is similar
-  rather than identical; anything without an equivalent is listed). Apply a preset to many photos from the grid's
-  right-click menu, or to every photo as it is imported (Import sheet). `pe presets LIB [--import FILE…] [--export ID --to FILE]`.
-- **Masks** (Masks section of the editing panel): linear and radial gradients with on-photo handles, brush (paint, `⌥`
-  to erase), luminance and colour ranges (pick colours on the photo), Select Subject (Apple's on-device Vision framework)
-  and Select Sky (a heuristic that works for ordinary daylight skies). Combine parts with add / subtract / intersect and
-  invert; each mask has its own temperature, tint, exposure, contrast, highlights, shadows, whites, blacks, texture,
-  clarity, dehaze, saturation, sharpness and noise reduction. A red overlay shows the selected mask on the cropped, straightened photo (masks stay attached to the picture if you
-  re-crop later); radial gradients have a rotation handle.
-- **Organise:** collections and collection sets (drag photos onto a collection, or right-click › Add to Collection);
-  smart collections built from rules (rating, flag, label, keywords, camera, lens, exposure, dates, file type, edited,
-  …), which always stay up to date; hierarchical keywords (⌘K; type `Animals > Birds` for levels) shown in the
-  sidebar with counts; search (names, keywords, cameras, lenses) plus flag, label and rating filters; sorting;
-  virtual copies (⌘') with their own edits; stacks (⌘G to group, ⇧⌘G to remove, click the badge to expand);
-  Remove from Library (⌘⌫, never deletes files).
-- **Previews:** the loupe opens on a cached 2048 px preview straight away, then switches to the live render. While you view a
-  photo, the ones either side are rendered in the background; *File › Build Previews* renders the selection (or all shown).
-  Edited grid thumbnails are re-rendered in the background too. Cached previews live in `previews.sqlite` inside the library
-  (1 GB budget, least recently used dropped first); deleting that file is safe.
-- **Export** (⇧⌘E) the selected photos: JPEG, PNG or TIFF (8 or 16-bit) or the original file; sRGB, Display P3, Adobe RGB
-  or ProPhoto with an embedded ICC profile; resize by long/short edge, width, height, fit, megapixels or percentage; output
-  sharpening for screen, matte or glossy paper; metadata (all, copyright only, or none; "all" includes keywords, with
-  their parent levels, as standard XMP that Finder/Spotlight and other apps read); file names from tokens such as
-  `{date}_{seq:3}`. Settings can be saved as export presets. Rendering happens in the background; when it finishes,
-  *Show in Finder* reveals the files.
+The develop pipeline, from sensor data to the screen:
 
-Command-line equivalents: `pe new`, `pe import [--copy-to DIR --template "%Y/%Y-%m-%d"]`, `pe ls`, `pe folders`, `pe thumb`,
-`pe develop LIB ID --command '{"command":"set","settings":{"exposure":0.5}}'` (also `undo`, `redo`, `reset`, `applyPreset`, …),
-`pe library LIB --command '{"command":"addKeywords","imageIds":[1],"paths":["Trips > Paris"]}'` (also collections,
-smart collections, virtual copies, stacks), `pe ls LIB --query '{"text":"paris","collapseStacks":true}'`,
-`pe export LIB [IDS…] --to DIR [--format jpeg|png|tiff|original --space srgb|p3|adobe|prophoto --long-edge 2048 --name "{date}_{seq:3}"]`
-(or `--settings FILE` with JSON from `pe export-settings`).
+```mermaid
+flowchart TB
+  subgraph decode [Decode]
+    direction LR
+    A[Raw decode] --> B[Black and white levels] --> C[Demosaic] --> D[White balance and<br/>highlight recovery]
+  end
+  subgraph tone [Scene-linear Rec.2020]
+    direction LR
+    E[Exposure] --> F[Local shadows<br/>and highlights] --> G[Contrast]
+  end
+  subgraph output [Display]
+    direction LR
+    H[Filmic display transform] --> I[Gamut-mapped output] --> J[Curve] --> K[Orientation]
+  end
+  decode --> tone --> output
+```
 
-## Layout
+See [`docs/PIPELINE.md`](docs/PIPELINE.md) for how each stage works.
 
 | Crate | Purpose |
 |---|---|
 | `crates/raw` (`pe-raw`) | Raw decoding into a decoder-independent `RawFrame` |
 | `crates/colour` (`pe-colour`) | Matrix maths, primaries, transfer functions, output colour spaces, ICC profile writer |
-| `crates/pipeline` (`pe-pipeline`) | CPU reference render pipeline (demosaic and later stages) |
+| `crates/pipeline` (`pe-pipeline`) | CPU reference render pipeline |
 | `crates/gpu` (`pe-gpu`) | GPU (wgpu/Metal) version of the develop pipeline, tested against the CPU reference |
 | `crates/develop` (`pe-develop`) | Editing model: slider schema, groups, settings digest, history labels |
 | `crates/catalog` (`pe-catalog`) | Photo library: SQLite catalog, import, queries, ratings/flags/labels, develop history/snapshots/presets |
-| `crates/preview` (`pe-preview`) | Thumbnails and quick previews; rendered preview cache comes in M4 |
+| `crates/lens` (`pe-lens`) | Lens profile lookup from the Lensfun database (CC BY-SA 3.0 data, shipped separately) |
+| `crates/preview` (`pe-preview`) | Thumbnails and loupe previews, and the stores that cache them |
 | `crates/export` (`pe-export`) | Export: resizing, output sharpening, JPEG/PNG/TIFF writers with ICC profiles and EXIF, file naming |
 | `crates/ffi` (`pe-ffi`) | C interface used by the Mac app |
 | `crates/cli` (`pe`) | Development command-line tool |
-| `app/` | SwiftUI Mac app (Swift package + `build.sh`) |
+| `app/` | SwiftUI Mac app (Swift package, `DesignSystem/` module, `build.sh`) |
+
+## Design
+
+The interface follows a small design system: tokens and components in `app/Sources/PhotoEditor/DesignSystem/`,
+mirrored in [`docs/design/tokens.json`](docs/design/tokens.json). [`DESIGN.md`](DESIGN.md) holds the rules, and a build check
+keeps raw colours out of view code. The redesign started from an audit of the original interface
+([`docs/design/AUDIT.md`](docs/design/AUDIT.md)):
+
+| Before | After |
+|---|---|
+| ![The original Develop view: light grey system chrome](docs/design/baseline/03-loupe-develop.png) | ![The redesigned Develop view](docs/images/develop.png) |
 
 ## Principles
 
@@ -121,7 +153,7 @@ smart collections, virtual copies, stacks), `pe ls LIB --query '{"text":"paris",
   photo catalog or XMP sidecars) is built only from public specifications, observation of the user's own data files, and open
   literature. Every such fact is recorded with its source in [`INTEROP.md`](INTEROP.md).
 - **Test data is public domain.** Sample raws come from [raw.pixls.us](https://raw.pixls.us/) and are limited to files dedicated
-  under CC0. They are downloaded on demand and never committed.
+  under CC0. They are downloaded on demand and never committed. The screenshots above use those samples.
 
 ## Licence
 

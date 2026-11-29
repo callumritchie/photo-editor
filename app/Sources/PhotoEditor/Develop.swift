@@ -157,6 +157,52 @@ final class DevelopModel: ObservableObject {
         }
     }
 
+    /// Perf harness (dev only): PE_PERF_DRAG=n moves Exposure n times at 120 Hz like a fast drag and writes
+    /// main-thread tick lateness (ms) to PE_PERF_OUT. Late ticks mean view updates overran the frame budget.
+    func perfDragIfRequested() {
+        let env = ProcessInfo.processInfo.environment
+        if let dir = env["PE_SNAPSHOT_FRAMES"] { snapshotFrames(to: dir); return }
+        guard let n = Int(env["PE_PERF_DRAG"] ?? ""), let out = env["PE_PERF_OUT"] else { return }
+        var i = 0, last = Date(), gaps: [Double] = []
+        Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { t in
+            MainActor.assumeIsolated {
+                let now = Date(); gaps.append(now.timeIntervalSince(last) * 1000); last = now
+                self.settings.setNumber("exposure", sin(Double(i) / 20) * 2)
+                self.requestRender()
+                i += 1
+                if i >= n {
+                    t.invalidate()
+                    let g = gaps.dropFirst().sorted()
+                    let p = { (q: Double) in g[min(g.count - 1, Int(Double(g.count) * q))] }
+                    let line = String(format: "ticks %d mean %.2f p50 %.2f p95 %.2f max %.2f over16.7 %d\n",
+                                      g.count, g.reduce(0, +) / Double(g.count), p(0.5), p(0.95), g.last ?? 0, g.filter { $0 > 16.7 }.count)
+                    try? line.write(toFile: out, atomically: true, encoding: .utf8)
+                }
+            }
+        }
+    }
+
+    /// README GIF (dev only): PE_SNAPSHOT_FRAMES=<dir> sweeps Exposure from its current value up, down and
+    /// back in PE_SNAPSHOT_FRAME_COUNT steps (default 24). Each step waits for its render to land, then
+    /// writes <dir>/frame_NNN.png with the window snapshot. Quits when done.
+    private func snapshotFrames(to dir: String) {
+        let n = Int(ProcessInfo.processInfo.environment["PE_SNAPSHOT_FRAME_COUNT"] ?? "") ?? 24
+        let base = settings.number("exposure") ?? 0
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        Task {
+            try? await Task.sleep(for: .seconds(2))  // let the first render and the window settle
+            for k in 0..<n {
+                let t = Double(k) / Double(n)  // one cycle: +1.2 EV, -0.9 EV, back to base
+                settings.setNumber("exposure", ((base + sin(t * 2 * .pi) * 1.05 + 0.15 * sin(t * 4 * .pi)) * 100).rounded() / 100)
+                requestRender()
+                while rendering || pending { try? await Task.sleep(for: .milliseconds(15)) }
+                try? await Task.sleep(for: .milliseconds(60))  // histogram and SwiftUI commit
+                AppDelegate.snapshot(to: URL(fileURLWithPath: dir).appendingPathComponent(String(format: "frame_%03d.png", k)))
+            }
+            exit(0)
+        }
+    }
+
     /// Commit the working settings as one history step (end of a gesture).
     func commit(label: String? = nil) {
         var cmd: [String: Any] = ["command": "set", "settings": settings.jsonObject]
@@ -234,45 +280,158 @@ struct DevelopPanel: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                header
-                section("White Balance") { whiteBalance }
-                collapsible("Masks") { MaskPanel(model: model) }
-                ForEach(sectionNames, id: \.self) { name in
-                    let params = schema.params.filter { $0.section == name }
-                    if params.allSatisfy({ $0.when == nil || $0.when == model.settings.treatment }) {
-                        collapsible(name) { paramSection(name, params) }
-                    }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    HistogramView(image: model.image, exif: exif)
+                    header
+                    if model.cropping { cropTool } else { sections }
                 }
-                section("Presets") { presets }
-                section("Snapshots") { snapshots }
-                section("History") { history }
+                .padding(.bottom, FX.S.s3)
             }
-            .padding(12)
+            .scrollIndicators(.never)
+            // Selecting a mask opens its section and brings it into view (audit 5).
+            .onChange(of: model.selectedMask) { _, m in
+                guard m != nil else { return }
+                expanded.insert("Masks")
+                proxy.scrollTo("Masks", anchor: .top)
+            }
+            .onAppear { if model.selectedMask != nil { expanded.insert("Masks") } }
         }
-        .frame(width: 300)
-        .background(Color(nsColor: .windowBackgroundColor))
         .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
         .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
     }
 
+    /// In crop mode the inspector becomes the crop tool (audit 14).
+    private var cropTool: some View {
+        VStack(alignment: .leading, spacing: FX.S.s3) {
+            Rectangle().fill(FX.C.borderSubtle).frame(height: 1)
+            Text("Crop").font(FX.T.title).foregroundStyle(FX.C.textPrimary)
+            Text("Drag the corners or edges, or choose a ratio. Return applies, Escape leaves crop.")
+                .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+            Text("Aspect ratio").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 6)], alignment: .leading, spacing: 6) {
+                ForEach(CropAspect.presets) { a in
+                    let on = model.cropAspect == a
+                    Button { model.applyAspect(a) } label: {
+                        Text(a.label)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(on ? FX.C.textPrimary : FX.C.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: FX.S.controlSM)
+                            .background(RoundedRectangle(cornerRadius: FX.R.sm).fill(on ? FX.C.accentSubtle : .clear))
+                            .overlay(RoundedRectangle(cornerRadius: FX.R.sm).strokeBorder(on ? FX.C.accent : FX.C.borderDefault))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            if let angle = schema.params.first(where: { $0.key == "crop.angle" }) {
+                ParamSlider(spec: angle, value: binding(angle), onCommit: { model.commit(label: "Straighten") })
+            }
+            HStack {
+                Button("Reset Crop") {
+                    model.settings.crop = .full
+                    model.settings.cropAngle = 0
+                    model.requestRender()
+                    model.commit(label: "Reset Crop")
+                }
+                .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                .disabled(model.settings.crop == .full && model.settings.cropAngle == 0)
+                Spacer()
+                Button("Done") { model.cropping = false }
+                    .buttonStyle(FXButtonStyle(kind: .primary, small: true))
+                    .keyboardShortcut(.return, modifiers: [])
+            }
+        }
+        .padding(.horizontal, FX.S.s4)
+        .padding(.bottom, FX.S.s4)
+    }
+
+    @ViewBuilder private var sections: some View {
+                    collapsible("White Balance", modified: model.settings.whiteBalance.mode != "asShot",
+                                onReset: { model.setWhiteBalanceMode("asShot") }) { whiteBalance }
+                    collapsible("Masks", modified: !model.settings.masks.isEmpty) { MaskPanel(model: model) }
+                        .id("Masks")
+                    ForEach(sectionNames, id: \.self) { name in
+                        let params = schema.params.filter { $0.section == name }
+                        if params.allSatisfy({ $0.when == nil || $0.when == model.settings.treatment }) {
+                            collapsible(name, modified: isModified(params), onReset: { reset(name, params) }) {
+                                // Skips re-evaluation unless this section's own values change (slider drag perf).
+                                Skippable(key: sectionKey(name, params)) { paramSection(name, params) }.equatable()
+                            }
+                        }
+                    }
+                    collapsible("Presets") { presets }
+                    collapsible("Snapshots") { snapshots }
+                    collapsible("History") { history }
+    }
+
+    /// ISO · focal length · aperture · shutter, in the value style.
+    private var exif: [String] {
+        let i = model.item
+        var out: [String] = []
+        if let iso = i.iso { out.append("ISO \(iso)") }
+        if let f = i.focalLength { out.append(String(format: "%.0f\u{2009}mm", f)) }
+        if let n = i.fNumber { out.append(String(format: "f/%g", (n * 10).rounded() / 10)) }
+        if let t = i.exposureTime { out.append(t >= 1 ? String(format: "%.1f\u{2009}s", t) : "1/\(Int((1 / t).rounded()))\u{2009}s") }
+        return out.isEmpty ? ["No EXIF"] : out
+    }
+
     private var header: some View {
-        HStack {
-            Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                .disabled(!(model.state?.canUndo ?? false)).help("Undo (⌘Z)")
-            Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }
-                .disabled(!(model.state?.canRedo ?? false)).help("Redo (⇧⌘Z)")
-            Button("Reset") { model.reset() }.disabled(!(model.state?.edited ?? false))
+        HStack(spacing: 2) {
+            FXIconButton(systemImage: "arrow.uturn.backward", label: "Undo", shortcut: "⌘Z", small: true) { model.undo() }
+                .disabled(!(model.state?.canUndo ?? false))
+            FXIconButton(systemImage: "arrow.uturn.forward", label: "Redo", shortcut: "⇧⌘Z", small: true) { model.redo() }
+                .disabled(!(model.state?.canRedo ?? false))
             Spacer()
-            Menu("Settings") {
+            Menu {
                 Button("Copy Settings") { app.copiedSettings = model.settings }
                 Button("Paste Settings") { app.pasteSettings() }.disabled(app.copiedSettings == nil)
                 Button("Sync to Selected Photos") { app.syncSettings(from: model.settings) }
                     .disabled(app.selection.count < 2)
+            } label: {
+                Text("Settings").font(.system(size: 11, weight: .medium)).foregroundStyle(FX.C.textSecondary)
             }
+            .menuStyle(.borderlessButton)
             .fixedSize()
+            Button("Reset All") { model.reset() }
+                .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                .disabled(!(model.state?.edited ?? false))
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+    }
+
+    /// Everything a parameter section reads, so an unchanged section can skip its body.
+    private func sectionKey(_ name: String, _ params: [ParamSpec]) -> [String] {
+        var k = params.map { "\($0.key)=\(model.settings.number($0.key) ?? $0.default)" }
+        k += schema.choices.filter { $0.section == name }.map { "\($0.key)=\(model.settings.string($0.key) ?? "")" }
+        k.append("tab=\(tabs[name] ?? "")")
+        k.append("treatment=\(model.settings.treatment)")
+        if name == "Geometry" {
+            k.append("crop=\(model.cropping)|\(model.cropAspect.label)|\(model.settings.crop == .full)|\(model.settings.cropAngle)")
+            k.append("lens=\(model.preview != nil)")
+        }
+        return k
+    }
+
+    private func isModified(_ params: [ParamSpec]) -> Bool {
+        params.contains { abs((model.settings.number($0.key) ?? $0.default) - $0.default) > $0.step / 2 }
+    }
+
+    private func reset(_ name: String, _ params: [ParamSpec]) {
+        for p in params { binding(p).wrappedValue = p.default }
+        model.commit(label: "Reset \(displayTitle(name))")
+    }
+
+    /// Sentence case and British spelling for schema section names ("Color Mixer" → "Colour mixer").
+    private func displayTitle(_ s: String) -> String {
+        let words = s.replacingOccurrences(of: "Color", with: "Colour").split(separator: " ")
+        return words.enumerated().map { i, w in
+            i == 0 || w.allSatisfy(\.isUppercase) ? String(w) : w.lowercased()
+        }.joined(separator: " ")
     }
 
     @ViewBuilder private var whiteBalance: some View {
@@ -293,14 +452,14 @@ struct DevelopPanel: View {
 
     @ViewBuilder private var presets: some View {
         if app.presets.isEmpty {
-            Text("No presets yet").font(.caption).foregroundStyle(.secondary)
+            Text("No presets yet").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
         }
         ForEach(app.presets) { p in
             Button { model.applyPreset(p.id, amount: app.presetAmount) } label: {
                 HStack {
                     Text(p.name)
                     Spacer()
-                    Text("\(p.groups.count) groups").font(.caption).foregroundStyle(.secondary)
+                    Text("\(p.groups.count) groups").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
                 }
                 .contentShape(Rectangle())
             }
@@ -325,7 +484,7 @@ struct DevelopPanel: View {
                 Slider(value: $app.presetAmount, in: 0...2)
                 Text("\(Int((app.presetAmount * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
             }
-            .font(.caption)
+            .font(FX.T.caption)
             .onTapGesture(count: 2) { app.presetAmount = 1 }
             .help("Strength of the next preset applied (double-click to reset to 100%)")
         }
@@ -348,15 +507,16 @@ struct DevelopPanel: View {
 
     @ViewBuilder private var history: some View {
         let steps = (model.state?.history ?? []).reversed()
-        if steps.isEmpty { Text("No edits yet").font(.caption).foregroundStyle(.secondary) }
+        if steps.isEmpty { Text("No edits yet").font(FX.T.caption).foregroundStyle(FX.C.textTertiary) }
         ForEach(Array(steps)) { step in
             Button { model.goTo(step.id) } label: {
                 HStack {
                     Text(step.label).lineLimit(1)
                     Spacer()
-                    if step.id == model.state?.currentStep { Image(systemName: "checkmark").font(.caption) }
+                    if step.id == model.state?.currentStep { Image(systemName: "checkmark").font(FX.T.caption) }
                 }
-                .foregroundStyle(step.id == model.state?.currentStep ? Color.accentColor : .primary)
+                .font(FX.T.label)
+                .foregroundStyle(step.id == model.state?.currentStep ? FX.C.accent : FX.C.textSecondary)
             }
             .buttonStyle(.plain)
         }
@@ -407,8 +567,8 @@ struct DevelopPanel: View {
             if current == "Lens", let info = model.preview?.lensProfile() {
                 Text(info.profile.map { "Profile: \($0)" }
                      ?? info.lens.map { "No profile for \($0)" } ?? "Lens not recorded")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(FX.T.caption)
+                    .foregroundStyle(FX.C.textSecondary)
                     .lineLimit(2)
                     .help("Lens profiles come from the Lensfun database (CC BY-SA 3.0)")
             }
@@ -422,25 +582,12 @@ struct DevelopPanel: View {
         }
     }
 
-    private func collapsible<C: View>(_ title: String, @ViewBuilder content: @escaping () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            DisclosureGroup(isExpanded: Binding(
-                get: { expanded.contains(title) },
-                set: { if $0 { expanded.insert(title) } else { expanded.remove(title) } })) {
-                VStack(alignment: .leading, spacing: 8) { content() }.padding(.top, 6)
-            } label: {
-                Text(title).font(.headline)
-            }
-            Divider()
-        }
-    }
-
-    private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline)
-            content()
-            Divider()
-        }
+    private func collapsible<C: View>(_ title: String, modified: Bool = false, onReset: (() -> Void)? = nil,
+                                      @ViewBuilder content: @escaping () -> C) -> some View {
+        PanelSection(title: displayTitle(title),
+                     isExpanded: Binding(get: { expanded.contains(title) },
+                                         set: { if $0 { expanded.insert(title) } else { expanded.remove(title) } }),
+                     isModified: modified, onReset: onReset, content: content)
     }
 
     private func binding(_ p: ParamSpec) -> Binding<Double> {
@@ -463,41 +610,6 @@ struct DevelopPanel: View {
                 model.settings.whiteBalance[keyPath: field] = v
                 model.requestRender()
             })
-    }
-}
-
-/// Labelled slider: live updates while dragging, one commit when released; double-click label to reset.
-struct ParamSlider: View {
-    let spec: ParamSpec
-    @Binding var value: Double
-    let onCommit: () -> Void
-
-    private var formatted: String {
-        if spec.key == "temperature" && spec.group == "whiteBalance" { return "\(Int(value.rounded())) K" }
-        if spec.hue { return "\(Int(value.rounded()))°" }
-        return String(format: spec.min >= 0 ? "%.\(spec.precision)f" : "%+.\(spec.precision)f", value)
-    }
-
-    var body: some View {
-        VStack(spacing: 2) {
-            HStack {
-                Text(spec.label)
-                    .onTapGesture(count: 2) { value = spec.default; onCommit() }
-                    .help("Double-click to reset")
-                Spacer()
-                if spec.hue {
-                    Circle().fill(Color(hue: value / 360, saturation: 0.75, brightness: 0.9)).frame(width: 10, height: 10)
-                }
-                Text(formatted).monospacedDigit().foregroundStyle(.secondary)
-            }
-            .font(.callout)
-            // Rounded in the binding: a stepped Slider draws one tick mark per step.
-            Slider(value: Binding(get: { value }, set: { value = ($0 / spec.step).rounded() * spec.step }),
-                   in: spec.min...spec.max) { editing in
-                if !editing { onCommit() }
-            }
-            .controlSize(.small)
-        }
     }
 }
 
