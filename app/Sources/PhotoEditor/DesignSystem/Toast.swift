@@ -118,9 +118,12 @@ struct ToastCenter: View {
 }
 
 extension AnyTransition {
-    /// Toast: rise 12 pt + fade in, fade out; Reduce Motion fades only.
+    /// Toast: rise 12 pt + fade in (200 ms); fade out faster (150 ms) so a departing status gets out of
+    /// the way before the next arrives. Reduce Motion fades only.
     static func toast(reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: -12)), removal: .opacity)
+        reduceMotion ? .opacity
+            : .asymmetric(insertion: .opacity.combined(with: .offset(y: -12)),
+                          removal: .opacity.animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.15)))
     }
 }
 
