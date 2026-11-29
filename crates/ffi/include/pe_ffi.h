@@ -47,7 +47,7 @@ char *pe_catalog_update_preset_json(PeCatalog *h, int64_t id, const char *name, 
 char *pe_catalog_duplicate_preset(PeCatalog *h, int64_t id);
 /* A preset as .pepreset file text. */
 char *pe_catalog_export_preset(PeCatalog *h, int64_t id);
-/* Import .pepreset / .xmp text: {"preset", "unmapped"}. */
+/* Import .pepreset / .xmp text: {"preset", "applied", "approximated", "leftOut", "unmapped"}. */
 char *pe_catalog_import_preset(PeCatalog *h, const char *text, const char *file_name);
 /* Settings a preset would give a photo at amount (0..2), without applying it. */
 char *pe_catalog_preview_preset(PeCatalog *h, int64_t image_id, int64_t preset_id, float amount);
