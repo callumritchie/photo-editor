@@ -75,7 +75,7 @@ struct CropOverlay: View {
                     p.addRect(CGRect(origin: .zero, size: size))
                     p.addRect(r)
                 }
-                .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                .fill(FX.C.cropScrim, style: FillStyle(eoFill: true))
                 // Thirds and border.
                 Path { p in
                     for k in 1...2 {
@@ -84,10 +84,10 @@ struct CropOverlay: View {
                         p.move(to: CGPoint(x: r.minX, y: y)); p.addLine(to: CGPoint(x: r.maxX, y: y))
                     }
                 }
-                .stroke(Color.white.opacity(0.45), lineWidth: 0.5)
-                Rectangle().path(in: r).stroke(Color.white, lineWidth: 1)
+                .stroke(FX.C.onPhotoGuide, lineWidth: 0.5)
+                Rectangle().path(in: r).stroke(FX.C.onPhotoLine, lineWidth: 1)
                 // Move by dragging inside.
-                Rectangle().fill(Color.white.opacity(0.001))
+                Rectangle().fill(FX.C.hitTarget)
                     .frame(width: r.width, height: r.height)
                     .offset(x: r.minX, y: r.minY)
                     .gesture(drag(size) { s, dx, dy in
@@ -96,7 +96,7 @@ struct CropOverlay: View {
                     })
                 ForEach(0..<4, id: \.self) { corner in
                     let (cx, cy) = (corner % 2 == 0 ? r.minX : r.maxX, corner < 2 ? r.minY : r.maxY)
-                    RoundedRectangle(cornerRadius: 2).fill(Color.white)
+                    RoundedRectangle(cornerRadius: 2).fill(FX.C.onPhotoLine)
                         .frame(width: 14, height: 14)
                         .offset(x: cx - 7, y: cy - 7)
                         .gesture(drag(size) { s, dx, dy in resize(s, corner: corner, dx: dx, dy: dy) })

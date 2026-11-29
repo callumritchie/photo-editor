@@ -170,10 +170,10 @@ struct MaskPanel: View {
             }
             .controlSize(.small)
             if let b = model.busy {
-                HStack { ProgressView().controlSize(.small); Text(b).font(.caption) }
+                HStack { ProgressView().controlSize(.small); Text(b).font(FX.T.caption).foregroundStyle(FX.C.textSecondary) }
             }
             if masks.isEmpty {
-                Text("Masks apply adjustments to part of the photo.").font(.caption).foregroundStyle(.secondary)
+                Text("Masks apply adjustments to part of the photo.").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
             }
             ForEach(Array(masks.enumerated()), id: \.element.id) { i, m in
                 HStack {
@@ -270,7 +270,7 @@ struct MaskPanel: View {
         case .color(let colors, let tol):
             HStack {
                 Toggle(isOn: $model.pickingColor) { Label("Pick Colour", systemImage: "eyedropper") }.toggleStyle(.button)
-                Text("\(colors.count) colour\(colors.count == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
+                Text("\(colors.count) colour\(colors.count == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 if !colors.isEmpty {
                     Button("Clear") { model.updateShape(commitNow: true) { $0 = .color(colors: [], tolerance: tol) } }
                 }
@@ -284,10 +284,10 @@ struct MaskPanel: View {
             ParamSlider(spec: spec("Feather", 0, 100, 1, 50, 0), value: Binding(get: { model.brushFeather * 100 }, set: { model.brushFeather = $0 / 100 }), onCommit: {})
             ParamSlider(spec: spec("Flow", 1, 100, 1, 100, 0), value: Binding(get: { model.brushFlow * 100 }, set: { model.brushFlow = $0 / 100 }), onCommit: {})
             Toggle("Erase (or hold ⌥)", isOn: $model.brushErase).controlSize(.small)
-            Text("Paint on the photo.").font(.caption).foregroundStyle(.secondary)
+            Text("Paint on the photo.").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
         case .linear:
             Text("Drag the two points on the photo: full effect at the first, none at the second.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
         case .raster:
             EmptyView()
         }
@@ -321,7 +321,7 @@ struct MaskCanvas: View {
 
     @ViewBuilder private func interaction(_ size: CGSize) -> some View {
         let shape = model.activeShape
-        Rectangle().fill(Color.white.opacity(0.001))
+        Rectangle().fill(FX.C.hitTarget)
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { g in
                     let p = frac(g.location, size)
@@ -354,7 +354,7 @@ struct MaskCanvas: View {
         case .linear(let x0, let y0, let x1, let y1):
             let v = view([CGPoint(x: x0, y: y0), CGPoint(x: x1, y: y1)])
             Path { p in p.move(to: v[0]); p.addLine(to: v[1]) }
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .stroke(FX.C.onPhotoLine, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .allowsHitTesting(false)
             handle(v[0], filled: true) { d in
                 let f = frame(d)
@@ -377,13 +377,13 @@ struct MaskCanvas: View {
             let la = hypot(v[1].x - v[0].x, v[1].y - v[0].y), lb = hypot(v[2].x - v[0].x, v[2].y - v[0].y)
             let rot = atan2(v[1].y - v[0].y, v[1].x - v[0].x)
             Ellipse()
-                .stroke(Color.white, lineWidth: 1)
+                .stroke(FX.C.onPhotoLine, lineWidth: 1)
                 .frame(width: la * 2, height: lb * 2)
                 .rotationEffect(.radians(rot))
                 .position(v[0])
                 .allowsHitTesting(false)
             Path { p in p.move(to: v[1]); p.addLine(to: v[3]) }
-                .stroke(Color.white.opacity(0.7), lineWidth: 1)
+                .stroke(FX.C.onPhotoLineSoft, lineWidth: 1)
                 .allowsHitTesting(false)
             // Distances in frame pixels (frame height = 1 unit, width = aspect units).
             let px = { (p: CGPoint) in CGPoint(x: (p.x - cx) * aspect, y: p.y - cy) }
@@ -415,7 +415,7 @@ struct MaskCanvas: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 18, height: 18)
-                .background(Circle().fill(Color.black.opacity(0.5)))
+                .background(Circle().fill(FX.C.onPhotoDim))
                 .position(at)
                 .gesture(DragGesture(coordinateSpace: .named("maskCanvas"))
                     .onChanged { g in
@@ -431,8 +431,8 @@ struct MaskCanvas: View {
     private func handle(_ at: CGPoint, filled: Bool, onDrag: @escaping (CGPoint) -> Void) -> some View {
         GeometryReader { geo in
             Circle()
-                .fill(filled ? Color.white : Color.black.opacity(0.4))
-                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                .fill(filled ? FX.C.onPhotoLine : FX.C.onPhotoDim)
+                .overlay(Circle().stroke(FX.C.onPhotoLine, lineWidth: 2))
                 .frame(width: 14, height: 14)
                 .position(at)
                 .gesture(DragGesture(coordinateSpace: .named("maskCanvas"))

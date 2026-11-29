@@ -36,6 +36,16 @@ enum FX {
         static let warning = Color(hex: 0xF5C044)
         static let danger = Color(hex: 0xFF5A52)
         static let ratingStar = textPrimary
+
+        // Marks drawn over the photo (crop and mask tools). White reads on any photo; black dims behind it.
+        static let onPhotoLine = Color.white
+        static let onPhotoLineSoft = Color.white.opacity(0xB3 / 255)
+        static let onPhotoGuide = Color.white.opacity(0x73 / 255)
+        static let onPhotoDim = Color.black.opacity(0x80 / 255)
+        static let cropScrim = Color.black.opacity(0x8C / 255)
+        static let photoShadow = Color.black.opacity(0x80 / 255)
+        /// Not a design token: an invisible fill that makes an empty area receive clicks and drags.
+        static let hitTarget = Color.white.opacity(0.001)
         static let scrim = Color.black.opacity(0xA6 / 255)
 
         static func label(_ name: String) -> Color {

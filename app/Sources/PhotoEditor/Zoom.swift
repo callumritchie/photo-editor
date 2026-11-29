@@ -39,7 +39,7 @@ struct ZoomView: View {
         GeometryReader { geo in
             let scale = NSScreen.main?.backingScaleFactor ?? 2
             ZStack {
-                Color.black.opacity(0.92)
+                FX.C.canvas
                 if let img = model.zoomImage {
                     Image(nsImage: img)
                         .interpolation(.none)
