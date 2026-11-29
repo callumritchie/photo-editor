@@ -245,7 +245,13 @@ extension Core {
         return text
     }
 
-    struct ImportedPreset: Decodable { let preset: PresetItem; let unmapped: [String] }
+    struct ImportedPreset: Decodable {
+        let preset: PresetItem
+        let applied: [String]
+        let approximated: [String]
+        let leftOut: [String]
+        let unmapped: [String]
+    }
 
     /// Import `.pepreset` or `.xmp` text.
     func importPreset(text: String, fileName: String) throws -> ImportedPreset {

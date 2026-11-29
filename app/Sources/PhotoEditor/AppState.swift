@@ -297,8 +297,8 @@ final class AppState: ObservableObject {
             do {
                 let text = try String(contentsOf: url, encoding: .utf8)
                 let r = try core.importPreset(text: text, fileName: url.lastPathComponent)
-                if !r.unmapped.isEmpty {
-                    notes.append("\(r.preset.name): \(r.unmapped.joined(separator: ", "))")
+                if !r.leftOut.isEmpty {
+                    notes.append("\(r.preset.name): \(r.leftOut.joined(separator: ", "))")
                 }
             } catch { failures.append("\(url.lastPathComponent): \(error.localizedDescription)") }
         }
