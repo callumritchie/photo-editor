@@ -401,7 +401,12 @@ struct PhotoContextMenu: View {
         Button("Keywords…") { state.showKeywords = true }
         Menu("Apply Preset") {
             if state.presets.isEmpty { Text("No presets") }
-            ForEach(state.presets) { p in Button(p.name) { state.applyPreset(p.id, to: ids) } }
+            ForEach(state.presetFolders, id: \.self) { f in
+                Menu(f) {
+                    ForEach(state.presets.filter { $0.folder == f }) { p in Button(p.name) { state.applyPreset(p.id, to: ids) } }
+                }
+            }
+            ForEach(state.presets.filter { $0.folder.isEmpty }) { p in Button(p.name) { state.applyPreset(p.id, to: ids) } }
         }
         Divider()
         Button("Create Virtual Copy") { state.createVirtualCopies(ids) }

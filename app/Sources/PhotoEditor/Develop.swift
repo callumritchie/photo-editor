@@ -335,6 +335,9 @@ struct DevelopPanel: View {
     @ObservedObject var model: DevelopModel
     @State private var showSavePreset = false
     @State private var editingPreset: PresetItem?
+    /// Preset folders opened in the list (PE_PRESET_FOLDERS="A,B" opens some for snapshots).
+    @State private var openPresetFolders: Set<String> = Set(
+        ProcessInfo.processInfo.environment["PE_PRESET_FOLDERS"]?.split(separator: ",").map(String.init) ?? [])
     /// Tone curve channel being edited ("RGB", "Red", "Green", "Blue").
     @State private var curveChannel = ProcessInfo.processInfo.environment["PE_CURVE_CHANNEL"] ?? "RGB"
     // Development aid for UI snapshots: PE_PANEL_SECTIONS="Color Mixer,Color Grading".
@@ -729,36 +732,32 @@ struct DevelopPanel: View {
         if app.presets.isEmpty {
             Text("No presets yet").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
         }
-        ForEach(app.presets) { p in
-            Button { model.applyPreset(p.id, amount: app.presetAmount) } label: {
-                HStack {
-                    Text(p.name)
-                        .foregroundStyle(model.appliedPreset == p.id ? FX.C.accent : FX.C.textPrimary)
+        // Folders first (each opens and closes), then presets in no folder.
+        ForEach(app.presetFolders, id: \.self) { folder in
+            let items = app.presets.filter { $0.folder == folder }
+            let open = openPresetFolders.contains(folder) || items.contains { $0.id == model.appliedPreset }
+            Button {
+                if open { openPresetFolders.remove(folder) } else { openPresetFolders.insert(folder) }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .bold)).foregroundStyle(FX.C.textTertiary)
+                        .frame(width: 10)
+                    Image(systemName: "folder").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                    Text(folder).lineLimit(1).truncationMode(.middle).foregroundStyle(FX.C.textSecondary)
                     Spacer()
-                    if model.appliedPreset == p.id {
-                        Image(systemName: "checkmark").font(FX.T.caption).foregroundStyle(FX.C.accent)
-                            .accessibilityLabel("Applied")
-                    } else {
-                        Text("\(p.groups.count) groups").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
-                    }
+                    Text("\(items.count)").font(FX.T.caption).monospacedDigit().foregroundStyle(FX.C.textTertiary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .onHover { inside in model.previewPreset(inside ? p.id : nil, amount: app.presetAmount) }
-            .help("Click to apply; hover to preview")
-            .contextMenu {
-                Button("Apply") { model.applyPreset(p.id, amount: app.presetAmount) }
-                Button("Update with Current Settings") {
-                    app.updatePreset(p.id, name: p.name, groups: p.groups, settings: model.settings)
-                }
-                Button("Edit…") { editingPreset = p }
-                Button("Duplicate") { app.duplicatePreset(p.id) }
-                Button("Export…") { app.exportPreset(p) }
-                Divider()
-                Button("Delete Preset", role: .destructive) { app.deletePreset(p.id) }
+            .help(folder)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            if open {
+                ForEach(items) { p in presetRow(p).padding(.leading, 16) }
             }
         }
+        ForEach(app.presets.filter { $0.folder.isEmpty }) { p in presetRow(p) }
         if !app.presets.isEmpty {
             HStack {
                 Text("Amount")
@@ -774,6 +773,46 @@ struct DevelopPanel: View {
             Button("Import…") { app.importPresets() }
         }
         .controlSize(.small)
+    }
+
+    @ViewBuilder private func presetRow(_ p: PresetItem) -> some View {
+            Button { model.applyPreset(p.id, amount: app.presetAmount) } label: {
+                HStack {
+                    Text(p.name)
+                        .lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(model.appliedPreset == p.id ? FX.C.accent : FX.C.textPrimary)
+                    Spacer()
+                    if model.appliedPreset == p.id {
+                        Image(systemName: "checkmark").font(FX.T.caption).foregroundStyle(FX.C.accent)
+                            .accessibilityLabel("Applied")
+                    } else {
+                        Text("\(p.groups.count) group\(p.groups.count == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { inside in model.previewPreset(inside ? p.id : nil, amount: app.presetAmount) }
+            .help("Click to apply; hover to preview")
+            .contextMenu {
+                Button("Apply") { model.applyPreset(p.id, amount: app.presetAmount) }
+                Button("Update with Current Settings") {
+                    app.updatePreset(p.id, name: p.name, groups: p.groups, settings: model.settings)
+                }
+                Button("Edit…") { editingPreset = p }
+                Menu("Move to Folder") {
+                    ForEach(app.presetFolders.filter { $0 != p.folder }, id: \.self) { f in
+                        Button(f) { app.setPresetFolder(p.id, folder: f) }
+                    }
+                    if !p.folder.isEmpty { Divider(); Button("No Folder") { app.setPresetFolder(p.id, folder: "") } }
+                    Divider()
+                    Button("New Folder…") { editingPreset = p }
+                }
+                Button("Duplicate") { app.duplicatePreset(p.id) }
+                Button("Export…") { app.exportPreset(p) }
+                Divider()
+                Button("Delete Preset", role: .destructive) { app.deletePreset(p.id) }
+            }
     }
 
     @ViewBuilder private var snapshots: some View {
@@ -926,12 +965,24 @@ struct SavePresetSheet: View {
     let settings: DevelopSettings
     var editing: PresetItem? = nil
     @State private var name = ""
+    @State private var folder = ""
     @State private var groups: Set<String> = Set(DevelopSchema.shared.groups.filter(\.look).map(\.id))
     @State private var takeValues = false
 
     var body: some View {
         Form {
             TextField("Preset name", text: $name)
+            HStack {
+                TextField("Folder (optional)", text: $folder)
+                if !app.presetFolders.isEmpty {
+                    Menu("") {
+                        ForEach(app.presetFolders, id: \.self) { f in Button(f) { folder = f } }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .accessibilityLabel("Choose a folder")
+                }
+            }
             if editing != nil {
                 Toggle("Update values from this photo", isOn: $takeValues)
             }
@@ -944,7 +995,7 @@ struct SavePresetSheet: View {
             }
         }
         .onAppear {
-            if let e = editing { name = e.name; groups = Set(e.groups) }
+            if let e = editing { name = e.name; folder = e.folder; groups = Set(e.groups) }
         }
         .formStyle(.grouped)
         .frame(width: 340)
@@ -954,9 +1005,10 @@ struct SavePresetSheet: View {
                 Button("Save") {
                     let ordered = DevelopSchema.shared.groups.map(\.id).filter { groups.contains($0) }
                     if let e = editing {
-                        app.updatePreset(e.id, name: name, groups: ordered, settings: takeValues ? settings : nil)
+                        app.updatePreset(e.id, name: name, groups: ordered, settings: takeValues ? settings : nil,
+                                         folder: folder)
                     } else {
-                        app.savePreset(name: name, groups: ordered, settings: settings)
+                        app.savePreset(name: name, groups: ordered, settings: settings, folder: folder)
                     }
                     dismiss()
                 }

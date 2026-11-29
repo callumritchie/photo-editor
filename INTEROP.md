@@ -22,7 +22,7 @@ only from decompiling or disassembling another program.
 
 | Area | Fact | Source |
 |---|---|---|
-| XMP presets | A preset is an XMP document whose settings are attributes or child elements in the Camera Raw settings namespace (prefix `crs`). Its display name is a language alternative under `crs:Name`. | `[data]` the user's own `.xmp` preset files, read in a text editor |
+| XMP presets | A preset is an XMP document whose settings are attributes or child elements in the Camera Raw settings namespace (prefix `crs`). Its display name is a language alternative under `crs:Name`, and the group it is listed under is one under `crs:Group`. | `[data]` the user's own `.xmp` preset files, read in a text editor |
 | XMP presets | Tone sliders use the `2012` names (`Exposure2012` in stops, `Contrast2012`, `Highlights2012` … on ±100); numbers may carry a leading `+`. | `[data]` as above |
 | XMP presets | Point curves are ordered lists of `"x, y"` pairs on 0–255: `ToneCurvePV2012` for the master curve and `ToneCurvePV2012Red`, `…Green`, `…Blue` per channel. `0, 0` → `255, 255` means unchanged. | `[data]` as above |
 | XMP presets | The region curve is `ParametricShadows`, `ParametricDarks`, `ParametricLights`, `ParametricHighlights` (±100) and `ParametricShadowSplit`, `ParametricMidtoneSplit`, `ParametricHighlightSplit` (percent; 25, 50, 75 when untouched). | `[data]` as above |

@@ -81,6 +81,10 @@ Read this before building or changing any UI in the Mac app. Every value named h
   Why: re-hovering previewed it twice, so moving away looked as if the preset had been undone.
   <!-- 2026-11-29: "the applied preset is only visible when i hover the name of the preset?" -->
 
+- **Preset folders open and close with a chevron row (folder glyph, name, count) and never animate; the folder holding the applied preset is always open.** Folders come first, then presets in no folder. Menus elsewhere (grid Apply Preset, import sheet) show folders as submenus or sections.
+  Why: 20+ imported presets made a flat list long; keeping the applied one visible keeps the ✓ in view.
+  <!-- 2026-11-29: "keep going" after preset import work -->
+
 - **Preset import reports in a sheet only when something was approximated, left out or failed; a clean import gets a toast.** Rows use plain words ("Defringe", "Split toning (as Color Grading)"), never XMP key names. The most serious rows come first (failed, then left out, then approximated), and the title counts failures.
   Why: the old alert listed raw `crs:` names, most of which had not been lost at all.
   <!-- 2026-11-29: screenshot of the "Presets Imported" alert -->

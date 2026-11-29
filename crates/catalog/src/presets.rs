@@ -1,7 +1,7 @@
 //! Editing presets, our preset file format, and importing Adobe-style XMP presets.
 //!
 //! **`.pepreset`** (our own, exact): JSON `{"format": "photo-editor-preset", "version": 1, "name",
-//! "groups", "settings"}` where `settings` holds only the included groups' keys.
+//! "folder"?, "groups", "settings"}` where `settings` holds only the included groups' keys.
 //!
 //! **Adobe-style `.xmp` presets** (best effort): the `crs:` values of the XMP description are mapped
 //! onto our settings by this project's own table ([`map_xmp`]). Our controls are implemented
@@ -103,6 +103,7 @@ impl Catalog {
     fn insert_preset(
         &mut self,
         name: &str,
+        folder: &str,
         groups: &[Group],
         settings: &Settings,
     ) -> Result<Preset> {
@@ -111,10 +112,29 @@ impl Catalog {
         }
         let groups_json = serde_json::to_string(groups).map_err(|e| invalid(e.to_string()))?;
         self.conn.execute(
-            "INSERT INTO presets (uuid, name, groups, settings, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![uuid::Uuid::new_v4().to_string(), name.trim(), groups_json, canonical_json(settings), now_ms()],
+            "INSERT INTO presets (uuid, name, folder, groups, settings, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![uuid::Uuid::new_v4().to_string(), name.trim(), folder.trim(), groups_json, canonical_json(settings), now_ms()],
         )?;
         self.preset(self.conn.last_insert_rowid())
+    }
+
+    /// Put a preset in a folder ("" takes it out of any folder).
+    pub fn set_preset_folder(&mut self, id: i64, folder: &str) -> Result<Preset> {
+        self.preset(id)?;
+        self.conn.execute(
+            "UPDATE presets SET folder = ?2 WHERE id = ?1",
+            params![id, folder.trim()],
+        )?;
+        self.preset(id)
+    }
+
+    /// Folder names in use, sorted.
+    pub fn preset_folders(&self) -> Result<Vec<String>> {
+        Ok(self
+            .conn
+            .prepare("SELECT DISTINCT folder FROM presets WHERE folder != '' ORDER BY folder COLLATE NOCASE")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?)
     }
 
     /// Rename a preset, change its groups, and optionally replace its values (e.g. with the current
@@ -149,7 +169,7 @@ impl Catalog {
     pub fn duplicate_preset(&mut self, id: i64) -> Result<Preset> {
         let p = self.preset(id)?;
         let name = self.free_preset_name(&format!("{} copy", p.name))?;
-        self.insert_preset(&name, &p.groups, &p.settings)
+        self.insert_preset(&name, &p.folder, &p.groups, &p.settings)
     }
 
     /// What applying `preset_id` at `amount` would make of the photo's settings, without applying it.
@@ -167,6 +187,7 @@ impl Catalog {
             "format": FORMAT,
             "version": VERSION,
             "name": p.name,
+            "folder": p.folder,
             "groups": p.groups,
             "settings": partial_json(&p.settings, &p.groups),
         });
@@ -180,10 +201,14 @@ impl Catalog {
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "Imported".into());
-        let (name, groups, settings, report) = match PresetFile::detect(file_name, text) {
+        let (name, folder, groups, settings, report) = match PresetFile::detect(file_name, text) {
             PresetFile::Ours => {
                 let (n, g, s) = parse_ours(text)?;
-                (n.unwrap_or(fallback), g, s, XmpReport::default())
+                let folder = serde_json::from_str::<serde_json::Value>(text)
+                    .ok()
+                    .and_then(|v| v.get("folder")?.as_str().map(str::to_string))
+                    .unwrap_or_default();
+                (n.unwrap_or(fallback), folder, g, s, XmpReport::default())
             }
             PresetFile::Xmp => {
                 let x = parse_xmp(text)?;
@@ -191,11 +216,12 @@ impl Catalog {
                 if m.groups.is_empty() {
                     return Err(invalid("the XMP file has no settings this app can use"));
                 }
-                (x.name.unwrap_or(fallback), m.groups, m.settings, m.report)
+                let folder = x.group.clone().unwrap_or_default();
+                (x.name.unwrap_or(fallback), folder, m.groups, m.settings, m.report)
             }
         };
         let name = self.free_preset_name(&name)?;
-        let preset = self.insert_preset(&name, &groups, &settings)?;
+        let preset = self.insert_preset(&name, &folder, &groups, &settings)?;
         let applied = preset.groups.iter().map(|g| g.label().to_string()).collect();
         Ok(ImportedPreset {
             preset,
@@ -249,6 +275,8 @@ pub fn parse_ours(text: &str) -> Result<(Option<String>, Vec<Group>, Settings)> 
 #[derive(Debug, Clone, Default)]
 pub struct XmpPreset {
     pub name: Option<String>,
+    /// The preset's group (shown as a folder).
+    pub group: Option<String>,
     /// Simple values by name (without the prefix), as written.
     pub values: Vec<(String, String)>,
     /// Point curves by name (`ToneCurvePV2012`, `...Red`, `...Green`, `...Blue`), points as written
@@ -359,6 +387,7 @@ pub fn parse_xmp(text: &str) -> Result<XmpPreset> {
                 }
                 match (&current, in_li) {
                     (Some(k), true) if k == "Name" => x.name = Some(v),
+                    (Some(k), true) if k == "Group" => x.group = Some(v),
                     (Some(k), true) if CURVE_KEYS.contains(&k.as_str()) => {
                         match x.curves.iter_mut().find(|(n, _)| n == k) {
                             Some((_, pts)) => pts.push(v),
@@ -391,6 +420,10 @@ pub fn parse_xmp(text: &str) -> Result<XmpPreset> {
     if x.name.is_none() {
         x.name = x.get("Name").map(str::to_string);
     }
+    if x.group.is_none() {
+        x.group = x.get("Group").map(str::to_string);
+    }
+    x.group = x.group.filter(|g| !g.trim().is_empty());
     x.look = x.look.filter(|n| !n.trim().is_empty());
     Ok(x)
 }
