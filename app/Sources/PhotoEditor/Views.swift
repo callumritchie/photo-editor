@@ -16,6 +16,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        // Development aid: PE_WINDOW_SIZE=1280x800 sizes the main window's content at launch, so README and
+        // UI snapshots don't depend on a saved window frame.
+        let sizeParts = (ProcessInfo.processInfo.environment["PE_WINDOW_SIZE"] ?? "").split(separator: "x").compactMap { Double($0) }
+        if sizeParts.count == 2 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                guard let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) else { return }
+                w.setContentSize(NSSize(width: sizeParts[0], height: sizeParts[1]))
+                w.center()
+            }
+        }
+
         // Development aid: PE_SNAPSHOT=/path/out.png renders the app's own window to a PNG after
         // PE_SNAPSHOT_DELAY seconds (default 6) and quits. Used for UI smoke tests; needs no permissions.
         let env = ProcessInfo.processInfo.environment

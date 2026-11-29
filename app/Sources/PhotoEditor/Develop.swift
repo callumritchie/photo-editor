@@ -161,6 +161,7 @@ final class DevelopModel: ObservableObject {
     /// main-thread tick lateness (ms) to PE_PERF_OUT. Late ticks mean view updates overran the frame budget.
     func perfDragIfRequested() {
         let env = ProcessInfo.processInfo.environment
+        if let dir = env["PE_SNAPSHOT_FRAMES"] { snapshotFrames(to: dir); return }
         guard let n = Int(env["PE_PERF_DRAG"] ?? ""), let out = env["PE_PERF_OUT"] else { return }
         var i = 0, last = Date(), gaps: [Double] = []
         Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { t in
@@ -178,6 +179,27 @@ final class DevelopModel: ObservableObject {
                     try? line.write(toFile: out, atomically: true, encoding: .utf8)
                 }
             }
+        }
+    }
+
+    /// README GIF (dev only): PE_SNAPSHOT_FRAMES=<dir> sweeps Exposure from its current value up, down and
+    /// back in PE_SNAPSHOT_FRAME_COUNT steps (default 24). Each step waits for its render to land, then
+    /// writes <dir>/frame_NNN.png with the window snapshot. Quits when done.
+    private func snapshotFrames(to dir: String) {
+        let n = Int(ProcessInfo.processInfo.environment["PE_SNAPSHOT_FRAME_COUNT"] ?? "") ?? 24
+        let base = settings.number("exposure") ?? 0
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        Task {
+            try? await Task.sleep(for: .seconds(2))  // let the first render and the window settle
+            for k in 0..<n {
+                let t = Double(k) / Double(n)  // one cycle: +1.2 EV, -0.9 EV, back to base
+                settings.setNumber("exposure", ((base + sin(t * 2 * .pi) * 1.05 + 0.15 * sin(t * 4 * .pi)) * 100).rounded() / 100)
+                requestRender()
+                while rendering || pending { try? await Task.sleep(for: .milliseconds(15)) }
+                try? await Task.sleep(for: .milliseconds(60))  // histogram and SwiftUI commit
+                AppDelegate.snapshot(to: URL(fileURLWithPath: dir).appendingPathComponent(String(format: "frame_%03d.png", k)))
+            }
+            exit(0)
         }
     }
 
