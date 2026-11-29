@@ -90,6 +90,12 @@ final class AppState: ObservableObject {
             Task { @MainActor in self?.rendered(id, thumbChanged: thumbChanged) }
         }
         if envs["PE_START_EXPORT"] != nil, selection.isEmpty == false { showExport = true }
+        // PE_START_PRESET_IMPORT=<folder>: import every preset file in it (UI snapshots of the summary).
+        if let dir = envs["PE_START_PRESET_IMPORT"],
+           let names = try? FileManager.default.contentsOfDirectory(atPath: dir) {
+            importPresets(from: names.sorted().filter { $0.hasSuffix(".xmp") || $0.hasSuffix(".pepreset") }
+                .map { URL(fileURLWithPath: dir).appendingPathComponent($0) })
+        }
     }
 
     var focusedItem: ImageItem? { images.first { $0.id == focused } }
@@ -249,8 +255,8 @@ final class AppState: ObservableObject {
 
     /// Strength for the next preset applied (0...2), shared by the panel and the grid menu.
     @Published var presetAmount: Double = 1.0
-    /// What an import of presets could not carry over (shown once).
-    @Published var presetImportNote: String?
+    /// The latest preset import: a sheet when something was approximated, left out or failed, else a toast.
+    @Published var presetImport: PresetImportResult?
 
     func updatePreset(_ id: Int64, name: String, groups: [String], settings: DevelopSettings?) {
         guard let core else { return }
@@ -291,22 +297,21 @@ final class AppState: ObservableObject {
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.init(filenameExtension: "pepreset")!, .init(filenameExtension: "xmp")!]
         guard panel.runModal() == .OK else { return }
-        var notes: [String] = []
-        var failures: [String] = []
-        for url in panel.urls {
+        importPresets(from: panel.urls)
+    }
+
+    func importPresets(from urls: [URL]) {
+        guard let core else { return }
+        var result = PresetImportResult()
+        for url in urls {
             do {
                 let text = try String(contentsOf: url, encoding: .utf8)
                 let r = try core.importPreset(text: text, fileName: url.lastPathComponent)
-                if !r.leftOut.isEmpty {
-                    notes.append("\(r.preset.name): \(r.leftOut.joined(separator: ", "))")
-                }
-            } catch { failures.append("\(url.lastPathComponent): \(error.localizedDescription)") }
+                result.rows.append(.init(name: r.preset.name, approximated: r.approximated, leftOut: r.leftOut))
+            } catch { result.failures.append(.init(file: url.lastPathComponent, message: error.localizedDescription)) }
         }
         presets = (try? core.presets()) ?? presets
-        var message: [String] = []
-        if !notes.isEmpty { message.append("Some settings have no equivalent here and were left out:\n" + notes.joined(separator: "\n")) }
-        if !failures.isEmpty { message.append("Not imported:\n" + failures.joined(separator: "\n")) }
-        if !message.isEmpty { presetImportNote = message.joined(separator: "\n\n") }
+        presetImport = result
     }
 
     func undo() { if mode == .loupe { developSession()?.undo() } }
