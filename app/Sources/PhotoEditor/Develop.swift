@@ -98,6 +98,11 @@ final class DevelopModel: ObservableObject {
 
     /// Settings shown instead of the photo's own while hovering a preset.
     private var presetPreview: DevelopSettings?
+    /// The preset applied by the latest history step made here (marked in the list); cleared by any other edit.
+    @Published private(set) var appliedPreset: Int64?
+    /// A just-applied preset is not previewed again until the pointer leaves its row: a preview on top of
+    /// the applied settings would apply it twice, and moving away would then look like it was undone.
+    private var previewSuppressed: Int64?
     private(set) var preview: PreviewImage?
     private var rendering = false
     private var pending = false
@@ -166,6 +171,18 @@ final class DevelopModel: ObservableObject {
         default: break
         }
         if env["PE_START_CLIP"] != nil { showClipping = true }
+        // PE_TEST_PRESET=<id> (dev only): hover a preset, click it, then move away, like the panel does.
+        if let pid = Int64(env["PE_TEST_PRESET"] ?? "") {
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                previewPreset(pid, amount: 1)
+                try? await Task.sleep(for: .milliseconds(400))
+                applyPreset(pid)
+                previewPreset(pid, amount: 1)  // SwiftUI may report the hover again after the panel updates
+                try? await Task.sleep(for: .milliseconds(300))
+                previewPreset(nil, amount: 1)
+            }
+        }
         if let h = env["PE_HOVER"]?.split(separator: ",").compactMap({ Double($0) }), h.count == 2 {
             Task {
                 while analysis == nil { try? await Task.sleep(for: .milliseconds(50)) }
@@ -265,6 +282,7 @@ final class DevelopModel: ObservableObject {
     func run(_ command: [String: Any]) {
         do {
             if let st = try core.develop([item.id], command).first {
+                appliedPreset = command["command"] as? String == "applyPreset" ? command["presetId"] as? Int64 : nil
                 state = st
                 if st.settings != settings { settings = st.settings }
                 requestRender()
@@ -282,12 +300,17 @@ final class DevelopModel: ObservableObject {
     func deleteSnapshot(_ id: Int64) { run(["command": "deleteSnapshot", "snapshotId": id]) }
     func applyPreset(_ id: Int64, amount: Double = 1) {
         presetPreview = nil
+        previewSuppressed = id
         run(["command": "applyPreset", "presetId": id, "amount": amount])
     }
 
     /// Show what a preset would do (on hover) without applying it; `nil` shows the photo again.
     func previewPreset(_ id: Int64?, amount: Double) {
-        presetPreview = id.flatMap { try? core.previewPreset(image: item.id, preset: $0, amount: amount) }
+        if id == nil { previewSuppressed = nil }
+        if let id, id == previewSuppressed { return }
+        let next = id.flatMap { try? core.previewPreset(image: item.id, preset: $0, amount: amount) }
+        if next == nil && presetPreview == nil { return }
+        presetPreview = next
         requestRender()
     }
 
@@ -312,6 +335,8 @@ struct DevelopPanel: View {
     @ObservedObject var model: DevelopModel
     @State private var showSavePreset = false
     @State private var editingPreset: PresetItem?
+    /// Tone curve channel being edited ("RGB", "Red", "Green", "Blue").
+    @State private var curveChannel = ProcessInfo.processInfo.environment["PE_CURVE_CHANNEL"] ?? "RGB"
     // Development aid for UI snapshots: PE_PANEL_SECTIONS="Color Mixer,Color Grading".
     @State private var expanded: Set<String> = Set(
         ProcessInfo.processInfo.environment["PE_PANEL_SECTIONS"]?.split(separator: ",").map(String.init)
@@ -327,7 +352,8 @@ struct DevelopPanel: View {
     /// Section names in schema order.
     private var sectionNames: [String] {
         var seen: [String] = []
-        for p in schema.params where !seen.contains(p.section) { seen.append(p.section) }
+        // The Tone Curve section draws its own controls (curve editor, channels, region sliders).
+        for p in schema.params where !seen.contains(p.section) && p.section != "Tone Curve" { seen.append(p.section) }
         return seen
     }
 
@@ -442,9 +468,10 @@ struct DevelopPanel: View {
                             }
                         }
                         if name == "Presence" {
-                            collapsible("Tone Curve", modified: !Self.isStraight(model.settings.toneCurve),
+                            collapsible("Tone Curve", modified: curveModified,
                                         onReset: {
-                                            model.settings.toneCurve = []
+                                            for c in Self.curveChannels { model.settings.setCurve(c.key, []) }
+                                            for p in regionParams { model.settings.setNumber(p.key, p.default) }
                                             model.requestRender()
                                             model.commit(label: "Reset Tone Curve")
                                         },
@@ -553,17 +580,50 @@ struct DevelopPanel: View {
         return h.weight(i)
     }
 
+    /// Curve channels: (label, settings key, tint).
+    static let curveChannels: [(label: String, key: String, tint: Color)] = [
+        ("RGB", "toneCurve", FX.C.textPrimary),
+        ("Red", "toneCurveRed", Color(red: 1.0, green: 0.42, blue: 0.42)),
+        ("Green", "toneCurveGreen", Color(red: 0.42, green: 0.85, blue: 0.5)),
+        ("Blue", "toneCurveBlue", Color(red: 0.45, green: 0.62, blue: 1.0)),
+    ]
+
+    /// Region curve sliders (amounts, then splits).
+    private var regionParams: [ParamSpec] { schema.params.filter { $0.section == "Tone Curve" } }
+
+    private var curveModified: Bool {
+        Self.curveChannels.contains { !Self.isStraight(model.settings.curve($0.key)) }
+            || regionParams.contains { abs((model.settings.number($0.key) ?? $0.default) - $0.default) > 1e-6 }
+    }
+
     @ViewBuilder private var toneCurve: some View {
         let targeting = model.tool == .targeted && model.activeTarget == .curve
-        CurveEditor(points: Binding(get: { model.settings.toneCurve }, set: { model.settings.toneCurve = $0 }),
+        // The targeted tool works on the RGB curve, so it shows that one.
+        let channel = targeting ? Self.curveChannels[0] : (Self.curveChannels.first { $0.label == curveChannel } ?? Self.curveChannels[0])
+        Picker("Channel", selection: Binding(get: { channel.label }, set: { curveChannel = $0 })) {
+            ForEach(Self.curveChannels, id: \.label) { c in
+                Text(Self.isStraight(model.settings.curve(c.key)) ? c.label : "\(c.label) •").tag(c.label)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .disabled(targeting)
+        CurveEditor(points: Binding(get: { model.settings.curve(channel.key) }, set: { model.settings.setCurve(channel.key, $0) }),
                     marker: targeting ? model.hoverSample?.curveInput : nil,
-                    activeIndex: model.curveActivePoint,
+                    activeIndex: targeting ? model.curveActivePoint : nil,
+                    tint: channel.tint,
                     onChange: { model.requestRender() },
                     onCommit: { model.commit() })
+            .id(channel.key)
         if targeting, let s = model.hoverSample {
             Text("Input \(Int(s.curveInput.rounded()))  Output \(Int(ToneCurveShape(model.settings.toneCurve)(s.curveInput).rounded()))")
                 .font(FX.T.value)
                 .foregroundStyle(FX.C.textTertiary)
+        }
+        // Region curve: lifts or lowers bands of tone (applied before the point curves).
+        Text("Regions").font(FX.T.caption).foregroundStyle(FX.C.textTertiary).padding(.top, 4)
+        ForEach(regionParams, id: \.key) { p in
+            ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() })
         }
     }
 
@@ -673,8 +733,14 @@ struct DevelopPanel: View {
             Button { model.applyPreset(p.id, amount: app.presetAmount) } label: {
                 HStack {
                     Text(p.name)
+                        .foregroundStyle(model.appliedPreset == p.id ? FX.C.accent : FX.C.textPrimary)
                     Spacer()
-                    Text("\(p.groups.count) groups").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                    if model.appliedPreset == p.id {
+                        Image(systemName: "checkmark").font(FX.T.caption).foregroundStyle(FX.C.accent)
+                            .accessibilityLabel("Applied")
+                    } else {
+                        Text("\(p.groups.count) groups").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                    }
                 }
                 .contentShape(Rectangle())
             }
