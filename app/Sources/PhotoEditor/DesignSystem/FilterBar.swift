@@ -65,7 +65,7 @@ struct FilterBar: View {
             }
             Spacer(minLength: 0)
             if active {
-                Button(compact ? "Clear" : "Clear Filters") { state.minRating = 0; state.flagFilter = nil; state.labelFilter = nil }
+                Button(compact ? "Clear" : "Clear Filters") { state.clearFilters() }
                     .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
                     .keyboardShortcut("l", modifiers: [.command, .option])
                     .help("Clear filters (⌥⌘L)")

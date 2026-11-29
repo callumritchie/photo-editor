@@ -325,6 +325,7 @@ struct ParamSlider: View {
     @State private var anchor: (x: CGFloat, v: Double, fine: Bool)?
     @State private var hovering = false
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var range: Double { spec.max - spec.min }
     private var isChanged: Bool { abs(value - spec.default) > spec.step / 2 }
@@ -409,6 +410,8 @@ struct ParamSlider: View {
                 .overlay(Circle().strokeBorder(focused ? FX.C.accent : .black.opacity(0.2), lineWidth: focused ? 2 : 0.5))
                 .frame(width: thumb, height: thumb)
                 .scaleEffect(hovering || anchor != nil ? 1.15 : 1)
+                // Hover eases (120 ms); a drag never animates (value: hovering only).
+                .animation(anchor != nil || reduceMotion ? nil : FX.M.hover, value: hovering)
                 .offset(x: p - thumb / 2)
         }
         .frame(width: w, height: 16)
@@ -570,12 +573,22 @@ struct FixerMark: View {
 /// First run / empty library: one headline, what Fixer does with your files, one primary action.
 struct EmptyLibraryView: View {
     let onImport: () -> Void
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// First-run entrance: one container, non-uniform stagger (0 / 50 / 90 ms), opacity + small transform.
+    private func enter(_ delay: Double, scale: Bool = false) -> some ViewModifier {
+        EntranceModifier(shown: shown, delay: reduceMotion ? 0 : delay, scale: scale, reduce: reduceMotion)
+    }
+
     var body: some View {
         VStack(spacing: FX.S.s4) {
-            FixerMark(size: 48)
+            FixerMark(size: 48).modifier(enter(0, scale: true))
             Text("Import your first photos").font(FX.T.display).foregroundStyle(FX.C.textPrimary)
+                .modifier(enter(0.05))
             Text("Fixer keeps your originals where they are and stores every edit as instructions, so nothing you do here changes the files on disk.")
                 .font(FX.T.body).foregroundStyle(FX.C.textSecondary).multilineTextAlignment(.center)
+                .modifier(enter(0.09))
             VStack(spacing: FX.S.s2) {
                 Button(action: onImport) { Label("Import Photos…", systemImage: "square.and.arrow.down") }
                     .buttonStyle(FXButtonStyle(kind: .primary))
@@ -584,8 +597,42 @@ struct EmptyLibraryView: View {
             .frame(maxWidth: .infinity)
             .padding(FX.S.s6)
             .overlay(RoundedRectangle(cornerRadius: FX.R.lg).strokeBorder(FX.C.borderDefault, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .modifier(enter(0.09))
         }
         .frame(maxWidth: 420)
         .padding(FX.S.s8)
+        .onAppear { shown = true }
+    }
+}
+
+/// An empty grid caused by filters or search (or an empty collection): says why, offers the way out.
+struct NoMatchesView: View {
+    var title = "No photos match"
+    var message = "The current filters or search hide every photo in this source."
+    let action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: FX.S.s3) {
+            Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 28)).foregroundStyle(FX.C.textTertiary)
+            Text(title).font(FX.T.title).foregroundStyle(FX.C.textPrimary)
+            Text(message).font(FX.T.body).foregroundStyle(FX.C.textSecondary).multilineTextAlignment(.center)
+            if let action {
+                Button("Clear Filters", action: action).buttonStyle(FXButtonStyle(kind: .neutral))
+                    .keyboardShortcut("l", modifiers: [.command, .option])
+            }
+        }
+        .frame(maxWidth: 360)
+        .padding(FX.S.s8)
+    }
+}
+
+private struct EntranceModifier: ViewModifier {
+    let shown: Bool, delay: Double, scale: Bool, reduce: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduce || !scale ? 1 : 0.95)
+            .offset(y: shown || reduce || scale ? 0 : 6)
+            .animation((reduce ? Animation.easeOut(duration: 0.2) : FX.M.entrance).delay(delay), value: shown)
     }
 }
