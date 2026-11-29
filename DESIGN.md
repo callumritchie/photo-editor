@@ -46,3 +46,33 @@ Read this before building or changing any UI in the Mac app. Every value named h
 - **The product is called "Fixer"**, in Title Case in copy and in `CFBundleName`. Never "FIXER", "fixer" or "Photo Editor".
   Why: the user chose the name.
   <!-- 2026-11-27: picked "Fixer" from Emulsion / Argent / Albumen / Fixer -->
+
+## On-photo tools
+
+- **Your hand drives a targeted drag, so it never animates.** It engages after 3 pt of vertical travel and then tracks 1:1 at 0.5 units per pt (a quarter with ⌥), with no acceleration and no momentum. Values accumulate per event and clamp at each step, so reversing at a limit responds at once and pressing ⌥ mid-drag never makes the value jump. The cursor is hidden and held where you pressed for the whole drag.
+  Why: a value scrubber must give the same result for the same hand movement (gestures and apple-design review, approved).
+  <!-- 2026-11-29: "yes" to building with the ask-emil answer -->
+
+- **Esc mid-drag snaps back to the mouse-down values instantly and makes no history step.** A second Esc puts the tool away. Each gesture is exactly one history step, named by the core.
+  Why: cancel must be trustworthy and cheap; a tween would trigger a string of renders.
+  <!-- 2026-11-29 -->
+
+- **Nothing glassy sits on the photo.** The HUD and the white-balance loupe are solid `surface4` floats. The readout lives in the inspector, under the pinned histogram, not over the photo.
+  Why: the Floating rule that glass never covers the image, and colour judgement stays honest.
+  <!-- 2026-11-29: "this is good" on the on-photo tools prototype -->
+
+- **The HUD appears instantly on the press and leaves with a 100 ms fade (`FX.M.hudExit`).** It is pinned to the press point, never to the moving cursor, and it flips side near the edges.
+  Why: feedback belongs on the press; a chip whose position and numbers both change is hard to read.
+  <!-- 2026-11-29 -->
+
+- **The active tool gets `accentSubtle` and an amber glyph, never a solid accent fill.** W, T and J switch tools without animation, and picking a tool opens and scrolls to its inspector section instantly.
+  Why: the Develop mode pill already holds the view's one filled accent; keyboard actions never animate.
+  <!-- 2026-11-29 -->
+
+- **Clipping uses `clip-high` (#FF3B6B) and `clip-shadow` (#3D7BFF), on the photo only.** They are data colours, not interface colours, and differ in lightness as well as hue. The overlay is a toggle, so it appears and disappears instantly.
+  Why: the one-accent rule covers the interface, not data drawn on the image.
+  <!-- 2026-11-29 -->
+
+- **Values that change on every pointer move live in `OnPhotoState`, not on `DevelopModel`.** Only the overlay and the readout observe them.
+  Why: publishing them on the model re-evaluated the whole inspector per mouse move and blew the 8.3 ms drag budget (clipping on: 135 late ticks before, about 10 after).
+  <!-- 2026-11-29 -->
