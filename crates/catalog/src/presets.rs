@@ -9,7 +9,7 @@
 //! reported back.
 
 use pe_develop::{canonical_json, Group};
-use pe_pipeline::{Settings, Treatment, WhiteBalance, HUE_BANDS};
+use pe_pipeline::{ProfileMode, Settings, Treatment, WhiteBalance, HUE_BANDS};
 use rusqlite::params;
 use serde::Serialize;
 
@@ -25,7 +25,14 @@ pub const VERSION: u32 = 1;
 #[serde(rename_all = "camelCase")]
 pub struct ImportedPreset {
     pub preset: Preset,
-    /// Values in the file that have no counterpart here (Adobe-style XMP only).
+    /// Plain-language names of what was carried over (the preset's groups).
+    pub applied: Vec<String>,
+    /// Plain-language names of settings carried over onto a different control here (XMP only),
+    /// e.g. "Split toning (as Color Grading)".
+    pub approximated: Vec<String>,
+    /// Plain-language names of settings with no counterpart here (XMP only), e.g. "Camera calibration".
+    pub left_out: Vec<String>,
+    /// The raw `crs:` names behind `left_out`, for diagnostics.
     pub unmapped: Vec<String>,
 }
 
@@ -173,23 +180,30 @@ impl Catalog {
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| "Imported".into());
-        let (name, groups, settings, unmapped) = match PresetFile::detect(file_name, text) {
+        let (name, groups, settings, report) = match PresetFile::detect(file_name, text) {
             PresetFile::Ours => {
                 let (n, g, s) = parse_ours(text)?;
-                (n.unwrap_or(fallback), g, s, Vec::new())
+                (n.unwrap_or(fallback), g, s, XmpReport::default())
             }
             PresetFile::Xmp => {
                 let x = parse_xmp(text)?;
-                let (s, g, unmapped) = map_xmp(&x);
-                if g.is_empty() {
+                let m = map_xmp(&x);
+                if m.groups.is_empty() {
                     return Err(invalid("the XMP file has no settings this app can use"));
                 }
-                (x.name.unwrap_or(fallback), g, s, unmapped)
+                (x.name.unwrap_or(fallback), m.groups, m.settings, m.report)
             }
         };
         let name = self.free_preset_name(&name)?;
         let preset = self.insert_preset(&name, &groups, &settings)?;
-        Ok(ImportedPreset { preset, unmapped })
+        let applied = preset.groups.iter().map(|g| g.label().to_string()).collect();
+        Ok(ImportedPreset {
+            preset,
+            applied,
+            approximated: report.approximated,
+            left_out: report.left_out,
+            unmapped: report.unmapped,
+        })
     }
 }
 
@@ -237,11 +251,22 @@ pub struct XmpPreset {
     pub name: Option<String>,
     /// Simple values by name (without the prefix), as written.
     pub values: Vec<(String, String)>,
-    /// `ToneCurvePV2012` points as written ("x, y", 0..255).
-    pub curve: Vec<String>,
+    /// Point curves by name (`ToneCurvePV2012`, `...Red`, `...Green`, `...Blue`), points as written
+    /// ("x, y", 0..255).
+    pub curves: Vec<(String, Vec<String>)>,
     /// Other list-valued entries (reported as unmapped).
     pub lists: Vec<String>,
+    /// Name of the creative profile ("look") the preset embeds, if any.
+    pub look: Option<String>,
 }
+
+/// The point-curve entries we read.
+const CURVE_KEYS: [&str; 4] = [
+    "ToneCurvePV2012",
+    "ToneCurvePV2012Red",
+    "ToneCurvePV2012Green",
+    "ToneCurvePV2012Blue",
+];
 
 impl XmpPreset {
     fn get(&self, key: &str) -> Option<&str> {
@@ -252,6 +277,12 @@ impl XmpPreset {
     }
     fn num(&self, key: &str) -> Option<f32> {
         self.get(key)?.trim().trim_start_matches('+').parse().ok()
+    }
+    fn curve(&self, key: &str) -> Option<&[String]> {
+        self.curves
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_slice())
     }
 }
 
@@ -264,10 +295,39 @@ pub fn parse_xmp(text: &str) -> Result<XmpPreset> {
     let mut current: Option<String> = None;
     let mut in_li = false;
     let mut saw_xmp = false;
+    // Depth inside a `crs:Look` element: its contents describe the profile, not the preset's own
+    // settings, so only its name is kept.
+    let mut look_depth = 0usize;
     loop {
-        match r.read_event() {
+        let event = r.read_event();
+        if look_depth > 0 {
+            match &event {
+                Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+                    if x.look.is_none() {
+                        x.look = crs_attr(e, "Name");
+                    }
+                    if matches!(event, Ok(Event::Start(_))) {
+                        look_depth += 1;
+                    }
+                }
+                Ok(Event::End(_)) => look_depth -= 1,
+                Ok(Event::Eof) => break,
+                Err(e) => return Err(invalid(format!("not a valid XMP file: {e}"))),
+                _ => {}
+            }
+            continue;
+        }
+        match event {
             Ok(Event::Eof) => break,
             Err(e) => return Err(invalid(format!("not a valid XMP file: {e}"))),
+            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e))
+                if e.name().as_ref() == b"crs:Look" =>
+            {
+                x.look = crs_attr(e, "Name");
+                if matches!(event, Ok(Event::Start(_))) {
+                    look_depth = 1;
+                }
+            }
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                 let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
                 if name == "rdf:Description" || name == "x:xmpmeta" || name == "rdf:RDF" {
@@ -299,7 +359,12 @@ pub fn parse_xmp(text: &str) -> Result<XmpPreset> {
                 }
                 match (&current, in_li) {
                     (Some(k), true) if k == "Name" => x.name = Some(v),
-                    (Some(k), true) if k == "ToneCurvePV2012" => x.curve.push(v),
+                    (Some(k), true) if CURVE_KEYS.contains(&k.as_str()) => {
+                        match x.curves.iter_mut().find(|(n, _)| n == k) {
+                            Some((_, pts)) => pts.push(v),
+                            None => x.curves.push((k.clone(), vec![v])),
+                        }
+                    }
                     (Some(k), true) => {
                         if !x.lists.contains(k) {
                             x.lists.push(k.clone());
@@ -326,7 +391,17 @@ pub fn parse_xmp(text: &str) -> Result<XmpPreset> {
     if x.name.is_none() {
         x.name = x.get("Name").map(str::to_string);
     }
+    x.look = x.look.filter(|n| !n.trim().is_empty());
     Ok(x)
+}
+
+/// A `crs:` attribute of an element, unescaped.
+fn crs_attr(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
+    e.attributes().flatten().find_map(|a| {
+        (a.key.as_ref().strip_prefix(b"crs:") == Some(key.as_bytes()))
+            .then(|| a.unescape_value().ok().map(|v| v.into_owned()))
+            .flatten()
+    })
 }
 
 /// Descriptive / bookkeeping `crs:` entries (never "unmapped").
@@ -359,15 +434,136 @@ const XMP_META: &[&str] = &[
     "ToneCurveName2012",
     "ToneCurveName",
     "CompatibleVersion",
+    "CameraProfileDigest",
+    "OverrideLookVignette",
+    "GrainSeed",
+    "AsShotTemperature",
+    "AsShotTint",
+    "LensProfileSetup",
 ];
+
+/// Entries whose value here means "the usual behaviour", which ours already is: the vignette that
+/// spares highlights (style 1) and the middle colour-noise detail and smoothness.
+const XMP_USUAL: &[(&str, &str)] = &[
+    ("PostCropVignetteStyle", "1"),
+    ("ColorNoiseReductionDetail", "50"),
+    ("ColorNoiseReductionSmoothness", "50"),
+];
+
+/// Entries that only matter when another entry is non-zero: (entry prefix, the entry it depends on).
+const XMP_DEPENDS: &[(&str, &str)] = &[
+    ("DefringePurpleHue", "DefringePurpleAmount"),
+    ("DefringeGreenHue", "DefringeGreenAmount"),
+    ("PostCropVignette", "PostCropVignetteAmount"),
+    ("GrainSize", "GrainAmount"),
+    ("GrainFrequency", "GrainAmount"),
+];
+
+/// Profiles that describe a neutral, general-purpose rendering, which our built-in rendering stands
+/// in for. Anything else is a creative profile and is reported.
+const STANDARD_PROFILES: &[&str] = &[
+    "Adobe Standard",
+    "Adobe Color",
+    "Adobe Monochrome",
+    "Adobe Standard B&W",
+    "Embedded",
+];
+
+fn is_standard_profile(name: &str) -> bool {
+    let n = name.trim();
+    n.is_empty() || STANDARD_PROFILES.iter().any(|p| p.eq_ignore_ascii_case(n))
+}
+
+/// Plain-language name for an entry with no counterpart here.
+fn friendly(key: &str) -> String {
+    const CALIBRATION: &[&str] = &[
+        "RedHue",
+        "RedSaturation",
+        "GreenHue",
+        "GreenSaturation",
+        "BlueHue",
+        "BlueSaturation",
+        "ShadowTint",
+    ];
+    let starts = |p: &str| key.starts_with(p);
+    let label = if CALIBRATION.contains(&key) {
+        "Camera calibration"
+    } else if starts("Defringe") {
+        "Defringe"
+    } else if starts("Lens") || key == "AutoLateralCA" || key == "VignetteAmount" || key == "VignetteMidpoint" {
+        "Lens corrections"
+    } else if starts("Perspective") || starts("Upright") {
+        "Transform"
+    } else if starts("Crop") || key == "HasCrop" {
+        "Crop"
+    } else if key == "PostCropVignetteStyle" {
+        "Vignette style"
+    } else if starts("ColorNoiseReduction") || starts("LuminanceNoiseReduction") {
+        "Noise reduction detail"
+    } else if starts("GrainSize") {
+        "Grain size"
+    } else if starts("Retouch") || starts("Spot") {
+        "Spot removal"
+    } else if starts("Mask")
+        || starts("Gradient")
+        || starts("CircularGradient")
+        || starts("PaintBased")
+        || key == "Corrections"
+    {
+        "Local adjustments"
+    } else if key == "ToneCurve" || key.ends_with("2010") || key.ends_with("2012Legacy") {
+        "Settings from an older process version"
+    } else if starts("Auto") {
+        "Auto settings"
+    } else {
+        return key.to_string();
+    };
+    label.to_string()
+}
+
+/// What an import could not carry over exactly.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct XmpReport {
+    /// Plain-language names of settings carried over onto a different control.
+    pub approximated: Vec<String>,
+    /// Plain-language names of settings left out.
+    pub left_out: Vec<String>,
+    /// Raw `crs:` names left out.
+    pub unmapped: Vec<String>,
+}
+
+/// The result of mapping an XMP preset onto our settings.
+#[derive(Debug, Clone)]
+pub struct XmpMapping {
+    /// Our settings (over defaults).
+    pub settings: Settings,
+    /// The groups the preset sets.
+    pub groups: Vec<Group>,
+    pub report: XmpReport,
+}
+
+/// Parse "x, y" curve points; `None` for an identity curve.
+fn curve_points(raw: &[String]) -> Option<Vec<[f32; 2]>> {
+    let pts: Vec<[f32; 2]> = raw
+        .iter()
+        .filter_map(|p| {
+            let mut it = p.split(',').map(|v| v.trim().parse::<f32>().ok());
+            Some([it.next()??, it.next()??])
+        })
+        .collect();
+    let identity = pts.iter().all(|p| (p[0] - p[1]).abs() < 0.5);
+    (!identity && pts.len() >= 2).then_some(pts)
+}
 
 const BANDS: [&str; HUE_BANDS] = [
     "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta",
 ];
 
-/// Map an XMP preset onto our settings (over defaults): (settings, groups, unmapped entries).
-pub fn map_xmp(x: &XmpPreset) -> (Settings, Vec<Group>, Vec<String>) {
+/// Map an XMP preset onto our settings (over defaults), reporting what could not be carried over.
+pub fn map_xmp(x: &XmpPreset) -> XmpMapping {
     let mut s = Settings::default();
+    let mut approximated: Vec<String> = Vec::new();
+    let mut left_out: Vec<String> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
     let mut used: Vec<String> = Vec::new();
     let take = |key: &str, used: &mut Vec<String>| -> Option<f32> {
@@ -455,22 +651,84 @@ pub fn map_xmp(x: &XmpPreset) -> (Settings, Vec<Group>, Vec<String>) {
         s.grading.balance = v;
         add(Group::ColorGrading, &mut groups);
     }
-    // Point curve: 0..255 pairs, the same scale as ours; an identity curve means none.
-    if !x.curve.is_empty() {
-        used.push("ToneCurvePV2012".into());
-        let pts: Vec<[f32; 2]> = x
-            .curve
-            .iter()
-            .filter_map(|p| {
-                let mut it = p.split(',').map(|v| v.trim().parse::<f32>().ok());
-                Some([it.next()??, it.next()??])
-            })
-            .collect();
-        let identity = pts.iter().all(|p| (p[0] - p[1]).abs() < 0.5);
-        if !identity && pts.len() >= 2 {
-            s.tone_curve = pts;
+    // Split toning (the older two-tone control) lands on the shadow and highlight grading wheels,
+    // with the widest blending so each tint reaches across the range. Explicit grading values win.
+    let split_keys = [
+        "SplitToningShadowHue",
+        "SplitToningShadowSaturation",
+        "SplitToningHighlightHue",
+        "SplitToningHighlightSaturation",
+        "SplitToningBalance",
+    ];
+    let num0 = |k: &str| x.num(k).unwrap_or(0.0);
+    let graded = ["ColorGradeShadowSat", "ColorGradeHighlightSat"]
+        .iter()
+        .any(|k| num0(k) != 0.0);
+    let split = ["SplitToningShadowSaturation", "SplitToningHighlightSaturation"]
+        .iter()
+        .any(|k| num0(k) != 0.0);
+    if split && !graded {
+        s.grading.shadows.hue = num0("SplitToningShadowHue");
+        s.grading.shadows.saturation = num0("SplitToningShadowSaturation");
+        s.grading.highlights.hue = num0("SplitToningHighlightHue");
+        s.grading.highlights.saturation = num0("SplitToningHighlightSaturation");
+        s.grading.balance = num0("SplitToningBalance");
+        s.grading.blending = 100.0;
+        approximated.push("Split toning (as Color Grading)".into());
+        add(Group::ColorGrading, &mut groups);
+    }
+    used.extend(split_keys.iter().map(|k| k.to_string()));
+    // Region curve.
+    let pc = &mut s.parametric;
+    let mut region = false;
+    for (key, f) in [
+        ("ParametricShadows", &mut pc.shadows),
+        ("ParametricDarks", &mut pc.darks),
+        ("ParametricLights", &mut pc.lights),
+        ("ParametricHighlights", &mut pc.highlights),
+        ("ParametricShadowSplit", &mut pc.shadow_split),
+        ("ParametricMidtoneSplit", &mut pc.midtone_split),
+        ("ParametricHighlightSplit", &mut pc.highlight_split),
+    ] {
+        if let Some(v) = take(key, &mut used) {
+            *f = v;
+            region = true;
         }
+    }
+    // Point curves: 0..255 pairs, the same scale as ours; an identity curve means none.
+    for (key, field) in CURVE_KEYS.iter().zip([
+        &mut s.tone_curve,
+        &mut s.tone_curve_red,
+        &mut s.tone_curve_green,
+        &mut s.tone_curve_blue,
+    ]) {
+        if let Some(raw) = x.curve(key) {
+            used.push(key.to_string());
+            region = true;
+            if let Some(pts) = curve_points(raw) {
+                *field = pts;
+            }
+        }
+    }
+    if region {
         add(Group::ToneCurve, &mut groups);
+    }
+    // Lens profile on/off (which profile is found from the photo's own lens).
+    if let Some(v) = x.get("LensProfileEnable") {
+        used.push("LensProfileEnable".into());
+        s.lens.profile = if v.trim() == "1" || v.eq_ignore_ascii_case("true") {
+            ProfileMode::On
+        } else {
+            ProfileMode::Off
+        };
+        add(Group::LensCorrections, &mut groups);
+    }
+    // Profile: a standard one is what our built-in rendering stands for; a creative one is reported.
+    used.push("CameraProfile".into());
+    for name in [x.get("CameraProfile"), x.look.as_deref()].into_iter().flatten() {
+        if !is_standard_profile(name) {
+            left_out.push(format!("Profile \u{201c}{}\u{201d}", name.trim()));
+        }
     }
     // Detail.
     for (key, f) in [
@@ -544,7 +802,13 @@ pub fn map_xmp(x: &XmpPreset) -> (Settings, Vec<Group>, Vec<String>) {
     let mut unmapped: Vec<String> = x
         .values
         .iter()
-        .filter(|(k, v)| !used.contains(k) && !XMP_META.contains(&k.as_str()) && !neutral(v))
+        .filter(|(k, v)| {
+            let usual = XMP_USUAL.iter().any(|(uk, uv)| uk == k && v.trim() == *uv);
+            let inactive = XMP_DEPENDS
+                .iter()
+                .any(|(prefix, on)| k.starts_with(prefix) && k != on && neutral(x.get(on).unwrap_or("0")));
+            !used.contains(k) && !XMP_META.contains(&k.as_str()) && !neutral(v) && !usual && !inactive
+        })
         .map(|(k, _)| k.clone())
         .chain(
             x.lists
@@ -555,6 +819,17 @@ pub fn map_xmp(x: &XmpPreset) -> (Settings, Vec<Group>, Vec<String>) {
         .collect();
     unmapped.sort();
     unmapped.dedup();
+    left_out.extend(unmapped.iter().map(|k| friendly(k)));
+    let mut seen = std::collections::HashSet::new();
+    left_out.retain(|l| seen.insert(l.clone()));
     groups.sort_by_key(|g| Group::ALL.iter().position(|a| a == g));
-    (s.clamped(), groups, unmapped)
+    XmpMapping {
+        settings: s.clamped(),
+        groups,
+        report: XmpReport {
+            approximated,
+            left_out,
+            unmapped,
+        },
+    }
 }

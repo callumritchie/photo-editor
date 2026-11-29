@@ -637,7 +637,8 @@ pub unsafe extern "C" fn pe_catalog_export_preset(h: *mut PeCatalog, id: i64) ->
 }
 
 /// Import a preset file's text (`.pepreset` or Adobe-style `.xmp`, told apart by `file_name`):
-/// `{"preset", "unmapped": [...]}`.
+/// `{"preset", "applied", "approximated", "leftOut", "unmapped"}` (the last three are lists of what an
+/// Adobe-style XMP could not carry over exactly: plain-language labels, and the raw `crs:` names).
 #[no_mangle]
 pub unsafe extern "C" fn pe_catalog_import_preset(
     h: *mut PeCatalog,
