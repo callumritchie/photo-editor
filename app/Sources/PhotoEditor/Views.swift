@@ -268,10 +268,19 @@ struct GridView: View {
             .background(FX.C.canvas)
             .overlay {
                 if state.images.isEmpty && state.importProgress == nil {
-                    EmptyLibraryView { state.showImport = true }
+                    if state.filtersActive {
+                        NoMatchesView { state.clearFilters() }
+                    } else if state.sidebar == .all || state.sidebar == nil {
+                        EmptyLibraryView { state.showImport = true }
+                    } else {
+                        NoMatchesView(title: "Nothing here yet", message: "Drag photos onto \(state.sourceTitle) in the sidebar to add them.", action: nil)
+                    }
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { FilterBar() }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // A filter bar over an empty library is noise; it returns once there is something to filter.
+                if !state.images.isEmpty || state.filtersActive { FilterBar() }
+            }
             .focusable()
             .focused($focused)
             .focusEffectDisabled()
@@ -284,7 +293,8 @@ struct GridView: View {
             .onKeyPress(.space) { if state.focused != nil { state.mode = .loupe }; return .handled }
             .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
             .onChange(of: state.focused) { _, id in
-                if let id { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) } }
+                // No animation: focus moves by arrow keys, and keyboard actions never animate.
+                if let id { proxy.scrollTo(id) }
             }
         }
     }
@@ -303,6 +313,7 @@ struct ThumbCell: View {
     @State private var image: NSImage?
     @State private var hovering = false
     @State private var missing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isFocused: Bool { state.focused == item.id }
     private var rejected: Bool { item.flag == "rejected" }
@@ -312,6 +323,7 @@ struct ThumbCell: View {
             ZStack {
                 if let image {
                     Image(nsImage: image).resizable().scaledToFit()
+                        .transition(.opacity)
                         .clipShape(RoundedRectangle(cornerRadius: FX.R.xs))
                         .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
                         .opacity(rejected ? 0.32 : 1)
@@ -357,7 +369,11 @@ struct ThumbCell: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .task(id: "\(item.id)-\(state.thumbVersion[item.id, default: 0])") {
-            image = await state.thumbnail(item.id)
+            let start = Date()
+            let loaded = await state.thumbnail(item.id)
+            // Fade only when the image arrives late; cached thumbnails appear at once.
+            let late = Date().timeIntervalSince(start) > 0.05 && image == nil && !reduceMotion
+            withAnimation(late ? FX.M.hover : nil) { image = loaded }
             missing = !FileManager.default.fileExists(atPath: item.path)
         }
     }
@@ -408,6 +424,7 @@ struct LoupeImage: View {
     @FocusState private var focused: Bool
     @State private var fallback: NSImage?
     @State private var missing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let item = model.item
@@ -485,11 +502,15 @@ struct LoupeImage: View {
         .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
         .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
         .overlay(alignment: .top) {
-            if missing {
-                Toast(kind: .error, title: "The original file can't be found",
-                      detail: "Showing a saved preview. Reconnect the drive that holds \(item.name), or move the file back, then open it again.")
-                    .padding(.top, FX.S.s3)
+            ZStack {
+                if missing {
+                    Toast(kind: .error, title: "The original file can't be found",
+                          detail: "Showing a saved preview. Reconnect the drive that holds \(item.name), or move the file back, then open it again.")
+                        .padding(.top, FX.S.s3)
+                        .transition(.toast(reduceMotion: reduceMotion))
+                }
             }
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : FX.M.enter, value: missing)
         }
         .task(id: item.id) {
             missing = !FileManager.default.fileExists(atPath: item.path)

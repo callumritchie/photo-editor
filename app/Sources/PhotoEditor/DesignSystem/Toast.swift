@@ -71,10 +71,9 @@ struct ToastCenter: View {
         ZStack {
             content
                 .id(slot)
-                .transition(reduceMotion ? .opacity
-                            : .asymmetric(insertion: .opacity.combined(with: .offset(y: -12)), removal: .opacity))
+                .transition(.toast(reduceMotion: reduceMotion))
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: slot)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : FX.M.enter, value: slot)
         .padding(.top, FX.S.s2)
     }
 
@@ -115,6 +114,13 @@ struct ToastCenter: View {
         case .none:
             EmptyView()
         }
+    }
+}
+
+extension AnyTransition {
+    /// Toast: rise 12 pt + fade in, fade out; Reduce Motion fades only.
+    static func toast(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: -12)), removal: .opacity)
     }
 }
 

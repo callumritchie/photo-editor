@@ -82,6 +82,12 @@ enum FX {
         static let easeOut = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.25)
         static let quick = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.15)
         static let press = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.16)
+        /// Hover feedback and late-arriving content (tens of times a day: near-imperceptible).
+        static let hover = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.12)
+        /// Toast enter (exit is a plain fade).
+        static let enter = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)
+        /// First-run entrances only (the delight budget).
+        static let entrance = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.3)
         /// Returns nil (no animation) when Reduce Motion is on.
         static func gated(_ a: Animation, reduce: Bool) -> Animation? { reduce ? nil : a }
     }

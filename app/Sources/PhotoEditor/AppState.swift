@@ -94,6 +94,11 @@ final class AppState: ObservableObject {
 
     var focusedItem: ImageItem? { images.first { $0.id == focused } }
 
+    /// Any filter or search narrowing the grid (an empty grid then means "no matches", not "no photos").
+    var filtersActive: Bool { minRating > 0 || flagFilter != nil || labelFilter != nil || !searchText.isEmpty }
+
+    func clearFilters() { minRating = 0; flagFilter = nil; labelFilter = nil; searchText = "" }
+
     /// The current source's name, for the window title.
     var sourceTitle: String {
         switch sidebar {
