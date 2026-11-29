@@ -131,6 +131,20 @@ impl ParametricCurve {
     }
 }
 
+/// Calibration: shifts the hue and saturation of the three primaries (red, green, blue) across a
+/// broad range of colours, and tints the shadows green (-) or magenta (+). -100..100 each.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Calibration {
+    pub red_hue: f32,
+    pub red_saturation: f32,
+    pub green_hue: f32,
+    pub green_saturation: f32,
+    pub blue_hue: f32,
+    pub blue_saturation: f32,
+    pub shadow_tint: f32,
+}
+
 /// Capture sharpening.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -359,6 +373,7 @@ pub struct Settings {
     /// Black-and-white mix: how light each hue band becomes in monochrome. -100..100 each.
     pub bw_mix: [f32; HUE_BANDS],
     pub grading: Grading,
+    pub calibration: Calibration,
     pub sharpening: Sharpening,
     pub noise_reduction: NoiseReduction,
     pub vignette: Vignette,
@@ -406,6 +421,7 @@ impl Default for Settings {
             noise_reduction: NoiseReduction::default(),
             vignette: Vignette::default(),
             grain: Grain::default(),
+            calibration: Calibration::default(),
             crop: Crop::default(),
             transform: Transform::default(),
             lens: LensCorrection::default(),
@@ -534,6 +550,18 @@ impl Settings {
                 p[0] = p[0].clamp(0.0, 255.0);
                 p[1] = p[1].clamp(0.0, 255.0);
             }
+        }
+        let cal = &mut self.calibration;
+        for v in [
+            &mut cal.red_hue,
+            &mut cal.red_saturation,
+            &mut cal.green_hue,
+            &mut cal.green_saturation,
+            &mut cal.blue_hue,
+            &mut cal.blue_saturation,
+            &mut cal.shadow_tint,
+        ] {
+            *v = v.clamp(-100.0, 100.0);
         }
         let pc = &mut self.parametric;
         for v in [&mut pc.shadows, &mut pc.darks, &mut pc.lights, &mut pc.highlights] {

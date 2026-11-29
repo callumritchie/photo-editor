@@ -51,6 +51,7 @@ Suspected duplicates are skipped. Imports are crash-safe and resumable. Progress
   - Colour grading: shadows, midtones, highlights and overall.
   - Detail: sharpening, and luminance and colour noise reduction.
   - Effects: vignette and grain.
+  - Calibration: hue and saturation of the red, green and blue primaries (each acts broadly across neighbouring colours), and a green–magenta shadow tint.
   - Geometry: perspective, and lens corrections. Automatic profiles for calibrated lenses (distortion, colour fringing and fall-off, from the Lensfun database), plus manual distortion, fringing and fall-off. DNGs get their built-in lens corrections.
 
   An edited section shows an amber dot and its own reset button.
@@ -78,8 +79,8 @@ In the Presets section of the inspector:
 - **Preview and apply:** hover a preset to preview it on the photo, and click to apply it at an **Amount** from 0 to 200 %. The applied preset turns amber with a ✓, and its values land in the sliders and curves for fine-tuning.
 - **Manage** from its menu: edit (rename, change groups, update from the current photo), duplicate, export and delete.
 - **Import…** reads `.pepreset` files and `.xmp` presets. These are mapped onto Fixer's controls, so the look is similar rather than identical.
-  - Carried over: tone, presence, colour mixer, black & white, colour grading, the point, region and red/green/blue curves, detail, effects, white balance and the lens-profile switch. Split toning becomes colour grading (shadow and highlight wheels).
-  - A standard profile counts as Fixer's own rendering. Creative profiles, camera calibration and a few others have no equivalent.
+  - Carried over: tone, presence, colour mixer, black & white, colour grading, calibration, the point, region and red/green/blue curves, detail, effects, white balance and the lens-profile switch. Split toning becomes colour grading (shadow and highlight wheels).
+  - A standard profile counts as Fixer's own rendering. Creative profiles, defringe, automatic fringe removal and a few others have no equivalent.
   - If anything was approximated, left out or could not be read, a summary lists each preset in plain words; otherwise a short toast confirms the import.
 - **Apply to many:** from the grid's right-click menu, or to every photo as it is imported (Import sheet).
 

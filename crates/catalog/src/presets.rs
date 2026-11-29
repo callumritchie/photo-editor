@@ -30,7 +30,7 @@ pub struct ImportedPreset {
     /// Plain-language names of settings carried over onto a different control here (XMP only),
     /// e.g. "Split toning (as Color Grading)".
     pub approximated: Vec<String>,
-    /// Plain-language names of settings with no counterpart here (XMP only), e.g. "Camera calibration".
+    /// Plain-language names of settings with no counterpart here (XMP only), e.g. "Defringe".
     pub left_out: Vec<String>,
     /// The raw `crs:` names behind `left_out`, for diagnostics.
     pub unmapped: Vec<String>,
@@ -476,18 +476,9 @@ fn is_standard_profile(name: &str) -> bool {
 
 /// Plain-language name for an entry with no counterpart here.
 fn friendly(key: &str) -> String {
-    const CALIBRATION: &[&str] = &[
-        "RedHue",
-        "RedSaturation",
-        "GreenHue",
-        "GreenSaturation",
-        "BlueHue",
-        "BlueSaturation",
-        "ShadowTint",
-    ];
     let starts = |p: &str| key.starts_with(p);
-    let label = if CALIBRATION.contains(&key) {
-        "Camera calibration"
+    let label = if key == "AutoLateralCA" {
+        "Automatic fringe removal"
     } else if starts("Defringe") {
         "Defringe"
     } else if starts("Lens") || key == "AutoLateralCA" || key == "VignetteAmount" || key == "VignetteMidpoint" {
@@ -712,6 +703,21 @@ pub fn map_xmp(x: &XmpPreset) -> XmpMapping {
     }
     if region {
         add(Group::ToneCurve, &mut groups);
+    }
+    // Calibration.
+    for (key, f) in [
+        ("RedHue", &mut s.calibration.red_hue),
+        ("RedSaturation", &mut s.calibration.red_saturation),
+        ("GreenHue", &mut s.calibration.green_hue),
+        ("GreenSaturation", &mut s.calibration.green_saturation),
+        ("BlueHue", &mut s.calibration.blue_hue),
+        ("BlueSaturation", &mut s.calibration.blue_saturation),
+        ("ShadowTint", &mut s.calibration.shadow_tint),
+    ] {
+        if let Some(v) = take(key, &mut used) {
+            *f = v;
+            add(Group::Calibration, &mut groups);
+        }
     }
     // Lens profile on/off (which profile is found from the photo's own lens).
     if let Some(v) = x.get("LensProfileEnable") {

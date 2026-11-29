@@ -29,7 +29,7 @@ pub mod tone;
 pub mod wb;
 
 pub use settings::{
-    Crop, Demosaic, GradeWheel, Grading, Grain, Hsl, LensCorrection, NoiseReduction,
+    Calibration, Crop, Demosaic, GradeWheel, Grading, Grain, Hsl, LensCorrection, NoiseReduction,
     ParametricCurve, ProfileMode, Settings, Sharpening, Transform, Treatment, Vignette, WhiteBalance, HUE_BANDS, PROCESS_VERSION,
 };
 

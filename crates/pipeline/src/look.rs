@@ -12,6 +12,10 @@
 //! - Black and white: OKLab lightness, brightened or darkened per hue band by the mix sliders.
 //! - Colour grading: shadows / midtones / highlights weights from lightness (balance moves the split,
 //!   blending widens the transitions); each region adds a tint in the a/b plane and shifts lightness.
+//! - Calibration: each primary (red, green, blue) moves the hue and saturation of every mixer band by
+//!   a raised-cosine weight of the band's distance from the primary (zero at 120 degrees), so it acts
+//!   broadly, as a change of primaries would; it is folded into the mixer's band values. Shadow tint
+//!   adds a green-magenta (OKLab a) tint to the shadow region of the grading.
 //!
 //! [`LookParams`] holds every derived constant, so the GPU shader only repeats the per-pixel maths.
 
@@ -33,6 +37,24 @@ pub const BW_STOPS_MAX: f32 = 0.8;
 pub const GRADE_CHROMA_MAX: f32 = 0.08;
 /// Lightness shift of a grading region at luminance +/-100.
 pub const GRADE_LUM_MAX: f32 = 0.1;
+/// Hue rotation at the centre of a primary at calibration hue +/-100, in degrees.
+pub const CAL_HUE_MAX: f32 = 20.0;
+/// Chroma gain change at the centre of a primary at calibration saturation +/-100.
+pub const CAL_SAT_MAX: f32 = 0.5;
+/// Shadow tint (OKLab a) at +/-100.
+pub const CAL_TINT_MAX: f32 = 0.03;
+/// Primary centres on the OKLCh hue circle (red, green, blue), in degrees.
+pub const PRIMARY_CENTRES: [f32; 3] = [29.0, 142.0, 264.0];
+
+/// Weight of a mixer band for a calibration primary: 1 at the primary, 0 at 120 degrees away.
+fn primary_weight(band: f32, primary: f32) -> f32 {
+    let d = ((band - primary + 540.0).rem_euclid(360.0) - 180.0).abs();
+    if d >= 120.0 {
+        0.0
+    } else {
+        0.5 * (1.0 + (std::f32::consts::PI * d / 120.0).cos())
+    }
+}
 
 /// OKLab: linear sRGB -> LMS (Ottosson 2020).
 const SRGB_TO_LMS: Mat3 = [
@@ -104,19 +126,37 @@ impl LookParams {
                 w.luminance / 100.0 * GRADE_LUM_MAX,
             ]
         };
-        let grade = [
+        let mut grade = [
             tint(&g.shadows),
             tint(&g.midtones),
             tint(&g.highlights),
             tint(&g.global),
         ];
+        let cal = &s.calibration;
+        grade[0][0] += cal.shadow_tint / 100.0 * CAL_TINT_MAX;
+        let mut band_hue = s.hsl.hue.map(|v| v / 100.0 * HUE_SHIFT_MAX);
+        let mut band_sat = s.hsl.saturation.map(|v| v / 100.0);
+        for (p, (hue, sat)) in [
+            (cal.red_hue, cal.red_saturation),
+            (cal.green_hue, cal.green_saturation),
+            (cal.blue_hue, cal.blue_saturation),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            for (b, centre) in BAND_CENTRES.iter().enumerate() {
+                let w = primary_weight(*centre, PRIMARY_CENTRES[p]);
+                band_hue[b] += w * hue / 100.0 * CAL_HUE_MAX;
+                band_sat[b] += w * sat / 100.0 * CAL_SAT_MAX;
+            }
+        }
         let monochrome = s.treatment == Treatment::Monochrome;
         let any = |a: &[f32]| a.iter().any(|v| *v != 0.0);
         let enabled = monochrome
             || s.vibrance != 0.0
             || s.saturation != 0.0
-            || any(&s.hsl.hue)
-            || any(&s.hsl.saturation)
+            || any(&band_hue)
+            || any(&band_sat)
             || any(&s.hsl.luminance)
             || grade.iter().any(|t| any(t));
         Self {
@@ -127,8 +167,8 @@ impl LookParams {
             lms_from_rgb,
             rgb_from_lms,
             centres: BAND_CENTRES,
-            band_hue: s.hsl.hue.map(|v| v / 100.0 * HUE_SHIFT_MAX),
-            band_sat: s.hsl.saturation.map(|v| v / 100.0),
+            band_hue,
+            band_sat,
             band_lum: s.hsl.luminance.map(|v| v / 100.0 * LUM_STOPS_MAX),
             band_bw: s.bw_mix.map(|v| v / 100.0 * BW_STOPS_MAX),
             grade,
@@ -354,5 +394,22 @@ mod tests {
             blue_shift(0.9).abs() < blue_shift(0.02) * 0.1,
             "bright grey barely changes"
         );
+    }
+
+    #[test]
+    fn calibration_moves_its_primary_most_and_shadow_tint_tints_shadows() {
+        let mut s = Settings::default();
+        s.calibration.red_saturation = 100.0;
+        let p = LookParams::new(&s);
+        assert!(p.enabled);
+        // Red band most, blue band (264 vs 29: 125 degrees away) not at all.
+        assert!(p.band_sat[0] > 0.4);
+        assert!(p.band_sat[0] > p.band_sat[2]);
+        assert_eq!(p.band_sat[5], 0.0);
+        let mut s = Settings::default();
+        s.calibration.shadow_tint = 100.0;
+        let p = LookParams::new(&s);
+        assert!(p.enabled);
+        assert!(p.grade[0][0] > 0.0 && p.grade[1][0] == 0.0);
     }
 }
