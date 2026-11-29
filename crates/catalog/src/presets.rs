@@ -217,12 +217,22 @@ impl Catalog {
                     return Err(invalid("the XMP file has no settings this app can use"));
                 }
                 let folder = x.group.clone().unwrap_or_default();
-                (x.name.unwrap_or(fallback), folder, m.groups, m.settings, m.report)
+                (
+                    x.name.unwrap_or(fallback),
+                    folder,
+                    m.groups,
+                    m.settings,
+                    m.report,
+                )
             }
         };
         let name = self.free_preset_name(&name)?;
         let preset = self.insert_preset(&name, &folder, &groups, &settings)?;
-        let applied = preset.groups.iter().map(|g| g.label().to_string()).collect();
+        let applied = preset
+            .groups
+            .iter()
+            .map(|g| g.label().to_string())
+            .collect();
         Ok(ImportedPreset {
             preset,
             applied,
@@ -514,7 +524,11 @@ fn friendly(key: &str) -> String {
         "Automatic fringe removal"
     } else if starts("Defringe") {
         "Defringe"
-    } else if starts("Lens") || key == "AutoLateralCA" || key == "VignetteAmount" || key == "VignetteMidpoint" {
+    } else if starts("Lens")
+        || key == "AutoLateralCA"
+        || key == "VignetteAmount"
+        || key == "VignetteMidpoint"
+    {
         "Lens corrections"
     } else if starts("Perspective") || starts("Upright") {
         "Transform"
@@ -688,9 +702,12 @@ pub fn map_xmp(x: &XmpPreset) -> XmpMapping {
     let graded = ["ColorGradeShadowSat", "ColorGradeHighlightSat"]
         .iter()
         .any(|k| num0(k) != 0.0);
-    let split = ["SplitToningShadowSaturation", "SplitToningHighlightSaturation"]
-        .iter()
-        .any(|k| num0(k) != 0.0);
+    let split = [
+        "SplitToningShadowSaturation",
+        "SplitToningHighlightSaturation",
+    ]
+    .iter()
+    .any(|k| num0(k) != 0.0);
     if split && !graded {
         s.grading.shadows.hue = num0("SplitToningShadowHue");
         s.grading.shadows.saturation = num0("SplitToningShadowSaturation");
@@ -764,7 +781,10 @@ pub fn map_xmp(x: &XmpPreset) -> XmpMapping {
     }
     // Profile: a standard one is what our built-in rendering stands for; a creative one is reported.
     used.push("CameraProfile".into());
-    for name in [x.get("CameraProfile"), x.look.as_deref()].into_iter().flatten() {
+    for name in [x.get("CameraProfile"), x.look.as_deref()]
+        .into_iter()
+        .flatten()
+    {
         if !is_standard_profile(name) {
             left_out.push(format!("Profile \u{201c}{}\u{201d}", name.trim()));
         }
@@ -843,10 +863,14 @@ pub fn map_xmp(x: &XmpPreset) -> XmpMapping {
         .iter()
         .filter(|(k, v)| {
             let usual = XMP_USUAL.iter().any(|(uk, uv)| uk == k && v.trim() == *uv);
-            let inactive = XMP_DEPENDS
-                .iter()
-                .any(|(prefix, on)| k.starts_with(prefix) && k != on && neutral(x.get(on).unwrap_or("0")));
-            !used.contains(k) && !XMP_META.contains(&k.as_str()) && !neutral(v) && !usual && !inactive
+            let inactive = XMP_DEPENDS.iter().any(|(prefix, on)| {
+                k.starts_with(prefix) && k != on && neutral(x.get(on).unwrap_or("0"))
+            });
+            !used.contains(k)
+                && !XMP_META.contains(&k.as_str())
+                && !neutral(v)
+                && !usual
+                && !inactive
         })
         .map(|(k, _)| k.clone())
         .chain(

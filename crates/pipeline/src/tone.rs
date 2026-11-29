@@ -492,8 +492,10 @@ mod tests {
 
     #[test]
     fn channel_curve_changes_only_its_channel_and_follows_the_point_curve() {
-        let mut s = crate::Settings::default();
-        s.tone_curve_red = vec![[0.0, 0.0], [128.0, 160.0], [255.0, 255.0]];
+        let mut s = crate::Settings {
+            tone_curve_red: vec![[0.0, 0.0], [128.0, 160.0], [255.0, 255.0]],
+            ..Default::default()
+        };
         let cs = CurveSet::new(&s).unwrap();
         assert!(cs.apply(0.5, 0) > 0.55);
         assert!((cs.apply(0.5, 1) - 0.5).abs() < 1e-4);

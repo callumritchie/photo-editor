@@ -705,7 +705,11 @@ impl Gpu {
             usage: U::STORAGE,
         });
         let pool = buffer("pool", pool_bytes, U::STORAGE);
-        let lut = buffer("lut", (3 * tone::CURVE_SIZE * 4) as u64, U::STORAGE | U::COPY_DST);
+        let lut = buffer(
+            "lut",
+            (3 * tone::CURVE_SIZE * 4) as u64,
+            U::STORAGE | U::COPY_DST,
+        );
         let out = buffer("out", n as u64 * 4, U::STORAGE | U::COPY_SRC);
         let readback = buffer("readback", n as u64 * 4, U::MAP_READ | U::COPY_DST);
         let params = buffer(
