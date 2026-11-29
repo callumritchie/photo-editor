@@ -64,12 +64,37 @@ final class DevelopModel: ObservableObject {
             if size.width > 0, size.height > 0, !zoomPending {
                 zoomCenter = CGPoint(x: rect.midX / size.width, y: rect.midY / size.height)
             }
-            if let img { zoomImage = img }
+            if let img { zoomImage = img; zoomRect = rect; requestAnalysis() }
             zoomRendering = false
             if zoomPending { zoomPending = false; requestZoomRender() }
         }
     }
     @Published var error: String?
+
+    // On-photo tools (OnPhotoTools.swift).
+    @Published var tool: OnPhotoTool = .none
+    @Published var target: TargetKind = .hsl("saturation")
+    @Published var showClipping = false { didSet { if showClipping != oldValue { requestAnalysis(now: true) } } }
+    @Published var hoverSample: PixelSample?
+    @Published var targetHighlight: BandHighlight?
+    @Published var curveActivePoint: Int?
+    /// Values that change on every pointer move or render live apart, so the inspector does not
+    /// re-evaluate for them (slider-drag perf budget): only the overlay and the readout observe it.
+    let onPhoto = OnPhotoState()
+    var hud: OnPhotoHUD? { get { onPhoto.hud } set { onPhoto.hud = newValue } }
+    var readout: PixelReadout? { get { onPhoto.readout } set { if onPhoto.readout != newValue { onPhoto.readout = newValue } } }
+    /// Pointer position over the shown image, in fractions of it (nil when outside).
+    var hoverPoint: CGPoint? { get { onPhoto.hoverPoint } set { onPhoto.hoverPoint = newValue } }
+    var wbHover: (temperature: Double, tint: Double)? { get { onPhoto.wbHover } set { onPhoto.wbHover = newValue } }
+    var analysis: DisplayAnalysis? { get { onPhoto.analysis } set { onPhoto.analysis = newValue } }
+    var targetDrag: TargetDrag?
+    var analysisTask: Task<Void, Never>?
+    var hoverSampleTask: Task<Void, Never>?
+    var hoverWanted: CGPoint?
+    var keepPicker = false
+    var wbPicked = false
+    /// The output rectangle (full-resolution pixels) the 1:1 view shows.
+    var zoomRect = CGRect.zero
 
     /// Settings shown instead of the photo's own while hovering a preset.
     private var presetPreview: DevelopSettings?
@@ -133,6 +158,33 @@ final class DevelopModel: ObservableObject {
             addMask(kind)
         }
         requestRender()
+        // On-photo tools (snapshots): PE_START_TOOL=wb|mixer|curve, PE_START_CLIP=1, PE_HOVER="x,y" (fractions).
+        switch env["PE_START_TOOL"] {
+        case "wb": tool = .whiteBalance
+        case "mixer": target = .hsl("saturation"); tool = .targeted
+        case "curve": target = .curve; tool = .targeted
+        default: break
+        }
+        if env["PE_START_CLIP"] != nil { showClipping = true }
+        if let h = env["PE_HOVER"]?.split(separator: ",").compactMap({ Double($0) }), h.count == 2 {
+            Task {
+                while analysis == nil { try? await Task.sleep(for: .milliseconds(50)) }
+                hoverOnPhoto(CGPoint(x: h[0], y: h[1]))
+                // PE_TEST_DRAG=<points up> (dev only): press at the hover point, drag in 4 pt steps, release.
+                guard let travel = Double(env["PE_TEST_DRAG"] ?? "") else { return }
+                try? await Task.sleep(for: .milliseconds(400))
+                pressOnPhoto(CGPoint(x: h[0], y: h[1]), at: CGPoint(x: 300, y: 300), option: false)
+                while targetDrag != nil && targetDrag?.sample == nil { try? await Task.sleep(for: .milliseconds(20)) }
+                var done = 0.0
+                while abs(done) < abs(travel) {
+                    let step = travel > 0 ? 4.0 : -4.0
+                    dragOnPhoto(step, fine: false)
+                    done += step
+                    try? await Task.sleep(for: .milliseconds(8))
+                }
+                if env["PE_TEST_HOLD"] == nil { releaseOnPhoto() }
+            }
+        }
     }
 
     /// Re-render with the current working settings, coalescing bursts of slider changes.
@@ -149,7 +201,7 @@ final class DevelopModel: ObservableObject {
                 (preview.render(s), overlayIndex.flatMap { preview.maskOverlay(s, index: $0) })
             }.value
             lastRenderMs = Int(Date().timeIntervalSince(t0) * 1000)
-            if let img { image = img }
+            if let img { image = img; if !zoomed { requestAnalysis() } }
             maskOverlay = overlay
             if zoomed { requestZoomRender() }
             rendering = false
@@ -280,16 +332,39 @@ struct DevelopPanel: View {
     }
 
     var body: some View {
+        // The histogram, readout and tool strip stay pinned: they matter most while a tool is in use.
+        VStack(alignment: .leading, spacing: 0) {
+            LiveHistogram(live: model.onPhoto, image: model.image, exif: exif, clipping: $model.showClipping)
+            if !model.cropping { onPhotoBar.padding(.bottom, 4) }
+            sectionsScroll
+        }
+        .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
+        .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
+    }
+
+    private var sectionsScroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HistogramView(image: model.image, exif: exif)
                     header
                     if model.cropping { cropTool } else { sections }
                 }
                 .padding(.bottom, FX.S.s3)
             }
             .scrollIndicators(.never)
+            // Picking a tool opens its section and brings it into view, instantly (often from a key).
+            .onChange(of: model.tool) { _, t in
+                guard let name = toolSection(t) else { return }
+                expanded.insert(name)
+                proxy.scrollTo(name, anchor: .top)
+            }
+            .onChange(of: model.target) { _, t in
+                if case .hsl(let f) = t { tabs["Color Mixer"] = f.prefix(1).uppercased() + f.dropFirst() }
+                if model.tool == .targeted, let name = toolSection(.targeted) {
+                    expanded.insert(name)
+                    proxy.scrollTo(name, anchor: .top)
+                }
+            }
             // Selecting a mask opens its section and brings it into view (audit 5).
             .onChange(of: model.selectedMask) { _, m in
                 guard m != nil else { return }
@@ -298,8 +373,6 @@ struct DevelopPanel: View {
             }
             .onAppear { if model.selectedMask != nil { expanded.insert("Masks") } }
         }
-        .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
-        .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
     }
 
     /// In crop mode the inspector becomes the crop tool (audit 14).
@@ -351,21 +424,159 @@ struct DevelopPanel: View {
 
     @ViewBuilder private var sections: some View {
                     collapsible("White Balance", modified: model.settings.whiteBalance.mode != "asShot",
-                                onReset: { model.setWhiteBalanceMode("asShot") }) { whiteBalance }
+                                onReset: { model.setWhiteBalanceMode("asShot") },
+                                accessory: AnyView(FXIconButton(systemImage: "eyedropper", label: "Pick a neutral point",
+                                                                shortcut: "W", on: model.tool == .whiteBalance, small: true) {
+                                    model.setTool(.whiteBalance)
+                                })) { whiteBalance }
+                        .id("White Balance")
                     collapsible("Masks", modified: !model.settings.masks.isEmpty) { MaskPanel(model: model) }
                         .id("Masks")
                     ForEach(sectionNames, id: \.self) { name in
                         let params = schema.params.filter { $0.section == name }
                         if params.allSatisfy({ $0.when == nil || $0.when == model.settings.treatment }) {
-                            collapsible(name, modified: isModified(params), onReset: { reset(name, params) }) {
+                            collapsible(name, modified: isModified(params), onReset: { reset(name, params) },
+                                        accessory: mixerTargetButton(name)) {
                                 // Skips re-evaluation unless this section's own values change (slider drag perf).
                                 Skippable(key: sectionKey(name, params)) { paramSection(name, params) }.equatable()
                             }
+                        }
+                        if name == "Presence" {
+                            collapsible("Tone Curve", modified: !Self.isStraight(model.settings.toneCurve),
+                                        onReset: {
+                                            model.settings.toneCurve = []
+                                            model.requestRender()
+                                            model.commit(label: "Reset Tone Curve")
+                                        },
+                                        accessory: AnyView(FXIconButton(systemImage: "scope", label: "Target the curve on the photo",
+                                                                        shortcut: "T", on: model.tool == .targeted && model.activeTarget == .curve,
+                                                                        small: true) { model.setTarget(.curve) })) { toneCurve }
+                                .id("Tone Curve")
                         }
                     }
                     collapsible("Presets") { presets }
                     collapsible("Snapshots") { snapshots }
                     collapsible("History") { history }
+    }
+
+    // MARK: On-photo tools
+
+    /// Pixel readout and the tool strip, under the histogram.
+    private var onPhotoBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ReadoutRow(live: model.onPhoto)
+            ControlCapsule {
+                FXIconButton(systemImage: "eyedropper", label: "White balance picker", shortcut: "W",
+                             on: model.tool == .whiteBalance, small: true) { model.setTool(.whiteBalance) }
+                targetedPill
+                FXIconButton(systemImage: "triangle", label: "Show clipping", shortcut: "J",
+                             on: model.showClipping, small: true) { model.showClipping.toggle() }
+            }
+            .fixedSize()
+            // One line, so the pinned header is cheap to measure on every slider tick.
+            Text(toolHint)
+                .font(FX.T.caption)
+                .foregroundStyle(FX.C.textSecondary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, FX.S.s3)
+        .padding(.top, 8)
+        .disabled(model.maskEditing)
+    }
+
+    /// The targeted-adjustment button names what a drag will change.
+    private var targetedPill: some View {
+        let on = model.tool == .targeted
+        return Button { model.setTool(.targeted) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "scope").font(.system(size: 12))
+                Text(model.activeTarget == .curve ? "Curve" : model.activeTarget.title).font(FX.T.label)
+            }
+            .foregroundStyle(on ? FX.C.accent : FX.C.textSecondary)
+            .padding(.horizontal, 8)
+            .frame(height: FX.S.controlSM)
+            .background(Capsule().fill(on ? FX.C.accentSubtle : .clear))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("Targeted adjustment (T): drag on the photo to change \(model.activeTarget.title.lowercased())")
+        .accessibilityLabel("Targeted adjustment, \(model.activeTarget.title)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var toolHint: String {
+        switch model.tool {
+        case .none: return "Hover the photo to read it. W, T and J pick a tool."
+        case .whiteBalance: return "Click something grey. \u{2325} keeps the picker."
+        case .targeted:
+            return model.activeTarget == .curve ? "Drag a tone up or down. \u{2325} for fine." : "Drag a colour up or down. \u{2325} for fine."
+        }
+    }
+
+    /// The inspector section a tool works on.
+    private func toolSection(_ t: OnPhotoTool) -> String? {
+        switch t {
+        case .none: return nil
+        case .whiteBalance: return "White Balance"
+        case .targeted:
+            switch model.activeTarget {
+            case .curve: return "Tone Curve"
+            case .hsl: return "Color Mixer"
+            case .bwMix: return "B&W Mix"
+            }
+        }
+    }
+
+    /// Target button for the colour mixer (the channel follows its tab) and the B&W mix.
+    private func mixerTargetButton(_ name: String) -> AnyView? {
+        let kind: TargetKind
+        switch name {
+        case "Color Mixer": kind = .hsl((tabs[name] ?? "Hue").lowercased())
+        case "B&W Mix": kind = .bwMix
+        default: return nil
+        }
+        let on: Bool
+        switch (model.tool, model.activeTarget) {
+        case (.targeted, .hsl): on = name == "Color Mixer"
+        case (.targeted, .bwMix): on = name == "B&W Mix"
+        default: on = false
+        }
+        return AnyView(FXIconButton(systemImage: "scope", label: "Target \(displayTitle(name).lowercased()) on the photo",
+                                    shortcut: "T", on: on, small: true) { model.setTarget(kind) })
+    }
+
+    /// Share of a targeted drag (0...1) that goes to the band slider `p`, while the tool is on it.
+    private func targetWeight(_ p: ParamSpec) -> Double {
+        guard model.tool == .targeted, let h = model.targetHighlight else { return 0 }
+        let t = model.activeTarget
+        guard let i = (0..<8).first(where: { t.key($0) == p.key }) else { return 0 }
+        return h.weight(i)
+    }
+
+    @ViewBuilder private var toneCurve: some View {
+        let targeting = model.tool == .targeted && model.activeTarget == .curve
+        CurveEditor(points: Binding(get: { model.settings.toneCurve }, set: { model.settings.toneCurve = $0 }),
+                    marker: targeting ? model.hoverSample?.curveInput : nil,
+                    activeIndex: model.curveActivePoint,
+                    onChange: { model.requestRender() },
+                    onCommit: { model.commit() })
+        if targeting, let s = model.hoverSample {
+            Text("Input \(Int(s.curveInput.rounded()))  Output \(Int(ToneCurveShape(model.settings.toneCurve)(s.curveInput).rounded()))")
+                .font(FX.T.value)
+                .foregroundStyle(FX.C.textTertiary)
+        }
+    }
+
+    /// The mixer tab ("Hue", "Saturation", "Luminance") the targeted tool works on, if it is on the mixer.
+    private var targetedChannel: String? {
+        guard case .hsl(let f) = model.activeTarget else { return nil }
+        return f.prefix(1).uppercased() + f.dropFirst()
+    }
+
+    private func isMixer(_ name: String) -> Bool { name == "Color Mixer" || name == "B&W Mix" }
+
+    static func isStraight(_ c: [[Double]]) -> Bool {
+        c.count < 2 || c.allSatisfy { abs($0[0] - $0[1]) < 0.5 }
     }
 
     /// ISO · focal length · aperture · shutter, in the value style.
@@ -408,8 +619,12 @@ struct DevelopPanel: View {
     private func sectionKey(_ name: String, _ params: [ParamSpec]) -> [String] {
         var k = params.map { "\($0.key)=\(model.settings.number($0.key) ?? $0.default)" }
         k += schema.choices.filter { $0.section == name }.map { "\($0.key)=\(model.settings.string($0.key) ?? "")" }
-        k.append("tab=\(tabs[name] ?? "")")
+        k.append("tab=\(tabs[name] ?? "")|\(model.tool == .targeted ? targetedChannel ?? "" : "")")
         k.append("treatment=\(model.settings.treatment)")
+        if isMixer(name) {
+            // Targeted-adjustment highlight of the bands under the pointer.
+            k.append("target=\(params.map { targetWeight($0) })")
+        }
         if name == "Geometry" {
             k.append("crop=\(model.cropping)|\(model.cropAspect.label)|\(model.settings.crop == .full)|\(model.settings.cropAngle)")
             k.append("lens=\(model.preview != nil)")
@@ -558,8 +773,14 @@ struct DevelopPanel: View {
         ForEach(schema.choices.filter { $0.section == name && $0.subsection == nil }, id: \.key) { choicePicker($0) }
         let subs = params.compactMap(\.subsection).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         if !subs.isEmpty {
-            let current = tabs[name] ?? subs[0]
-            Picker(name, selection: Binding(get: { current }, set: { tabs[name] = $0 })) {
+            // While the targeted mixer is on, the visible channel is the one a drag changes.
+            let current = name == "Color Mixer" && model.tool == .targeted && targetedChannel != nil
+                ? targetedChannel! : (tabs[name] ?? subs[0])
+            Picker(name, selection: Binding(get: { current }, set: { tab in
+                tabs[name] = tab
+                // The targeted mixer follows the visible channel.
+                if name == "Color Mixer", case .hsl = model.target { model.target = .hsl(tab.lowercased()) }
+            })) {
                 ForEach(subs, id: \.self) { Text($0).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -574,20 +795,39 @@ struct DevelopPanel: View {
             }
             ForEach(schema.choices.filter { $0.section == name && $0.subsection == current }, id: \.key) { choicePicker($0) }
             ForEach(params.filter { $0.subsection == current }, id: \.key) { p in
-                ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() })
+                if isMixer(name) {
+                    ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() }).background(targetHighlight(p))
+                } else {
+                    ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() })
+                }
             }
         }
         ForEach(params.filter { $0.subsection == nil }, id: \.key) { p in
-            ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() })
+            if isMixer(name) {
+                ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() }).background(targetHighlight(p))
+            } else {
+                ParamSlider(spec: p, value: binding(p), onCommit: { model.commit() })
+            }
         }
     }
 
     private func collapsible<C: View>(_ title: String, modified: Bool = false, onReset: (() -> Void)? = nil,
+                                      accessory: AnyView? = nil,
                                       @ViewBuilder content: @escaping () -> C) -> some View {
         PanelSection(title: displayTitle(title),
                      isExpanded: Binding(get: { expanded.contains(title) },
                                          set: { if $0 { expanded.insert(title) } else { expanded.remove(title) } }),
-                     isModified: modified, onReset: onReset, content: content)
+                     isModified: modified, onReset: onReset, accessory: accessory, content: content)
+    }
+
+    /// Band rows a targeted drag will move, tinted by their share (no motion: it follows the pointer).
+    @ViewBuilder private func targetHighlight(_ p: ParamSpec) -> some View {
+        let w = targetWeight(p)
+        if w > 0.12 {
+            RoundedRectangle(cornerRadius: FX.R.sm)
+                .fill(FX.C.accent.opacity(0.06 + 0.12 * w))
+                .padding(.horizontal, -6)
+        }
     }
 
     private func binding(_ p: ParamSpec) -> Binding<Double> {
