@@ -181,34 +181,3 @@ struct ExportSheet: View {
     }
 }
 
-struct ExportStatus: View {
-    @EnvironmentObject var state: AppState
-
-    var body: some View {
-        if let p = state.exportProgress {
-            HStack {
-                ProgressView(value: Double(p.done), total: Double(max(p.total, 1))).frame(width: 200)
-                Text("Exporting \(min(p.done + 1, p.total)) of \(p.total)")
-            }
-            .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-            .padding()
-        } else if let r = state.lastExport {
-            HStack(spacing: 12) {
-                Text("Exported \(r.written.count)"
-                     + (r.skipped.isEmpty ? "" : " · skipped \(r.skipped.count)")
-                     + (r.failed.isEmpty ? "" : " · failed \(r.failed.count)"))
-                    .help(r.failed.map { $0.joined(separator: ": ") }.joined(separator: "\n"))
-                if !r.written.isEmpty {
-                    Button("Show in Finder") {
-                        NSWorkspace.shared.activateFileViewerSelecting(r.written.map { URL(fileURLWithPath: $0) })
-                    }
-                }
-                Button { state.lastExport = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
-            }
-            .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-            .padding()
-        }
-    }
-}

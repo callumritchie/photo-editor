@@ -138,11 +138,18 @@ struct ContentView: View {
                     ControlCapsule {
                         FXIconButton(systemImage: "tag", label: "Keywords", shortcut: "⌘K", on: state.showKeywords, small: true) { state.showKeywords.toggle() }
                         FXIconButton(systemImage: "square.and.arrow.down", label: "Import", shortcut: "⇧⌘I", small: true) { state.showImport = true }
+                        // While the keywords inspector narrows the toolbar, Export joins the capsule so it never overflows.
+                        if state.showKeywords {
+                            FXIconButton(systemImage: "square.and.arrow.up", label: "Export", shortcut: "⇧⌘E", small: true) { state.showExport = true }
+                                .disabled(state.exportTargets.isEmpty)
+                        }
                     }
-                    Button { state.showExport = true } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
-                        .buttonStyle(FXButtonStyle(kind: .primary))
-                        .disabled(state.exportTargets.isEmpty)
-                        .help("Export the selected photos (⇧⌘E)")
+                    if !state.showKeywords {
+                        Button { state.showExport = true } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                            .buttonStyle(FXButtonStyle(kind: .primary))
+                            .disabled(state.exportTargets.isEmpty)
+                            .help("Export the selected photos (⇧⌘E)")
+                    }
                 }
             }
             .toolbarBackground(FX.C.canvas, for: .windowToolbar)
@@ -172,8 +179,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $state.showImport) { ImportSheet() }
         .sheet(isPresented: $state.showExport) { ExportSheet() }
-        .overlay(alignment: .bottom) { StatusBar() }
-        .overlay(alignment: .bottomTrailing) { ExportStatus() }
+        .overlay(alignment: .top) { ToastCenter() }
         .alert("Error", isPresented: .constant(state.errorMessage != nil)) {
             Button("OK") { state.errorMessage = nil }
         } message: { Text(state.errorMessage ?? "") }
@@ -233,45 +239,6 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .frame(minWidth: 220)
-    }
-}
-
-struct StatusBar: View {
-    @EnvironmentObject var state: AppState
-
-    var body: some View {
-        VStack(spacing: 0) {
-            importStatus
-            if state.pendingRenders > 0 && state.importProgress == nil {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Rendering previews · \(state.pendingRenders) left").font(.callout)
-                }
-                .padding(8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                .padding(.bottom, 12)
-            }
-        }
-    }
-
-    @ViewBuilder private var importStatus: some View {
-        if let p = state.importProgress {
-            HStack {
-                ProgressView(value: Double(p.done), total: Double(max(p.total, 1))).frame(width: 200)
-                Text(p.total == 0 ? "Scanning…" : "Importing \(p.done) of \(p.total)")
-            }
-            .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-            .padding()
-        } else if let r = state.lastReport {
-            Text("Imported \(r.imported) · duplicates skipped \(r.duplicates) · already in library \(r.alreadyInCatalog)"
-                 + (r.failed.isEmpty ? "" : " · failed \(r.failed.count)"))
-                .padding(8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                .padding()
-                .onTapGesture { state.lastReport = nil }
-                .task { try? await Task.sleep(for: .seconds(6)); state.lastReport = nil }
-        }
     }
 }
 
@@ -335,6 +302,7 @@ struct ThumbCell: View {
     let selected: Bool
     @State private var image: NSImage?
     @State private var hovering = false
+    @State private var missing = false
 
     private var isFocused: Bool { state.focused == item.id }
     private var rejected: Bool { item.flag == "rejected" }
@@ -355,7 +323,16 @@ struct ThumbCell: View {
             .frame(maxWidth: .infinity)
             .frame(height: state.thumbSize * 0.72)
             .overlay(alignment: .topLeading) { FlagBadge(flag: item.flag).padding(4) }
-            .overlay(alignment: .bottomLeading) { ThumbBadges(item: item).padding(4) }
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 4) {
+                    ThumbBadges(item: item)
+                    if missing {
+                        PhotoBadge(tint: FX.C.warning) { Image(systemName: "exclamationmark.triangle.fill"); Text("Missing") }
+                            .help("The original file can't be found at \(item.path)")
+                    }
+                }
+                .padding(4)
+            }
             HStack(spacing: 6) {
                 LabelDot(label: item.label)
                 Text(middleTruncated(item.displayName, max: 30))
@@ -379,7 +356,10 @@ struct ThumbCell: View {
         .help("\(item.displayName)\n\(item.camera ?? "")  \(item.exposureSummary)")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .task(id: "\(item.id)-\(state.thumbVersion[item.id, default: 0])") { image = await state.thumbnail(item.id) }
+        .task(id: "\(item.id)-\(state.thumbVersion[item.id, default: 0])") {
+            image = await state.thumbnail(item.id)
+            missing = !FileManager.default.fileExists(atPath: item.path)
+        }
     }
 }
 
@@ -427,6 +407,7 @@ struct LoupeImage: View {
     @ObservedObject var model: DevelopModel
     @FocusState private var focused: Bool
     @State private var fallback: NSImage?
+    @State private var missing = false
 
     var body: some View {
         let item = model.item
@@ -503,7 +484,15 @@ struct LoupeImage: View {
         .onKeyPress(.leftArrow) { state.move(by: -1); return .handled }
         .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
         .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
+        .overlay(alignment: .top) {
+            if missing {
+                Toast(kind: .error, title: "The original file can't be found",
+                      detail: "Showing a saved preview. Reconnect the drive that holds \(item.name), or move the file back, then open it again.")
+                    .padding(.top, FX.S.s3)
+            }
+        }
         .task(id: item.id) {
+            missing = !FileManager.default.fileExists(atPath: item.path)
             fallback = nil
             if let cached = await state.cachedPreview(item.id) { fallback = cached }
             else { fallback = await state.thumbnail(item.id) }

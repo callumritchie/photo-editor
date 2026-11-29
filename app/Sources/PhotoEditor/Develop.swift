@@ -239,6 +239,71 @@ struct DevelopPanel: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HistogramView(image: model.image, exif: exif)
                     header
+                    if model.cropping { cropTool } else { sections }
+                }
+                .padding(.bottom, FX.S.s3)
+            }
+            .scrollIndicators(.never)
+            // Selecting a mask opens its section and brings it into view (audit 5).
+            .onChange(of: model.selectedMask) { _, m in
+                guard m != nil else { return }
+                expanded.insert("Masks")
+                proxy.scrollTo("Masks", anchor: .top)
+            }
+            .onAppear { if model.selectedMask != nil { expanded.insert("Masks") } }
+        }
+        .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
+        .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
+    }
+
+    /// In crop mode the inspector becomes the crop tool (audit 14).
+    private var cropTool: some View {
+        VStack(alignment: .leading, spacing: FX.S.s3) {
+            Rectangle().fill(FX.C.borderSubtle).frame(height: 1)
+            Text("Crop").font(FX.T.title).foregroundStyle(FX.C.textPrimary)
+            Text("Drag the corners or edges, or choose a ratio. Return applies, Escape leaves crop.")
+                .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+            Text("Aspect ratio").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 6)], alignment: .leading, spacing: 6) {
+                ForEach(CropAspect.presets) { a in
+                    let on = model.cropAspect == a
+                    Button { model.applyAspect(a) } label: {
+                        Text(a.label)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(on ? FX.C.textPrimary : FX.C.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: FX.S.controlSM)
+                            .background(RoundedRectangle(cornerRadius: FX.R.sm).fill(on ? FX.C.accentSubtle : .clear))
+                            .overlay(RoundedRectangle(cornerRadius: FX.R.sm).strokeBorder(on ? FX.C.accent : FX.C.borderDefault))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            if let angle = schema.params.first(where: { $0.key == "crop.angle" }) {
+                ParamSlider(spec: angle, value: binding(angle), onCommit: { model.commit(label: "Straighten") })
+            }
+            HStack {
+                Button("Reset Crop") {
+                    model.settings.crop = .full
+                    model.settings.cropAngle = 0
+                    model.requestRender()
+                    model.commit(label: "Reset Crop")
+                }
+                .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                .disabled(model.settings.crop == .full && model.settings.cropAngle == 0)
+                Spacer()
+                Button("Done") { model.cropping = false }
+                    .buttonStyle(FXButtonStyle(kind: .primary, small: true))
+                    .keyboardShortcut(.return, modifiers: [])
+            }
+        }
+        .padding(.horizontal, FX.S.s4)
+        .padding(.bottom, FX.S.s4)
+    }
+
+    @ViewBuilder private var sections: some View {
                     collapsible("White Balance", modified: model.settings.whiteBalance.mode != "asShot",
                                 onReset: { model.setWhiteBalanceMode("asShot") }) { whiteBalance }
                     collapsible("Masks", modified: !model.settings.masks.isEmpty) { MaskPanel(model: model) }
@@ -254,20 +319,6 @@ struct DevelopPanel: View {
                     collapsible("Presets") { presets }
                     collapsible("Snapshots") { snapshots }
                     collapsible("History") { history }
-                }
-                .padding(.bottom, FX.S.s3)
-            }
-            .scrollIndicators(.never)
-            // Selecting a mask opens its section and brings it into view (audit 5).
-            .onChange(of: model.selectedMask) { _, m in
-                guard m != nil else { return }
-                expanded.insert("Masks")
-                proxy.scrollTo("Masks", anchor: .top)
-            }
-            .onAppear { if model.selectedMask != nil { expanded.insert("Masks") } }
-        }
-        .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
-        .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
     }
 
     /// ISO · focal length · aperture · shutter, in the value style.
