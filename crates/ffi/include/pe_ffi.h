@@ -77,6 +77,10 @@ uint8_t *pe_image_select_sky(PeImage *img, uint32_t *w, uint32_t *hh);
 /* Mask overlay (8-bit grey over the oriented, uncropped preview frame) and colour picking (OKLab). */
 uint8_t *pe_image_mask_overlay(PeImage *img, const char *settings_json, uint32_t index, uint32_t *w, uint32_t *hh);
 bool pe_image_pick_color(PeImage *img, const char *settings_json, float fx, float fy, float *out_lab);
+/* On-photo tools: sample at frame fractions as JSON {"oklab","oklch","bands","curveInput","displaySrgb"}
+   (free with pe_string_free), and the temperature/tint that make that point neutral (false if clipped/dark). */
+char *pe_image_sample_json(PeImage *img, const char *settings_json, float fx, float fy);
+bool pe_image_neutral_wb(PeImage *img, const char *settings_json, float fx, float fy, float *temperature, float *tint);
 /* Convert n (x, y) points in place between output fractions and mask (frame) fractions. */
 /* Lens database folder (call once at start-up). */
 void pe_set_lens_database(const char *dir);
