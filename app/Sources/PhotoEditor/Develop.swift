@@ -583,9 +583,9 @@ struct DevelopPanel: View {
     /// Curve channels: (label, settings key, tint).
     static let curveChannels: [(label: String, key: String, tint: Color)] = [
         ("RGB", "toneCurve", FX.C.textPrimary),
-        ("Red", "toneCurveRed", Color(red: 1.0, green: 0.42, blue: 0.42)),
-        ("Green", "toneCurveGreen", Color(red: 0.42, green: 0.85, blue: 0.5)),
-        ("Blue", "toneCurveBlue", Color(red: 0.45, green: 0.62, blue: 1.0)),
+        ("Red", "toneCurveRed", FX.C.curveRed),
+        ("Green", "toneCurveGreen", FX.C.curveGreen),
+        ("Blue", "toneCurveBlue", FX.C.curveBlue),
     ]
 
     /// Region curve sliders (amounts, then splits).

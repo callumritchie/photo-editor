@@ -22,4 +22,12 @@ only from decompiling or disassembling another program.
 
 | Area | Fact | Source |
 |---|---|---|
-| — | *(none yet; compatibility work starts in milestone M9)* | — |
+| XMP presets | A preset is an XMP document whose settings are attributes or child elements in the `crs` settings namespace. Its display name is a language alternative under `crs:Name`. | `[data]` the user's own `.xmp` preset files, read in a text editor |
+| XMP presets | Tone sliders use the `2012` names (`Exposure2012` in stops, `Contrast2012`, `Highlights2012` … on ±100); numbers may carry a leading `+`. | `[data]` as above |
+| XMP presets | Point curves are ordered lists of `"x, y"` pairs on 0–255: `ToneCurvePV2012` for the master curve and `ToneCurvePV2012Red`, `…Green`, `…Blue` per channel. `0, 0` → `255, 255` means unchanged. | `[data]` as above |
+| XMP presets | The region curve is `ParametricShadows`, `ParametricDarks`, `ParametricLights`, `ParametricHighlights` (±100) and `ParametricShadowSplit`, `ParametricMidtoneSplit`, `ParametricHighlightSplit` (percent; 25, 50, 75 when untouched). | `[data]` as above |
+| XMP presets | Split toning is `SplitToningShadowHue`/`…Saturation`, `SplitToningHighlightHue`/`…Saturation` (hue in degrees, saturation 0–100) and `SplitToningBalance` (±100). Newer presets may also carry `ColorGrade…` values, which Fixer prefers. | `[data]` as above |
+| XMP presets | `CameraProfile` names the colour profile. A `crs:Look` element describes a creative profile: its name, plus its own settings, which are not the preset's settings. | `[data]` as above |
+| XMP presets | Camera calibration is `RedHue`, `RedSaturation`, `GreenHue`, `GreenSaturation`, `BlueHue`, `BlueSaturation` and `ShadowTint` (0 = untouched). | `[data]` as above |
+| XMP presets | Some entries only matter when another is non-zero: defringe hue ranges with their amount, vignette shape and style with `PostCropVignetteAmount`, grain size and roughness with `GrainAmount`. `PostCropVignetteStyle` 1 is the style written when untouched, and colour noise detail and smoothness rest at 50. | `[data]` as above |
+| XMP presets | `LensProfileEnable` is 1 when the lens profile is on. | `[data]` as above |

@@ -51,6 +51,10 @@ enum FX {
         /// lightness as well as hue, so they stay apart without colour vision.
         static let clipHigh = Color(hex: 0xFF3B6B)
         static let clipShadow = Color(hex: 0x3D7BFF)
+        /// Channel curves in the tone curve editor (data colours: they name the channel being edited).
+        static let curveRed = Color(hex: 0xFF6B6B)
+        static let curveGreen = Color(hex: 0x6BD980)
+        static let curveBlue = Color(hex: 0x739EFF)
 
         static func label(_ name: String) -> Color {
             switch name {

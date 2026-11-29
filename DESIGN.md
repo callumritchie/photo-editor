@@ -73,6 +73,18 @@ Read this before building or changing any UI in the Mac app. Every value named h
   Why: the one-accent rule covers the interface, not data drawn on the image.
   <!-- 2026-11-29 -->
 
+- **The tone curve shows one channel at a time: RGB, Red, Green or Blue tabs, with a • on any edited channel.** The curve and its points take `curve-red`, `curve-green` or `curve-blue` (data colours, like clipping), and RGB stays neutral. The targeted tool always works on RGB, so the tabs lock to RGB while it is on. The Regions sliders (Shadows, Darks, Lights, Highlights and three splits) sit under the curve, and the section's reset and edited dot cover every curve.
+  Why: an imported preset must be visible and adjustable in the controls, not only on the photo.
+  <!-- 2026-11-29: "an applied preset should be reflected in the curves, sliders etc for further fine tuning" -->
+
+- **A preset you just applied is not previewed again until the pointer leaves its row, and the applied preset is marked in amber with a ✓.**
+  Why: re-hovering previewed it twice, so moving away looked as if the preset had been undone.
+  <!-- 2026-11-29: "the applied preset is only visible when i hover the name of the preset?" -->
+
+- **Preset import reports in a sheet only when something was approximated, left out or failed; a clean import gets a toast.** Rows use plain words ("Camera calibration", "Split toning (as Color Grading)"), never XMP key names. The most serious rows come first (failed, then left out, then approximated), and the title counts failures.
+  Why: the old alert listed raw `crs:` names, most of which had not been lost at all.
+  <!-- 2026-11-29: screenshot of the "Presets Imported" alert -->
+
 - **Values that change on every pointer move live in `OnPhotoState`, not on `DevelopModel`.** Only the overlay and the readout observe them.
   Why: publishing them on the model re-evaluated the whole inspector per mouse move and blew the 8.3 ms drag budget (clipping on: 135 late ticks before, about 10 after).
   <!-- 2026-11-29 -->
