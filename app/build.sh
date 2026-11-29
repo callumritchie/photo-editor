@@ -33,4 +33,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 codesign --force --sign - "$APP" >/dev/null
+# Design rule check (DESIGN.md): warns about raw colours / system styles outside DesignSystem/.
+scripts/check-design-tokens.sh | head -1
 echo "built $APP"
