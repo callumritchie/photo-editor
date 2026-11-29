@@ -7,9 +7,20 @@ struct FilterBar: View {
 
     private var active: Bool { state.minRating > 0 || state.flagFilter != nil || state.labelFilter != nil }
 
+    /// Full labels when there is room, icons only when the keywords inspector narrows the grid.
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            bar(compact: false)
+            bar(compact: true)
+        }
+        .padding(.horizontal, FX.S.s4)
+        .frame(height: 40)
+        .background(FX.C.canvas.opacity(0.92))
+    }
+
+    private func bar(compact: Bool) -> some View {
         HStack(spacing: FX.S.s3) {
-            group("Rating") {
+            group("Rating", compact) {
                 HStack(spacing: 1) {
                     ForEach(1...5, id: \.self) { i in
                         Button { state.minRating = state.minRating == i ? 0 : i } label: {
@@ -31,12 +42,12 @@ struct FilterBar: View {
                 }
             }
             separator
-            group("Flag") {
-                chip("Picked", "flag.fill", on: state.flagFilter == 1) { state.flagFilter = state.flagFilter == 1 ? nil : 1 }
-                chip("Rejected", "xmark", on: state.flagFilter == -1) { state.flagFilter = state.flagFilter == -1 ? nil : -1 }
+            group("Flag", compact) {
+                chip("Picked", "flag.fill", compact, on: state.flagFilter == 1) { state.flagFilter = state.flagFilter == 1 ? nil : 1 }
+                chip("Rejected", "xmark", compact, on: state.flagFilter == -1) { state.flagFilter = state.flagFilter == -1 ? nil : -1 }
             }
             separator
-            group("Label") {
+            group("Label", compact) {
                 ForEach(["red", "yellow", "green", "blue", "purple"], id: \.self) { l in
                     let on = state.labelFilter == l
                     Button { state.labelFilter = on ? nil : l } label: {
@@ -54,28 +65,27 @@ struct FilterBar: View {
             }
             Spacer(minLength: 0)
             if active {
-                Button("Clear Filters") { state.minRating = 0; state.flagFilter = nil; state.labelFilter = nil }
+                Button(compact ? "Clear" : "Clear Filters") { state.minRating = 0; state.flagFilter = nil; state.labelFilter = nil }
                     .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
                     .keyboardShortcut("l", modifiers: [.command, .option])
+                    .help("Clear filters (⌥⌘L)")
             }
         }
-        .padding(.horizontal, FX.S.s4)
-        .frame(height: 40)
-        .background(FX.C.canvas.opacity(0.92))
     }
 
     private var separator: some View { Rectangle().fill(FX.C.borderSubtle).frame(width: 1, height: 16) }
 
-    private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+    private func group<C: View>(_ title: String, _ compact: Bool, @ViewBuilder _ content: () -> C) -> some View {
         HStack(spacing: FX.S.s1) {
-            Text(title).font(FX.T.caption).foregroundStyle(FX.C.textTertiary).padding(.trailing, 2)
+            if !compact { Text(title).font(FX.T.caption).foregroundStyle(FX.C.textTertiary).padding(.trailing, 2) }
             content()
         }
     }
 
-    private func chip(_ title: String, _ icon: String, on: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(_ title: String, _ icon: String, _ compact: Bool, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
+                .labelStyle(CompactLabelStyle(compact: compact))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(on ? FX.C.textPrimary : FX.C.textSecondary)
                 .padding(.horizontal, 8)
@@ -85,6 +95,18 @@ struct FilterBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+private struct CompactLabelStyle: LabelStyle {
+    let compact: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            if !compact { configuration.title }
+        }
     }
 }

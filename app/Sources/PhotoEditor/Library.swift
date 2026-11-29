@@ -78,16 +78,21 @@ struct KeywordsSection: View {
     var body: some View {
         Section("Keywords") {
             if state.keywords.isEmpty {
-                Text("No keywords yet").font(.caption).foregroundStyle(.secondary)
+                Text("No keywords yet").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
             }
+            let totals = subtreeCounts(state.keywords)
             ForEach(state.keywords) { k in
-                HStack {
-                    Label(k.name, systemImage: "tag")
-                        .padding(.leading, CGFloat(k.depth) * 12)
+                HStack(spacing: 6) {
+                    // Only root keywords carry the icon, so deep trees stay quiet.
+                    if k.depth == 0 {
+                        Image(systemName: "tag").foregroundStyle(FX.C.textTertiary).frame(width: 16)
+                    }
+                    Text(k.name).lineLimit(1).truncationMode(.tail)
                     Spacer()
-                    Text("\(k.imageCount)").foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(totals[k.id] ?? k.imageCount)").font(FX.T.value).foregroundStyle(FX.C.textTertiary)
                 }
-                .help(k.path)
+                .padding(.leading, CGFloat(k.depth) * 12)
+                .help(k.imageCount == (totals[k.id] ?? k.imageCount) ? k.path : "\(k.path)\nCount includes the keywords below it")
                 .tag(SidebarItem.keyword(k.id))
                 .contextMenu {
                     Button("Rename…") { state.keywordRename = k }
@@ -96,6 +101,18 @@ struct KeywordsSection: View {
             }
         }
     }
+}
+
+/// Photos under each keyword including its descendants (audit 8: parents no longer show 0). A photo
+/// tagged with two keywords in the same subtree is counted twice; the core has no distinct count yet.
+func subtreeCounts(_ keywords: [KeywordItem]) -> [Int64: Int64] {
+    var totals = Dictionary(uniqueKeysWithValues: keywords.map { ($0.id, $0.imageCount) })
+    let parent = Dictionary(uniqueKeysWithValues: keywords.compactMap { k in k.parentId.map { (k.id, $0) } })
+    for k in keywords where k.imageCount > 0 {
+        var p = parent[k.id]
+        while let id = p { totals[id, default: 0] += k.imageCount; p = parent[id] }
+    }
+    return totals
 }
 
 // MARK: - Keyword panel (inspector)
@@ -107,9 +124,9 @@ struct KeywordPanel: View {
     var body: some View {
         let ids = state.exportTargets
         VStack(alignment: .leading, spacing: 10) {
-            Text("Keywords").font(.headline)
+            Text("Keywords").font(FX.T.title).foregroundStyle(FX.C.textPrimary)
             Text(ids.isEmpty ? "No photos selected" : "\(ids.count) photo\(ids.count == 1 ? "" : "s") selected")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
             TextField("Add keywords (comma-separated, A > B for levels)", text: $entry)
                 .onSubmit {
                     state.addKeywords(entry)
@@ -133,17 +150,28 @@ struct KeywordPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(state.selectionKeywords) { k in
-                        HStack {
-                            Image(systemName: "tag").foregroundStyle(.secondary)
-                            Text(k.path).lineLimit(1)
-                            Spacer()
-                            if Int(k.imageCount) < ids.count {
-                                Text("\(k.imageCount)/\(ids.count)").font(.caption).foregroundStyle(.secondary)
+                        // Leaf first, parents dimmed after it and truncated from the start (audit 7).
+                        let parts = k.path.components(separatedBy: " > ")
+                        HStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(parts.last ?? k.path)
+                                    .font(FX.T.label).foregroundStyle(FX.C.textPrimary)
+                                    .lineLimit(1)
+                                if parts.count > 1 {
+                                    Text(parts.dropLast().joined(separator: " › "))
+                                        .font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                                        .lineLimit(1).truncationMode(.head)
+                                }
                             }
-                            Button { state.removeKeyword(k.id) } label: { Image(systemName: "xmark.circle.fill") }
-                                .buttonStyle(.plain).foregroundStyle(.secondary)
-                                .help("Remove from the selected photos")
+                            Spacer(minLength: 4)
+                            if Int(k.imageCount) < ids.count {
+                                Text("\(k.imageCount)/\(ids.count)").font(FX.T.value).foregroundStyle(FX.C.textTertiary)
+                            }
+                            FXIconButton(systemImage: "xmark", label: "Remove \(parts.last ?? k.path) from the selected photos", small: true) {
+                                state.removeKeyword(k.id)
+                            }
                         }
+                        .help(parts.joined(separator: " › "))
                     }
                 }
             }
