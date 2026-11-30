@@ -27,6 +27,7 @@ pub mod region;
 pub mod select;
 pub mod settings;
 pub mod tone;
+pub mod upright;
 pub mod wb;
 
 pub use settings::{

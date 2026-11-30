@@ -37,6 +37,9 @@ final class DevelopModel: ObservableObject {
     /// Select Object points (frame fractions) and whether clicks on the photo add them.
     @Published var objectPoints: [ObjectPoint] = []
     @Published var placingPoints = false
+    /// Crop suggestions for this photo, and which one Suggest Crop shows next.
+    var cropSuggestions: [CropRect] = []
+    var cropSuggestionIndex = 0
     var maskEditing: Bool { selectedMask != nil }
 
     // 1:1 zoom: centre in fractions of the full-resolution output; viewport in device pixels.
@@ -456,6 +459,17 @@ struct DevelopPanel: View {
             if let angle = schema.params.first(where: { $0.key == "crop.angle" }) {
                 ParamSlider(spec: angle, value: binding(angle), onCommit: { model.commit(label: "Straighten") })
             }
+            // Auto upright and crop suggestions (Assist, on device): each is one history step you can undo.
+            HStack(spacing: 6) {
+                Button("Auto Straighten") { model.autoUpright("level") }
+                    .help("Make verticals upright, or the horizon level when there are no verticals")
+                Button("Upright") { model.autoUpright("vertical") }
+                    .help("Straighten and correct converging verticals")
+                Button("Suggest Crop") { model.nextCropSuggestion() }
+                    .help("Crops that keep the subject on a third; click again for the next")
+            }
+            .buttonStyle(FXButtonStyle(kind: .neutral, small: true))
+            .disabled(model.busy != nil)
             HStack {
                 Button("Reset Crop") {
                     model.settings.crop = .full
