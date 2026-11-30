@@ -106,3 +106,15 @@ Read this before building or changing any UI in the Mac app. Every value named h
 - **Every feature that proposes settings uses this one pattern:** describe an edit, edit coach, match across a set, learn my style, adaptive presets and auto crop/upright. Apply removes the ghosts, the thumbs tween into place in inspector order (stagger 0/30/55/75/90 ms, 220 ms `FX.M.easeOut`), and a toast with Undo fades in as the last one lands. Discard is instant.
   Why: one proposal state, learned once; the user sees the change, then chooses it.
   <!-- 2026-11-30 -->
+
+- **The edit coach writes one line under the header of each section it affects, with an eye button that shows the evidence on the photo.** Its suggestions are ordinary slider proposals.
+  Why: the user picked "In the sections" over a card under the histogram and numbered markers on the photo. The reason sits next to the change it explains, and nothing covers the photo.
+  <!-- 2026-11-30: "in the sections, settings and pill look fine" -->
+
+- **The analysis pill is a determinate ring with a count. It appears after 0.5 s of work and leaves 2 s after it finishes.** Settings › AI holds the Claude key, the model with its cost per request, the spend this month, a plain privacy statement and the on-device model downloads, each showing its licence and size.
+  Why: status must be honest and must never flash. Cost and privacy stay visible.
+  <!-- 2026-11-30 -->
+
+- **When there's a choice, prefer the option that reuses an existing engine.** AI filters are rules, bursts become stacks, a depth mask uses the range-mask control, and AI output is validated by the same parsers as hand-made input.
+  Why: the user delegated the open design choices: "go with the most reliable and scalable option".
+  <!-- 2026-11-30 -->

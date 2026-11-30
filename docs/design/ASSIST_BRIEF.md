@@ -41,6 +41,11 @@ The style is the Fixer Design System: dark Floating, glass over the flat `#16161
 > - **Every feature that proposes settings uses this same pattern** (coach, match across a set, learn my style, adaptive presets, auto crop/upright). It is built once as a slider "proposal" state plus the bottom bar, instead of a separate diff sheet.
 > - **Risks to design for** (from the prototype): long proposals spread across a scrolling panel, and mask changes are easy to miss. So the bar needs "Next suggestion" (↓ from the Ask field scrolls to it), and a mask's suggestions must also show on its pin in the Masks panel.
 
+> **Decided 2026-11-30, the rest of Board A** (the user: "in the sections, settings and pill look fine"):
+> - **Edit coach: "In the sections".** Each observation is one line under the header of the section it affects, with an eye button that shows its evidence on the photo (clipping colours or an outline). Its suggestions use the same ghost-thumb proposal and bottom bar. The trigger is "What would improve this?" on the histogram, and the same text in the Ask field. When nothing stands out, one line under the histogram says so.
+> - **Settings › AI and the analysis pill** are accepted as prototyped (the Settings and Pill boards).
+> - **For everything still open, the user delegated:** "go with the most reliable and scalable option". Boards B and C below are decided on that basis rather than prototyped; see "Decisions for Boards B and C".
+
 ### 1. Ask panel (⌘K in Develop; also from the toolbar ✦ button)
 A Spotlight-style field anchored at the top-centre of the photo area, 520 px wide.
 - **States:**
@@ -88,6 +93,43 @@ A Spotlight-style field anchored at the top-centre of the photo area, 520 px wid
 - It shows a determinate progress ring, never a spinner.
 - Hover gives a popover with Pause.
 - It hides itself 2 s after finishing.
+
+## Decisions for Boards B and C (reliable and scalable)
+
+The rule used: every surface reuses an existing engine (the grid, stacks, the smart-collection query, the mask stack, the slider proposal) instead of adding a parallel one. Each must work at 120,000 photos, with nothing computed on the main thread.
+
+**Library (B)**
+- **Analysis data is one catalog table, queried like any other field.**
+  - Badges, AI filters, natural-language collections and Survey all read it through the existing rule engine (`rules.rs`).
+  - New rule fields: eyes closed, soft focus, faces, aesthetics, analysed, label, text in photo.
+  - The FilterBar's AI filters are ordinary rules, so they combine with every other filter for free.
+- **Badges:** at most two, plus a "+n" chip, drawn in `ThumbCell` from the same row data as flags. No motion.
+- **Bursts become stack proposals, not header rows in the grid.**
+  - Header rows would break the uniform, virtualised grid.
+  - Instead, Library → "Find Similar Shots…" groups photos (feature-print distance plus capture-time gap) and shows a sheet: "37 groups, 412 photos. Stack Them / Review in Survey".
+  - Stacking uses the existing stacks (M7), with the best pick as the cover.
+  - The best pick carries the crown badge.
+- **Survey:** a new `ViewMode` (`N`) that tiles 2–8 photos with the existing renderer.
+  - Keyboard only in v1 (P/X/U, ←/→, ⌫); X removes instantly and the others reflow.
+  - Drag-to-reorder is deferred: it adds risk and no culling value.
+- **Natural-language collections:** the model's output is a `RuleSet`. It is validated by the same parser as hand-made rules and shown as editable rows in the existing `RulesEditor`, with a live count from the real query. Invalid output is rejected, never shown.
+- **Match across a set:** a sheet, not the slider proposal, because a proposal on one photo's sliders can't show 400 photos.
+  - It has a reference picker and a per-photo summary list with toggles.
+  - Apply makes one history step per photo through the existing develop executor.
+
+**Develop and masks (C)**
+- **Click-to-mask:**
+  - The image encoder runs once, when the tool is opened, with progress shown in the mask panel.
+  - Clicks only send prompts to the cheap decoder, so each click is fast and there is no hover preview while the encoder is still running.
+  - Include and exclude points can be edited.
+  - The result is stored as an ordinary raster mask component.
+- **Depth range:** uses the same range control as the existing luminance and colour range masks, on a depth map stored as a raster. There is no new control type.
+- **People parts:** only what Apple Vision provides reliably on device: Person, Face, Eyes, Lips (from person segmentation and face landmarks). Body skin, hair and clothes are deferred until there is a licensed parsing model.
+- **Adaptive presets:** a `Semantic{kind}` mask component that is resolved to a raster per photo when the preset is applied. The preset list shows an "adapts" glyph.
+- **Auto crop and upright:** proposals in the Crop section using the slider pattern (angle, aspect and upright mode as ghosts), plus a dashed ghost rectangle while the crop tool is open.
+- **Learn my style:**
+  - "Auto (my style)" produces an ordinary slider proposal.
+  - It is enabled from 20 edited photos, and shows a confidence chip ("based on 12 similar photos").
 
 ## Board B: Library
 
