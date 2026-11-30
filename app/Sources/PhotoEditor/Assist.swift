@@ -23,6 +23,12 @@ struct AssistProposal: Decodable {
     let costUsd: Double
 }
 
+extension AssistProposal {
+    init(changes: [AssistChange], explanation: String, model: String, costUsd: Double, local: Bool) {
+        self.changes = changes; self.explanation = explanation; self.model = model; self.costUsd = costUsd
+    }
+}
+
 private struct AssistFailure: Decodable { let error: String; let kind: String? }
 
 /// Something the edit coach noticed, tied to a panel section.
@@ -153,6 +159,40 @@ extension DevelopModel {
             } else {
                 assist.phase = .failed("The coach's answer couldn't be read. Try again.")
             }
+        }
+    }
+
+    /// Learn my style: an Auto from your own edits (on this Mac). Shown as an ordinary proposal.
+    func autoMyStyle() {
+        discardAssist()
+        assist.prompt = "Auto (my style)"
+        assist.generation += 1
+        let g = assist.generation
+        assist.phase = .thinking
+        let core = core, id = item.id, t = asShotTemperature, n = asShotTint
+        Task {
+            struct C: Decodable { let key: String; let from: Double; let to: Double }
+            struct P: Decodable { let changes: [C]; let basedOn: Int; let confidence: String; let edited: Int }
+            let p: P? = await Task.detached(priority: .userInitiated) {
+                try? core.analysis(["command": "predictStyle", "imageId": id, "asShotTemperature": t, "asShotTint": n])
+            }.value
+            guard g == assist.generation else { return }
+            guard let p else { assist.phase = .failed("Your style couldn't be worked out for this photo."); return }
+            if p.edited < 20 {
+                assist.phase = .failed("Edit \(20 - p.edited) more photo\(20 - p.edited == 1 ? "" : "s") to train your style (it learns from at least 20).")
+                return
+            }
+            let schema = DevelopSchema.shared
+            let changes = p.changes.map { c -> AssistChange in
+                let spec = c.key == "temperature" ? schema.temperature : c.key == "tint" ? schema.tint : schema.params.first { $0.key == c.key }
+                return AssistChange(key: c.key, label: spec?.label ?? c.key, section: spec?.section ?? "", from: c.from, to: c.to)
+            }
+            if changes.isEmpty { assist.phase = .failed("This already looks like your style."); return }
+            assist.proposal = AssistProposal(changes: changes,
+                                             explanation: "Your style, based on \(p.basedOn) similar photos you edited (\(p.confidence) confidence).",
+                                             model: "on device", costUsd: 0, local: true)
+            assist.phase = .result
+            updateAssistPreview()
         }
     }
 
@@ -319,9 +359,13 @@ struct AskField: View {
                 }
                 .padding(.horizontal, 4)
             } else if model.assist.phase == .idle {
-                Button("What would improve this?") { model.coach() }
-                    .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
-                    .help("Ask the edit coach (Claude) for up to three observations and suggested changes")
+                HStack(spacing: 4) {
+                    Button("What would improve this?") { model.coach() }
+                        .help("Ask the edit coach (Claude) for up to three observations and suggested changes")
+                    Button("Auto (my style)") { model.autoMyStyle() }
+                        .help("Suggest settings learnt from photos you've edited (on this Mac)")
+                }
+                .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
             } else if model.assist.phase == .result, model.assist.observations.isEmpty, let p = model.assist.proposal {
                 Text(p.explanation).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
@@ -344,7 +388,7 @@ struct AssistBar: View {
                 Text("\(on) of \(total) suggestion\(total == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 Spacer()
                 if let p = model.assist.proposal {
-                    Text("\(ClaudeSpend.format(p.costUsd)) · \(ClaudeModel(rawValue: p.model)?.name ?? p.model)")
+                    Text(p.model == "on device" ? "On this Mac" : "\(ClaudeSpend.format(p.costUsd)) · \(ClaudeModel(rawValue: p.model)?.name ?? p.model)")
                         .font(FX.T.value).foregroundStyle(FX.C.textTertiary)
                         .padding(.horizontal, 6).frame(height: 18)
                         .background(Capsule().fill(FX.C.glassControl))

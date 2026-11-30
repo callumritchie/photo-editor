@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 pe-raw.workspace = true
+image.workspace = true
 pe-preview.workspace = true
 pe-develop.workspace = true
 quick-xml.workspace = true

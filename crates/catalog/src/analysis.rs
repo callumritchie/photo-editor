@@ -668,6 +668,14 @@ pub enum AnalysisCommand {
         image_id: i64,
         mode: pe_pipeline::upright::UprightMode,
     },
+    /// Learn my style: slider proposals from the photographer's own edits.
+    PredictStyle {
+        image_id: i64,
+        #[serde(default)]
+        as_shot_temperature: Option<f32>,
+        #[serde(default)]
+        as_shot_tint: Option<f32>,
+    },
     /// Up to three crop suggestions from the analysis saliency box.
     SuggestCrops {
         image_id: i64,
@@ -756,6 +764,14 @@ impl Catalog {
                         .map_err(|e| CatalogError::Invalid(e.to_string()))?,
                 ))?
             }
+            AnalysisCommand::PredictStyle {
+                image_id,
+                as_shot_temperature,
+                as_shot_tint,
+            } => to(serde_json::to_value(self.predict_style(
+                *image_id,
+                as_shot_temperature.zip(*as_shot_tint),
+            )?))?,
             AnalysisCommand::SuggestCrops { image_id } => {
                 let img = self
                     .image(*image_id)?
