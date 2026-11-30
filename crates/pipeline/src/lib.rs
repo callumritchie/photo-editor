@@ -21,6 +21,7 @@ pub mod geometry;
 pub mod local;
 pub mod look;
 pub mod masks;
+pub mod matching;
 pub mod orient;
 pub mod region;
 pub mod select;

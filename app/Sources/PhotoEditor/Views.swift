@@ -127,6 +127,9 @@ struct PhotoEditorApp: App {
                 Button("Survey") { state.enterSurvey() }
                     .help("Compare 2-8 photos side by side (N)")
                     .disabled(state.images.count < 2)
+                Button("Match Exposure and Colour…") { state.showMatch = true }
+                    .disabled(state.selection.count < 2)
+                    .help("Make the selected photos match one of them")
                 Button("Find Similar Shots…") { state.findSimilarShots() }
                     .disabled(state.findingSimilar || state.images.count < 2)
                 Divider()
@@ -200,6 +203,7 @@ struct ContentView: View {
         .onChange(of: state.labelFilter) { state.reload() }
         .onChange(of: state.aiFilter) { state.reload() }
         .task { state.analysis.attach(state) }
+        .sheet(isPresented: $state.showMatch) { MatchSheet() }
         .sheet(item: Binding(get: { state.similarGroups.map { SimilarSheetItem(groups: $0) } },
                              set: { if $0 == nil { state.similarGroups = nil } })) { SimilarShotsSheet(groups: $0.groups) }
         .searchable(text: $state.searchText, placement: .toolbar, prompt: "Search names, keywords, cameras")

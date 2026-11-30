@@ -30,6 +30,8 @@ final class AppState: ObservableObject {
     /// Groups found by Find Similar Shots, shown in a sheet until stacked or dismissed.
     @Published var similarGroups: [SimilarGroup]?
     @Published var findingSimilar = false
+    /// Match exposure and colour across the selection (sheet).
+    @Published var showMatch = false
     /// Photos shown side by side in Survey (2-8).
     @Published var surveyIds: [Int64] = []
     @Published var labelFilter: String?
@@ -420,6 +422,20 @@ final class AppState: ObservableObject {
         default: return false
         }
         return true
+    }
+
+    /// Apply accepted match proposals: exposure and custom white balance only, one history step per photo.
+    func applyMatch(_ proposals: [MatchProposal], referenceName: String) {
+        guard let core, !proposals.isEmpty else { return }
+        let rows: [[String: Any]] = proposals.map {
+            ["imageId": $0.imageId, "exposure": $0.exposure, "temperature": $0.temperature.rounded(), "tint": $0.tint.rounded()]
+        }
+        do {
+            let _: JSONValue = try core.analysis(["command": "applyMatch", "label": "Match to \(referenceName)", "proposals": rows])
+            let ids = proposals.map(\.imageId)
+            editsChanged(ids)
+            if let d = develop, ids.contains(d.item.id) { develop = nil; _ = developSession() }
+        } catch { errorMessage = error.localizedDescription }
     }
 
     // MARK: culling (photo analysis)

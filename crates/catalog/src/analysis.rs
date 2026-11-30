@@ -17,6 +17,8 @@ use std::collections::HashMap;
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
+use pe_pipeline::matching::Region;
+
 use crate::{time, Catalog, CatalogError, Result};
 
 /// Focus below this is "soft focus".
@@ -457,6 +459,105 @@ impl Catalog {
     }
 }
 
+/// Proposed exposure and white balance for one photo of a set, to match the reference.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchProposal {
+    pub image_id: i64,
+    /// "faces" when faces were matched, "photo" for the whole frame.
+    pub matched: &'static str,
+    pub exposure_from: f32,
+    pub exposure: f32,
+    pub temperature_from: f32,
+    pub temperature: f32,
+    pub tint_from: f32,
+    pub tint: f32,
+    /// What's left after matching (0 = exact); large values mean the photos are too different.
+    pub residual: f32,
+}
+
+impl Catalog {
+    fn match_frame(&self, id: i64) -> Result<(pe_raw::RawFrame, crate::Settings, Vec<Region>)> {
+        let img = self
+            .image(id)?
+            .ok_or_else(|| CatalogError::Invalid(format!("no photo {id}")))?;
+        let frame = pe_raw::decode_file(std::path::Path::new(&img.path))
+            .map_err(|e| CatalogError::Invalid(format!("{}: {e}", img.name)))?;
+        let frame = pe_pipeline::prepare_preview(&frame, 256);
+        let settings = self.render_settings(id)?;
+        let faces = self
+            .analysis(id)?
+            .map(|a| {
+                a.faces
+                    .iter()
+                    .map(|f| Region {
+                        x: f.x as f32,
+                        y: f.y as f32,
+                        w: f.w as f32,
+                        h: f.h as f32,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok((frame, settings, faces))
+    }
+
+    /// Exposure and white balance that make each target look like the reference: over the faces when
+    /// `faces` is set and both photos have some, else over the whole photo. Nothing is applied;
+    /// photos that can't be matched (unreadable, nearly all clipped) are left out.
+    pub fn match_proposals(
+        &self,
+        reference: i64,
+        targets: &[i64],
+        faces: bool,
+    ) -> Result<Vec<MatchProposal>> {
+        use pe_pipeline::matching::{match_look, measure};
+        let (rf, rs, r_faces) = self.match_frame(reference)?;
+        let use_faces = faces && !r_faces.is_empty();
+        let regions: &[Region] = if use_faces { &r_faces } else { &[] };
+        let look = measure(&rf, &rs, regions)
+            .map_err(|e| CatalogError::Invalid(e.to_string()))?
+            .ok_or_else(|| {
+                CatalogError::Invalid("the reference has too little usable detail to match".into())
+            })?;
+        // Decode one at a time on this thread (the catalog connection isn't shared), then match.
+        let mut out = Vec::new();
+        for &id in targets.iter().filter(|&&t| t != reference) {
+            let Ok((frame, s, t_faces)) = self.match_frame(id) else {
+                continue;
+            };
+            let by_faces = use_faces && !t_faces.is_empty();
+            let regs: &[Region] = if by_faces { &t_faces } else { &[] };
+            let Ok(Some(m)) = match_look(&frame, &s, regs, look) else {
+                continue;
+            };
+            let (t0, tint0) = pe_pipeline::matching::current_wb(&frame, &s);
+            out.push(MatchProposal {
+                image_id: id,
+                matched: if by_faces { "faces" } else { "photo" },
+                exposure_from: s.exposure,
+                exposure: m.exposure,
+                temperature_from: t0,
+                temperature: m.temperature,
+                tint_from: tint0,
+                tint: m.tint,
+                residual: m.residual,
+            });
+        }
+        Ok(out)
+    }
+}
+
+/// One accepted match proposal.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchApply {
+    pub image_id: i64,
+    pub exposure: f32,
+    pub temperature: f32,
+    pub tint: f32,
+}
+
 /// An analysis operation as JSON, for the app and the command line, e.g.
 /// `{"command": "pending", "version": 1, "limit": 50}`.
 #[derive(Debug, Clone, Deserialize)]
@@ -495,6 +596,19 @@ pub enum AnalysisCommand {
     },
     /// Forget every analysis so the photos are analysed again (best-pick marks go too).
     Reset,
+    /// Apply match proposals: set only exposure and a custom white balance, one history step per photo.
+    ApplyMatch {
+        proposals: Vec<MatchApply>,
+        label: String,
+    },
+    /// Exposure and white balance proposals to match `targets` to `reference` (see
+    /// [`Catalog::match_proposals`]).
+    Match {
+        reference: i64,
+        targets: Vec<i64>,
+        #[serde(default)]
+        faces: bool,
+    },
 }
 
 fn default_limit() -> usize {
@@ -530,6 +644,31 @@ impl Catalog {
             AnalysisCommand::SimilarGroups { image_ids, options } => to(serde_json::to_value(
                 self.similar_groups(image_ids.as_deref(), *options)?,
             ))?,
+            AnalysisCommand::Match {
+                reference,
+                targets,
+                faces,
+            } => to(serde_json::to_value(
+                self.match_proposals(*reference, targets, *faces)?,
+            ))?,
+            AnalysisCommand::ApplyMatch { proposals, label } => {
+                let edits: Vec<(i64, crate::develop::SettingsEdit)> = proposals
+                    .iter()
+                    .map(|p| {
+                        let p = *p;
+                        let f: crate::develop::SettingsEdit = Box::new(move |s| {
+                            s.exposure = p.exposure.clamp(-5.0, 5.0);
+                            s.white_balance = pe_pipeline::settings::WhiteBalance::Custom {
+                                temperature: p.temperature,
+                                tint: p.tint,
+                            };
+                        });
+                        (p.image_id, f)
+                    })
+                    .collect();
+                self.develop_update(&edits, label)?;
+                json!({ "ok": true })
+            }
             AnalysisCommand::Reset => {
                 let n = self.conn.execute("DELETE FROM analysis", [])?;
                 json!({ "removed": n })
