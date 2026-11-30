@@ -145,7 +145,9 @@ struct PhotoAnalyser {
         let px = CGRect(x: r.minX * CGFloat(cg.width), y: r.minY * CGFloat(cg.height),
                         width: r.width * CGFloat(cg.width), height: r.height * CGFloat(cg.height)).integral
         guard px.width >= 16, px.height >= 16, let crop = cg.cropping(to: px) else { return nil }
-        let scale = 256 / max(px.width, px.height)
+        // Shrink large regions to 256 px, but never enlarge a small one: upscaling blurs it and
+        // would make a sharp, small face read as soft.
+        let scale = min(1, 256 / max(px.width, px.height))
         let w = max(3, Int(px.width * scale)), h = max(3, Int(px.height * scale))
         var grey = [UInt8](repeating: 0, count: w * h)
         let ok = grey.withUnsafeMutableBytes { buf -> Bool in

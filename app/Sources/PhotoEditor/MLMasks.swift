@@ -217,6 +217,21 @@ final class ObjectSelector: @unchecked Sendable {
     }
 }
 
+private func boxBlur(_ src: [UInt8], _ w: Int, _ h: Int) -> [UInt8] {
+    var out = src
+    for y in 0..<h {
+        for x in 0..<w {
+            var sum = 0, n = 0
+            for dy in -1...1 { for dx in -1...1 {
+                let (xx, yy) = (x + dx, y + dy)
+                if xx >= 0, xx < w, yy >= 0, yy < h { sum += Int(src[yy * w + xx]); n += 1 }
+            } }
+            out[y * w + x] = UInt8(sum / n)
+        }
+    }
+    return out
+}
+
 /// Face, Eyes or Lips of everyone in the photo, from Vision face landmarks, as a raster.
 enum PeopleParts {
     enum Part: String { case face = "Face", eyes = "Eyes", lips = "Lips" }
@@ -245,13 +260,19 @@ enum PeopleParts {
                 ctx.fillPath()
                 continue
             }
+            // Vision traces only the visible opening (a smiling eye is a sliver), so grow the region
+            // in proportion to the face: an edit to "the eyes" should take in the eye, not a line.
+            let grow = max(2, f.boundingBox.width * Double(w) * (part == .eyes ? 0.07 : 0.03))
+            ctx.setStrokeColor(gray: 1, alpha: 1)
+            ctx.setLineWidth(grow)
+            ctx.setLineJoin(.round)
             for r in regions.compactMap({ $0 }) {
                 let pts = r.pointsInImage(imageSize: CGSize(width: w, height: h))
                 guard let first = pts.first else { continue }
                 ctx.move(to: first)
                 for p in pts.dropFirst() { ctx.addLine(to: p) }
                 ctx.closePath()
-                ctx.fillPath()
+                ctx.drawPath(using: .fillStroke)
             }
         }
         guard let img = ctx.makeImage(), let data = img.dataProvider?.data as Data? else { return nil }
@@ -260,6 +281,8 @@ enum PeopleParts {
         var bytes = [UInt8](repeating: 0, count: w * h)
         let row = img.bytesPerRow
         for y in 0..<h { for x in 0..<w { bytes[y * w + x] = data[y * row + x] } }
+        // A soft edge (two 3x3 box blurs) so adjustments fade out instead of stopping at a hard line.
+        for _ in 0..<2 { bytes = boxBlur(bytes, w, h) }
         return GreyRaster(width: w, height: h, bytes: bytes)
     }
 }
