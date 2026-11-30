@@ -938,6 +938,8 @@ struct DevelopPanel: View {
                      isExpanded: Binding(get: { expanded.contains(title) },
                                          set: { if $0 { expanded.insert(title) } else { expanded.remove(title) } }),
                      isModified: modified, onReset: onReset, accessory: accessory, content: content)
+            .environment(\.sectionNotes, model.sectionNotes[title] ?? [])
+            .environment(\.showEvidence, { model.showClipping.toggle() })
     }
 
     /// Band rows a targeted drag will move, tinted by their share (no motion: it follows the pointer).

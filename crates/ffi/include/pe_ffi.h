@@ -64,6 +64,9 @@ char *pe_catalog_analysis_json(PeCatalog *h, const char *command_json);
    jpeg: the preview Claude sees (may be NULL). Blocking: call off the main thread. Returns
    {"changes":[{"key","label","section","from","to"}],"explanation","model","costUsd"} or {"error","kind"}. */
 char *pe_assist_describe_json(const char *key, const char *request_json, const uint8_t *jpeg, size_t jpeg_len);
+/* Edit coach: same request (prompt ignored); returns {"observations":[{"text","section","evidence"}],"proposal":{...}}
+   or {"error","kind"}. Blocking. */
+char *pe_assist_coach_json(const char *key, const char *request_json, const uint8_t *jpeg, size_t jpeg_len);
 /* Settings JSON with accepted changes applied (temperature/tint make white balance custom). */
 char *pe_assist_apply_json(const char *request_json, const char *changes_json);
 

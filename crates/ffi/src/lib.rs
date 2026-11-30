@@ -873,6 +873,27 @@ pub unsafe extern "C" fn pe_assist_describe_json(
     }
 }
 
+/// Ask the edit coach (blocking). See pe_ffi.h.
+#[no_mangle]
+pub unsafe extern "C" fn pe_assist_coach_json(
+    key: *const c_char,
+    request_json: *const c_char,
+    jpeg: *const u8,
+    jpeg_len: usize,
+) -> *mut c_char {
+    let req: pe_assist::Request = match str_in(request_json).map(serde_json::from_str) {
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return error_out(e),
+        None => return error_out("missing request"),
+    };
+    let jpeg =
+        (!jpeg.is_null() && jpeg_len > 0).then(|| std::slice::from_raw_parts(jpeg, jpeg_len));
+    match pe_assist::coach(str_in(key).unwrap_or(""), &req, jpeg) {
+        Ok(c) => json_out(&c),
+        Err(e) => json_out(&serde_json::json!({ "error": e.to_string(), "kind": e.kind() })),
+    }
+}
+
 /// Settings with accepted assist changes applied. See pe_ffi.h.
 #[no_mangle]
 pub unsafe extern "C" fn pe_assist_apply_json(

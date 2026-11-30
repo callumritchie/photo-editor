@@ -79,8 +79,12 @@ enum Cmd {
     Assist {
         catalog: PathBuf,
         id: i64,
-        #[arg(long)]
+        /// What to change; leave out with --coach.
+        #[arg(long, default_value = "")]
         prompt: String,
+        /// Ask the edit coach what would improve the photo instead.
+        #[arg(long)]
+        coach: bool,
         #[arg(long, default_value = pe_assist::DEFAULT_MODEL)]
         model: String,
         #[arg(long)]
@@ -341,6 +345,7 @@ fn main() -> Result<()> {
             catalog,
             id,
             prompt,
+            coach,
             model,
             apply,
         } => {
@@ -358,8 +363,18 @@ fn main() -> Result<()> {
             };
             let jpeg = pe_assist::preview_jpeg(&frame, &req.settings);
             let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
-            let p = pe_assist::describe_edit(&key, &req, jpeg.as_deref())
-                .map_err(|e| anyhow::anyhow!("{} ({})", e, e.kind()))?;
+            let p = if coach {
+                let c = pe_assist::coach(&key, &req, jpeg.as_deref())
+                    .map_err(|e| anyhow::anyhow!("{} ({})", e, e.kind()))?;
+                println!("{}", serde_json::to_string_pretty(&c.observations)?);
+                c.proposal
+            } else {
+                if prompt.trim().is_empty() {
+                    bail!("give --prompt, or --coach");
+                }
+                pe_assist::describe_edit(&key, &req, jpeg.as_deref())
+                    .map_err(|e| anyhow::anyhow!("{} ({})", e, e.kind()))?
+            };
             println!("{}", serde_json::to_string_pretty(&p)?);
             if apply && !p.changes.is_empty() {
                 let new = pe_assist::apply(&req, &p.changes);
@@ -367,7 +382,11 @@ fn main() -> Result<()> {
                     &[id],
                     &pe_catalog::DevelopCommand::Set {
                         settings: new,
-                        label: Some(format!("Assist: {}", prompt.trim())),
+                        label: Some(if coach {
+                            "Edit coach".to_string()
+                        } else {
+                            format!("Assist: {}", prompt.trim())
+                        }),
                     },
                 )?;
             }

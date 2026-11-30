@@ -339,6 +339,180 @@ pub fn describe_edit(
     req: &Request,
     jpeg: Option<&[u8]>,
 ) -> Result<Proposal, AssistError> {
+    let v = post(key, &body(req, jpeg))?;
+    parse(req, &v)
+}
+
+// ---- edit coach ---------------------------------------------------------------------------------
+
+/// Measured facts about the preview, so observations rest on numbers rather than impressions.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewStats {
+    /// Share of pixels with a channel at 255 / at 0, in percent.
+    pub highlight_clip_pct: f32,
+    pub shadow_clip_pct: f32,
+    /// Mean luma, 0-255.
+    pub mean_luma: f32,
+    /// Mean of (R - B) and (G - (R + B) / 2) over mid-tones, -255..255: a rough warm/cool and
+    /// green/magenta lean.
+    pub warm_lean: f32,
+    pub green_lean: f32,
+}
+
+pub fn stats_from_jpeg(jpeg: &[u8]) -> Option<PreviewStats> {
+    let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+        .ok()?
+        .to_rgb8();
+    let n = (img.width() * img.height()) as f32;
+    let (mut hi, mut lo, mut sum, mut warm, mut green, mut mids) =
+        (0f32, 0f32, 0f32, 0f32, 0f32, 0f32);
+    for p in img.pixels() {
+        let [r, g, b] = p.0.map(f32::from);
+        if r >= 254.0 || g >= 254.0 || b >= 254.0 {
+            hi += 1.0;
+        }
+        if r <= 1.0 && g <= 1.0 && b <= 1.0 {
+            lo += 1.0;
+        }
+        let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        sum += y;
+        if (60.0..200.0).contains(&y) {
+            warm += r - b;
+            green += g - (r + b) / 2.0;
+            mids += 1.0;
+        }
+    }
+    Some(PreviewStats {
+        highlight_clip_pct: hi / n * 100.0,
+        shadow_clip_pct: lo / n * 100.0,
+        mean_luma: sum / n,
+        warm_lean: if mids > 0.0 { warm / mids } else { 0.0 },
+        green_lean: if mids > 0.0 { green / mids } else { 0.0 },
+    })
+}
+
+/// One thing the coach noticed, tied to the panel section it affects.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Observation {
+    pub text: String,
+    pub section: String,
+    /// What the eye button shows on the photo: "highlightClipping", "shadowClipping" or "none".
+    pub evidence: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoachResult {
+    pub observations: Vec<Observation>,
+    pub proposal: Proposal,
+}
+
+const COACH_SYSTEM: &str = "You are the edit coach in Fixer, a non-destructive raw photo editor. Look at the photo and its measured statistics and say what would most improve it, then suggest slider values that do it. You never generate or retouch pixels: you only move sliders.
+
+Rules:
+- At most three observations, most important first. Each is one plain sentence of at most 90 characters, in British English, grounded in what you see or in the statistics (quote a number when you use one).
+- Tie each observation to the panel section whose sliders address it, and give its evidence: highlightClipping or shadowClipping when clipping is the point, otherwise none.
+- Suggest absolute slider values inside their ranges; change only what your observations call for, with the restraint of a careful photographer.
+- If nothing stands out, return no observations and no changes.";
+
+/// Request body for the coach (no network).
+pub fn coach_body(req: &Request, jpeg: Option<&[u8]>) -> Value {
+    let allowed = allowed(&req.settings);
+    let mut sections: Vec<&str> = Vec::new();
+    for p in &allowed {
+        if !sections.contains(&p.section) {
+            sections.push(p.section);
+        }
+    }
+    let stats = jpeg.and_then(stats_from_jpeg).unwrap_or_default();
+    let mut content = Vec::new();
+    if let Some(j) = jpeg {
+        content.push(
+            json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+            "data": base64::engine::general_purpose::STANDARD.encode(j)}}),
+        );
+    }
+    content.push(json!({"type": "text", "text": format!(
+        "Statistics of this preview: highlights clipped {:.1}% of pixels, shadows clipped {:.1}%, mean luma {:.0}/255, warm lean {:+.1}, green lean {:+.1}.\n\nSliders (current values are this photo's):\n{}\nWhat would improve this photo?",
+        stats.highlight_clip_pct, stats.shadow_clip_pct, stats.mean_luma, stats.warm_lean, stats.green_lean,
+        slider_table(&allowed, req))}));
+    let keys: Vec<&str> = allowed.iter().map(|p| p.key.as_str()).collect();
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "observations": {"type": "array", "items": {"type": "object", "properties": {
+                "text": {"type": "string"},
+                "section": {"type": "string", "enum": sections},
+                "evidence": {"type": "string", "enum": ["highlightClipping", "shadowClipping", "none"]}
+            }, "required": ["text", "section", "evidence"], "additionalProperties": false}},
+            "changes": {"type": "array", "items": {"type": "object", "properties": {
+                "key": {"type": "string", "enum": keys},
+                "value": {"type": "number"}
+            }, "required": ["key", "value"], "additionalProperties": false}}
+        },
+        "required": ["observations", "changes"],
+        "additionalProperties": false
+    });
+    json!({
+        "model": req.model,
+        "max_tokens": 16000,
+        "system": [{"type": "text", "text": COACH_SYSTEM, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": content}],
+        "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
+        "fallbacks": "default"
+    })
+}
+
+pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistError> {
+    match resp["stop_reason"].as_str() {
+        Some("refusal") => return Err(AssistError::Refusal),
+        Some("max_tokens") => return Err(AssistError::Truncated),
+        _ => {}
+    }
+    let text = resp["content"]
+        .as_array()
+        .and_then(|b| {
+            b.iter()
+                .find(|b| b["type"] == "text")
+                .and_then(|b| b["text"].as_str())
+        })
+        .ok_or_else(|| AssistError::Invalid("no text in the answer".into()))?;
+    #[derive(Deserialize)]
+    struct A {
+        observations: Vec<Observation>,
+        changes: Vec<RawChange>,
+    }
+    let a: A = serde_json::from_str(text).map_err(|e| AssistError::Invalid(e.to_string()))?;
+    let usage: Usage = serde_json::from_value(resp["usage"].clone()).unwrap_or_default();
+    let model = resp["model"].as_str().unwrap_or(&req.model).to_string();
+    let raw: Vec<(String, f32)> = a.changes.into_iter().map(|c| (c.key, c.value)).collect();
+    let observations: Vec<Observation> = a
+        .observations
+        .into_iter()
+        .take(3)
+        .map(|mut o| {
+            o.text = o.text.trim().to_string();
+            o
+        })
+        .collect();
+    let explanation = observations
+        .first()
+        .map(|o| o.text.clone())
+        .unwrap_or_default();
+    Ok(CoachResult {
+        observations,
+        proposal: Proposal {
+            changes: check(req, &raw),
+            explanation,
+            cost_usd: cost(&model, &usage),
+            model,
+        },
+    })
+}
+
+fn post(key: &str, body: &Value) -> Result<Value, AssistError> {
     if key.trim().is_empty() {
         return Err(AssistError::NoKey);
     }
@@ -352,7 +526,7 @@ pub fn describe_edit(
         .header("anthropic-version", API_VERSION)
         .header("anthropic-beta", "server-side-fallback-2026-07-01")
         .header("content-type", "application/json")
-        .json(&body(req, jpeg))
+        .json(body)
         .send()
         .map_err(|e| AssistError::Network(e.to_string()))?;
     let status = resp.status().as_u16();
@@ -363,7 +537,13 @@ pub fn describe_edit(
         let message = v["error"]["message"].as_str().unwrap_or("").to_string();
         return Err(AssistError::Api { status, message });
     }
-    parse(req, &v)
+    Ok(v)
+}
+
+/// Ask the coach. Blocking; call it off the main thread. `req.prompt` is ignored.
+pub fn coach(key: &str, req: &Request, jpeg: Option<&[u8]>) -> Result<CoachResult, AssistError> {
+    let v = post(key, &coach_body(req, jpeg))?;
+    parse_coach(req, &v)
 }
 
 /// The preview Claude sees: the photo rendered with `settings` (crop included) at 1024 px on the long
@@ -530,6 +710,40 @@ mod tests {
             .kind(),
             "overloaded"
         );
+    }
+
+    #[test]
+    fn coach_parses_and_measures() {
+        let r = req("");
+        let resp = json!({
+            "model": "claude-opus-5-5", "stop_reason": "end_turn",
+            "usage": {"input_tokens": 6000, "output_tokens": 600},
+            "content": [{"type": "text", "text": serde_json::to_string(&json!({
+                "observations": [
+                    {"text": " Highlights clip on 2.1% of the photo, mostly the wet floor. ", "section": "Tone", "evidence": "highlightClipping"},
+                    {"text": "a", "section": "Tone", "evidence": "none"},
+                    {"text": "b", "section": "Tone", "evidence": "none"},
+                    {"text": "c", "section": "Tone", "evidence": "none"}],
+                "changes": [{"key": "highlights", "value": -48}, {"key": "whites", "value": -8}]
+            })).unwrap()}]
+        });
+        let c = parse_coach(&r, &resp).unwrap();
+        assert_eq!(c.observations.len(), 3, "at most three");
+        assert!(c.observations[0].text.starts_with("Highlights"));
+        assert_eq!(c.proposal.changes.len(), 2);
+        let b = coach_body(&r, None);
+        assert_eq!(
+            b["output_config"]["format"]["schema"]["required"],
+            json!(["observations", "changes"])
+        );
+        // A white JPEG is 100% highlight-clipped.
+        let white = image::RgbImage::from_pixel(8, 8, image::Rgb([255, 255, 255]));
+        let mut j = std::io::Cursor::new(Vec::new());
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, 95)
+            .encode_image(&white)
+            .unwrap();
+        let st = stats_from_jpeg(&j.into_inner()).unwrap();
+        assert!(st.highlight_clip_pct > 99.0);
     }
 
     #[test]
