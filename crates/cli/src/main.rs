@@ -67,6 +67,13 @@ enum Cmd {
         #[arg(long)]
         command: String,
     },
+    /// Run a photo-analysis command (JSON) on a catalog, e.g.
+    /// `pe analysis Lib.pecat --command '{"command":"similarGroups"}'`.
+    Analysis {
+        catalog: PathBuf,
+        #[arg(long)]
+        command: String,
+    },
     /// List folders in a catalog with image counts.
     Folders { catalog: PathBuf },
     /// List develop presets; import preset files (.pepreset or .xmp) or export one.
@@ -315,6 +322,15 @@ fn main() -> Result<()> {
             println!(
                 "{}",
                 serde_json::to_string_pretty(&cat.library_execute(&cmd)?)?
+            );
+            Ok(())
+        }
+        Cmd::Analysis { catalog, command } => {
+            let mut cat = pe_catalog::Catalog::open(&catalog)?;
+            let cmd: pe_catalog::AnalysisCommand = serde_json::from_str(&command)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&cat.analysis_execute(&cmd)?)?
             );
             Ok(())
         }

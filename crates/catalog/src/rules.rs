@@ -74,6 +74,23 @@ pub enum Field {
     VirtualCopy,
     /// Member of a collection (by id; smart collections are expanded).
     Collection,
+    /// Photo analysis (see `analysis.rs`); photos not yet analysed never match these.
+    /// Number of faces found.
+    Faces,
+    /// Any face with its eyes closed.
+    EyesClosed,
+    /// Focus score below `analysis::SOFT_FOCUS`.
+    SoftFocus,
+    /// Overall aesthetic score, -1 to 1.
+    Aesthetics,
+    /// Has been analysed.
+    Analysed,
+    /// Best pick of its similar group.
+    BestPick,
+    /// Scene labels found in the photo ("dog", "beach").
+    Subject,
+    /// Text recognised in the photo.
+    PhotoText,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,6 +148,11 @@ fn like_escape(s: &str) -> String {
     s.replace('\\', "\\\\")
         .replace('%', "\\%")
         .replace('_', "\\_")
+}
+
+/// A column of the photo's analysis row, NULL when it has none.
+fn analysis_col(col: &str) -> String {
+    format!("(SELECT a.{col} FROM analysis a WHERE a.image_id = i.id)")
 }
 
 struct Compiler<'a> {
@@ -389,6 +411,25 @@ impl Compiler<'_> {
                     op => return Err(bad(op)),
                 }
             }
+            Field::Faces => self.number(&analysis_col("faces"), c)?,
+            Field::Aesthetics => self.number(&analysis_col("aesthetics"), c)?,
+            Field::Subject => self.text(&analysis_col("labels"), c)?,
+            Field::PhotoText => self.text(&analysis_col("text"), c)?,
+            Field::EyesClosed | Field::SoftFocus | Field::Analysed | Field::BestPick => {
+                let test = match c.field {
+                    Field::EyesClosed => "a.eyes_closed = 1".to_string(),
+                    Field::SoftFocus => format!("a.focus < {}", crate::analysis::SOFT_FOCUS),
+                    Field::BestPick => "a.best = 1".to_string(),
+                    _ => "1".to_string(),
+                };
+                let e =
+                    format!("EXISTS (SELECT 1 FROM analysis a WHERE a.image_id = i.id AND {test})");
+                if Self::truthy(c)? {
+                    e
+                } else {
+                    format!("NOT {e}")
+                }
+            }
             Field::Text => {
                 if !matches!(c.op, Op::Contains | Op::NotContains) {
                     return Err(bad(c.op));
@@ -403,6 +444,8 @@ impl Compiler<'_> {
                     self.text("i.camera_make", &positive)?,
                     self.text("i.lens", &positive)?,
                     self.text("i.copy_name", &positive)?,
+                    self.text(&analysis_col("labels"), &positive)?,
+                    self.text(&analysis_col("text"), &positive)?,
                 ];
                 let kw = self.text("k.name", &positive)?;
                 alts.push(format!(
