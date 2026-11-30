@@ -162,6 +162,8 @@ final class DevelopModel: ObservableObject {
         preview = await Task.detached(priority: .userInitiated) { PreviewImage(path: path, longEdge: 2048) }.value
         preview?.attachRasters(core: core, imageId: item.id)
         loading = false
+        // Masks a preset or paste brought from another photo are found again in this one.
+        adaptMasks()
         // Development aids for UI snapshots: PE_SELECT_MASK=<index>, PE_ADD_MASK=subject|sky|radial|...
         let env = ProcessInfo.processInfo.environment
         if let i = Int(env["PE_SELECT_MASK"] ?? ""), settings.masks.indices.contains(i) { selectedMask = i }
@@ -297,6 +299,7 @@ final class DevelopModel: ObservableObject {
                 state = st
                 if st.settings != settings { settings = st.settings }
                 requestRender()
+                if ["applyPreset", "paste"].contains(command["command"] as? String ?? "") { adaptMasks() }
                 onCommitted(item.id)
             }
         } catch { self.error = error.localizedDescription }
@@ -802,6 +805,11 @@ struct DevelopPanel: View {
                     Text(p.name)
                         .lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(model.appliedPreset == p.id ? FX.C.accent : FX.C.textPrimary)
+                    if p.adapts {
+                        Image(systemName: "wand.and.rays").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                            .help("Adapts: its subject, sky, face or depth masks are found again in each photo")
+                            .accessibilityLabel("Adapts to each photo")
+                    }
                     Spacer()
                     if model.appliedPreset == p.id {
                         Image(systemName: "checkmark").font(FX.T.caption).foregroundStyle(FX.C.accent)
