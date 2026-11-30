@@ -92,3 +92,17 @@ Read this before building or changing any UI in the Mac app. Every value named h
 - **Values that change on every pointer move live in `OnPhotoState`, not on `DevelopModel`.** Only the overlay and the readout observe them.
   Why: publishing them on the model re-evaluated the whole inspector per mouse move and blew the 8.3 ms drag budget (clipping on: 135 late ticks before, about 10 after).
   <!-- 2026-11-29 -->
+
+## Assist (AI suggestions)
+
+- **AI suggestions appear on the sliders themselves, never in a separate list.** A suggested value is an amber ghost thumb on its slider, joined to the current thumb by a faint amber line. The proposed value sits in the value slot (`#FFB27A`), with a ✓ toggle at the end of the row. Sections with no suggestion drop to 45% opacity, and section headers count their suggestions. Changes with no slider in view (masks, colour mixer, crop) are listed under "Also changes" in a sticky bar at the bottom of the inspector, together with the count, the cost chip, Discard (esc) and Apply n (↩).
+  Why: the user picked "On the sliders" over a command bar and a conversation thread. A suggestion is shown where you would make the change yourself, and the photo is never covered.
+  <!-- 2026-11-30: "I like the on the sliders view best" (prototype https://claude.ai/artifact/2ZVtkzeDanVm3vJftSHBFM) -->
+
+- **Ask is a pill field at the top of the inspector, and ⌘K only moves focus to it.** Thinking puts an amber edge on the field and a "Reading the photo…" line with Cancel under it. Errors (no key, offline, refusal, nothing to change) appear inline under the field, never as alerts.
+  Why: there's no panel to open or close, so a keyboard action that is used often never animates.
+  <!-- 2026-11-30 -->
+
+- **Every feature that proposes settings uses this one pattern:** describe an edit, edit coach, match across a set, learn my style, adaptive presets and auto crop/upright. Apply removes the ghosts, the thumbs tween into place in inspector order (stagger 0/30/55/75/90 ms, 220 ms `FX.M.easeOut`), and a toast with Undo fades in as the last one lands. Discard is instant.
+  Why: one proposal state, learned once; the user sees the change, then chooses it.
+  <!-- 2026-11-30 -->
