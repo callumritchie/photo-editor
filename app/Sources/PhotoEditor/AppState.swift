@@ -96,6 +96,10 @@ final class AppState: ObservableObject {
         if envs["PE_START_MODE"] == "survey" {
             enterSurvey(Array(images.prefix(Int(envs["PE_SURVEY_COUNT"] ?? "") ?? 4).map(\.id)))
         }
+        // PE_DOWNLOAD_MODELS=1: fetch the on-device models through the normal download path (smoke tests).
+        if envs["PE_DOWNLOAD_MODELS"] != nil {
+            Task { for m in ModelStore.all { await ModelStore.shared.download(m) } }
+        }
         // PE_AI_FILTER=eyesClosed|softFocus|bestPick|notAnalysed (UI snapshots).
         if let f = envs["PE_AI_FILTER"] { aiFilter = f; reload() }
         showKeywords = envs["PE_SHOW_KEYWORDS"] != nil
