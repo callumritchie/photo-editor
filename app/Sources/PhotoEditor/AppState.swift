@@ -434,6 +434,15 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Discard all analysis and start again (Settings › AI › Re-analyse).
+    func reanalyse() {
+        guard let core else { return }
+        let _: JSONValue? = try? core.analysis(["command": "reset"])
+        analysis.stop()
+        analysis.start()
+        reload()
+    }
+
     /// Survey the selection (2-8 photos), else the focused photo and its neighbours.
     func enterSurvey(_ ids: [Int64]? = nil) {
         var pick = ids ?? images.map(\.id).filter { selection.contains($0) }
