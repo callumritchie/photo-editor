@@ -5,7 +5,7 @@ import SwiftUI
 struct FilterBar: View {
     @EnvironmentObject var state: AppState
 
-    private var active: Bool { state.minRating > 0 || state.flagFilter != nil || state.labelFilter != nil }
+    private var active: Bool { state.minRating > 0 || state.flagFilter != nil || state.labelFilter != nil || state.aiFilter != nil }
 
     /// Full labels when there is room, icons only when the keywords inspector narrows the grid.
     var body: some View {
@@ -63,6 +63,13 @@ struct FilterBar: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
+            separator
+            group("Culling", compact) {
+                ai("Eyes closed", "eye.slash", "eyesClosed", compact)
+                ai("Soft focus", "camera.metering.unknown", "softFocus", compact)
+                ai("Best picks", "crown", "bestPick", compact)
+                ai("Not analysed", "hourglass", "notAnalysed", compact)
+            }
             Spacer(minLength: 0)
             if active {
                 Button(compact ? "Clear" : "Clear Filters") { state.clearFilters() }
@@ -71,6 +78,11 @@ struct FilterBar: View {
                     .help("Clear filters (⌥⌘L)")
             }
         }
+    }
+
+    /// Culling filters from photo analysis; one at a time, like the flag filter.
+    private func ai(_ title: String, _ icon: String, _ id: String, _ compact: Bool) -> some View {
+        chip(title, icon, compact, on: state.aiFilter == id) { state.aiFilter = state.aiFilter == id ? nil : id }
     }
 
     private var separator: some View { Rectangle().fill(FX.C.borderSubtle).frame(width: 1, height: 16) }
