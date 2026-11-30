@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 use crate::time::now_ms;
 use crate::{Catalog, CatalogError, Result};
 
+/// A change to part of a photo's settings (see [`Catalog::develop_update`]).
+pub type SettingsEdit = Box<dyn Fn(&mut Settings)>;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "command", rename_all = "camelCase")]
 pub enum DevelopCommand {
@@ -267,6 +270,19 @@ impl Catalog {
             history,
             snapshots,
         })
+    }
+
+    /// Change some settings of each photo with `edit`, keeping the rest, as one history step per photo
+    /// named `label` (one transaction). For proposals from Assist, which touch only a few values.
+    pub fn develop_update(&mut self, edits: &[(i64, SettingsEdit)], label: &str) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        for (id, edit) in edits {
+            let (mut s, _) = current(&tx, *id)?;
+            edit(&mut s);
+            commit(&tx, *id, &s, Some(label))?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Run a develop command on each image (one transaction), returning the new states.
