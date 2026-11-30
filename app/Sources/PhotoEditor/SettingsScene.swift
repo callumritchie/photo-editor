@@ -36,7 +36,10 @@ struct AISettingsView: View {
                         }
                     } else {
                         HStack {
-                            SecureField("Paste a key: sk-ant-…", text: $draft).frame(width: 220)
+                            SecureField("API key", text: $draft, prompt: Text("Paste a key: sk-ant-…"))
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 220)
                             Button("Save") {
                                 if ClaudeKey.save(draft) { savedKey = ClaudeKey.saved; draft = "" }
                             }

@@ -170,6 +170,13 @@ extension DevelopModel {
                 saveAndInsert(GreyRaster(width: 4, height: 4, bytes: [UInt8](repeating: 0, count: 16)), label: "Object",
                               kind: .object, to: index, mode: mode)
                 placingPoints = true
+                // PE_OBJECT_POINTS="x,y[;x,y]" (view fractions): simulated clicks for smoke tests.
+                if let pts = ProcessInfo.processInfo.environment["PE_OBJECT_POINTS"] {
+                    for p in pts.split(separator: ";") {
+                        let v = p.split(separator: ",").compactMap { Double($0) }
+                        if v.count == 2 { objectClick(CGPoint(x: v[0], y: v[1]), exclude: false) }
+                    }
+                }
             case .failure(let e): error = "Click-to-mask couldn't start: \(e.localizedDescription)"
             }
         }
