@@ -655,6 +655,10 @@ pub enum AnalysisCommand {
     },
     /// Forget every analysis so the photos are analysed again (best-pick marks go too).
     Reset,
+    /// Raster mask components in a photo's settings that were made for another photo (adaptive presets).
+    ForeignRasters {
+        image_id: i64,
+    },
     /// Apply match proposals: set only exposure and a custom white balance, one history step per photo.
     ApplyMatch {
         proposals: Vec<MatchApply>,
@@ -727,6 +731,14 @@ impl Catalog {
                     .collect();
                 self.develop_update(&edits, label)?;
                 json!({ "ok": true })
+            }
+            AnalysisCommand::ForeignRasters { image_id } => {
+                let v: Vec<serde_json::Value> = self
+                    .foreign_rasters(*image_id)?
+                    .into_iter()
+                    .map(|(id, label)| json!({"rasterId": id, "label": label}))
+                    .collect();
+                json!(v)
             }
             AnalysisCommand::Reset => {
                 let n = self.conn.execute("DELETE FROM analysis", [])?;

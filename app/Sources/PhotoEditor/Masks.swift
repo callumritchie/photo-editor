@@ -131,10 +131,10 @@ extension DevelopModel {
         }
     }
 
-    static func depthLabel(_ a: Double, _ b: Double) -> String { "Depth \(Int((a * 100).rounded()))–\(Int((b * 100).rounded()))%" }
+    nonisolated static func depthLabel(_ a: Double, _ b: Double) -> String { "Depth \(Int((a * 100).rounded()))–\(Int((b * 100).rounded()))%" }
 
     /// The band of a depth label ("Depth 50–100%"), as fractions.
-    static func depthBand(_ label: String) -> (Double, Double)? {
+    nonisolated static func depthBand(_ label: String) -> (Double, Double)? {
         let nums = label.split(whereSeparator: { !$0.isNumber }).compactMap { Double($0) }
         return nums.count == 2 ? (nums[0] / 100, nums[1] / 100) : nil
     }
@@ -184,6 +184,72 @@ extension DevelopModel {
             let raster = await Task.detached(priority: .userInitiated) { try? sel.mask(pts) }.value
             guard let raster else { return }
             replaceRaster(raster, label: "Object", history: exclude ? "Remove from Object" : "Add to Object")
+        }
+    }
+
+    // MARK: adaptive presets
+
+    /// Labels of masks that can be recomputed for any photo (an "adaptive" preset carries them).
+    nonisolated static func adapts(_ label: String) -> Bool {
+        ["Subject", "Sky", "Face", "Eyes", "Lips"].contains(label) || depthBand(label) != nil
+    }
+
+    /// Recompute masks whose raster was made for another photo (copied in by a preset, paste or sync):
+    /// Subject, Sky, Face, Eyes, Lips and Depth Range are found again in this photo, as one history step.
+    /// Select Object can't be (it needs your clicks), so it is reported instead.
+    func adaptMasks() {
+        guard let preview else { return }
+        struct Foreign: Decodable { let rasterId: String; let label: String }
+        guard let foreign: [Foreign] = try? core.analysis(["command": "foreignRasters", "imageId": item.id]),
+              !foreign.isEmpty else { return }
+        let s = settings
+        let wantsDepth = foreign.contains { Self.depthBand($0.label) != nil } && ModelStore.isReady(ModelStore.depth)
+        busy = "Adapting masks to this photo…"
+        Task {
+            let made: [(String, String, GreyRaster)] = await Task.detached(priority: .userInitiated) {
+                guard let img = preview.render(s.withoutGeometry), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return [] }
+                let depth = wantsDepth ? try? DepthMap.estimate(cg) : nil
+                var out: [(String, String, GreyRaster)] = []
+                for f in foreign {
+                    let r: GreyRaster?
+                    switch f.label {
+                    case "Subject": r = preview.selectSubject(s)
+                    case "Sky": r = preview.selectSky()
+                    case "Face": r = PeopleParts.mask(cg, .face)
+                    case "Eyes": r = PeopleParts.mask(cg, .eyes)
+                    case "Lips": r = PeopleParts.mask(cg, .lips)
+                    default:
+                        if let (a, b) = DevelopModel.depthBand(f.label), let depth { r = depth.band(near: a, far: b) } else { r = nil }
+                    }
+                    if let r { out.append((f.rasterId, f.label, r)) }
+                }
+                return out
+            }.value
+            busy = nil
+            var ids: [String: String] = [:]
+            for (old, _, raster) in made {
+                guard let id = try? core.saveRaster(imageId: item.id, raster) else { continue }
+                preview.addRaster(id: id, raster)
+                ids[old] = id
+            }
+            if !ids.isEmpty {
+                var masks = settings.masks
+                for m in masks.indices {
+                    for c in masks[m].components.indices {
+                        if case .raster(let rid, let label) = masks[m].components[c].shape, let new = ids[rid] {
+                            masks[m].components[c].shape = .raster(rasterId: new, label: label)
+                        }
+                    }
+                }
+                settings.masks = masks
+                requestRender()
+                commit(label: "Adapt Masks")
+            }
+            let missed = foreign.count - ids.count
+            if missed > 0 {
+                error = missed == 1 ? "One mask couldn't be found in this photo (Select Object masks need new clicks)."
+                                    : "\(missed) masks couldn't be found in this photo (Select Object masks need new clicks)."
+            }
         }
     }
 
@@ -616,5 +682,17 @@ struct DepthBandControl: View {
         .onAppear { lo = min(near, far) * 100; hi = max(near, far) * 100 }
         .onChange(of: near) { _, v in lo = min(v, far) * 100 }
         .onChange(of: far) { _, v in hi = max(near, v) * 100 }
+    }
+}
+
+extension PresetItem {
+    /// The preset carries masks that are recomputed for each photo it's applied to.
+    var adapts: Bool {
+        settings.masks.contains { m in
+            m.components.contains { c in
+                if case .raster(_, let label) = c.shape { return DevelopModel.adapts(label) }
+                return false
+            }
+        }
     }
 }
