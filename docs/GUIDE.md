@@ -28,6 +28,9 @@ Suspected duplicates are skipped. Imports are crash-safe and resumable. Progress
   - Stack, virtual-copy and missing-file badges sit inside the photo.
   - The selected photo has an amber ring, thicker on the focused one.
 - **Filter bar** (above the grid): minimum rating, picked or rejected, and colour label, as direct toggles. **Clear Filters** (⌥⌘L) appears when a filter is on. If filters or a search hide every photo, the grid says so and offers Clear Filters.
+- **Culling help** (from background analysis; see [Assist](#assist-ai)): at most two badges per photo (best of a group of similar shots, eyes closed, soft focus), and Culling filters in the filter bar: Eyes closed, Soft focus, Best picks, Not analysed. Nothing is flagged or rejected for you.
+- **Survey** (`N`, or Photo › Survey): 2–8 selected photos side by side at the largest size that fits. `P`/`X`/`U` flag the focused photo (`X` also takes it out of the survey), `0`–`5` rate, ←/→ move, `⌫` removes, `F` shows face boxes (amber where eyes are closed), `Esc` or `G` goes back.
+- **Find Similar Shots** (Photo menu): groups bursts and near-duplicates in the selection (or everything shown) and offers to stack each group with its best pick on top. The best pick weighs sharpness, open eyes and the aesthetic score; your own pick flag and rating always win.
 - **Thumbnail size:** View › Larger / Smaller Thumbnails (⌘= / ⌘−).
 - **Keys:**
   - `0`–`5` rating, `P` pick, `X` reject, `U` unflag;
@@ -95,15 +98,19 @@ In the Masks section of the inspector, which opens by itself when you select a m
   - a brush (paint, `⌥` to erase);
   - luminance and colour ranges (pick colours on the photo);
   - Select Subject (Apple's on-device Vision framework);
-  - Select Sky (a heuristic that works for ordinary daylight skies).
+  - Select Sky (a heuristic that works for ordinary daylight skies);
+  - Select Object: click the photo to add to the object, ⌥-click to remove (needs the click-to-mask model, see Settings › AI);
+  - Depth Range: a band from far to near (needs the depth model);
+  - Face, Eyes and Lips of everyone in the photo (Vision face landmarks).
 - **Combining:** add, subtract or intersect parts, and invert.
 - **Adjustments per mask:** temperature, tint, exposure, contrast, highlights, shadows, whites, blacks, texture, clarity, dehaze, saturation, sharpness and noise reduction.
+- **Adaptive presets:** when a preset, paste or sync brings Subject, Sky, Face, Eyes, Lips or Depth masks from another photo, they are found again in this photo ("Adapt Masks" in the history). Presets that carry such masks show a wand. Select Object masks can't adapt (they need your clicks).
 - **Overlay:** an amber overlay shows the selected mask on the cropped, straightened photo. Masks stay attached to the picture if you re-crop later.
 
 ## Organise
 
 - **Collections** and collection sets: drag photos onto a collection, or right-click › Add to Collection. A collection whose name starts with an emoji uses that emoji as its icon.
-- **Smart collections:** built from rules (rating, flag, label, keywords, camera, lens, exposure, dates, file type, edited, …). They always stay up to date.
+- **Smart collections:** built from rules (rating, flag, label, keywords, camera, lens, exposure, dates, file type, edited, and the analysis fields: faces, eyes closed, soft focus, best pick, aesthetic score, subject, text in the photo). They always stay up to date. In a new smart collection you can also *Describe the photos…* in words; Claude writes ordinary rule rows (using your library's own keywords, cameras and collections), shows how many photos match, and you check them before saving.
 - **Keywords:** hierarchical (⌘K; type `Animals > Birds` for levels).
   - The sidebar shows each keyword with the count of photos under it.
   - The keyword panel lists each keyword name first, with its parent path underneath.
@@ -111,6 +118,20 @@ In the Masks section of the inspector, which opens by itself when you select a m
 - **Virtual copies** (⌘'): each with its own edits.
 - **Stacks:** ⌘G to group, ⇧⌘G to remove; click the badge to expand.
 - **Remove from Library** (⌘⌫): never deletes files.
+
+## Assist (AI)
+
+AI in Fixer suggests; you decide. Its output is always slider values, masks, flags or groups you can see and undo, never new pixels.
+
+- **On this Mac (free):** background photo analysis (Apple Vision: faces and eyes, focus, aesthetic score, scene labels, text in the photo, horizon, a similarity fingerprint), culling help, Survey, similar shots, Match, masks, Straighten/Upright/crop suggestions and Auto (my style). Analysis pauses while you edit; the toolbar pill shows its progress (click it to pause). Turn it off or redo it in Settings › AI.
+- **With Claude (your own API key, pay as you go):** Describe an edit, the edit coach, and smart collections described in words. Add the key in **Settings › AI** (⌘,); it's kept in your Keychain. Each request shows its cost (about $0.02–0.05 on Opus 5.5; choose Sonnet or Haiku there to pay less), and the month's spend is shown in Settings. Only a 1024 px preview and the develop settings are sent, and only when you ask.
+
+In Develop:
+- **Describe an edit** (⌘K): type what you want ("warmer, lift the shadows"). Claude's suggestions appear on the sliders themselves as amber markers with a ✓ to accept or reject each; sections with suggestions open, and the photo previews the accepted ones. **Apply** (↩) makes one history step; **Discard** (Esc) leaves everything as it was.
+- **What would improve this?**: up to three observations, each shown under the section it affects (the eye button shows clipping on the photo), with suggested values on the sliders.
+- **Auto (my style)**: suggestions learnt from photos you've edited (on this Mac; needs at least 20), with how many similar photos it's based on and how confident it is.
+- **Match Exposure and Colour** (Photo menu, two or more selected): makes the others look like a reference, over faces or the whole photo. Only Exposure and White Balance change; photos of different scenes are flagged and left unticked.
+- **Crop tool:** **Straighten** (verticals upright, or the horizon level when there are no verticals), **Upright** (also corrects converging verticals) and **Suggest Crop** (click again for the next).
 
 ## Previews
 
@@ -151,6 +172,7 @@ Library commands:
 - **Editing:** `pe develop LIB ID --command '{"command":"set","settings":{"exposure":0.5}}'`. Other commands include `undo`, `redo`, `reset` and `applyPreset`.
 - **Organising:** `pe library LIB --command '{"command":"addKeywords","imageIds":[1],"paths":["Trips > Paris"]}'`. It also manages collections, smart collections, virtual copies and stacks.
 - **Querying:** `pe ls LIB --query '{"text":"paris","collapseStacks":true}'`.
+- **Analysis and AI:** `pe analysis LIB --command '{"command":"similarGroups"}'` (also `progress`, `pending`, `match`, `upright`, `suggestCrops`, `predictStyle`, `reset`); with `ANTHROPIC_API_KEY` set, `pe assist LIB ID --prompt "warmer"` (or `--coach`; `--apply` commits) and `pe describe-collection LIB "closed eyes from Tuesday"`.
 - **Exporting:** `pe export LIB [IDS…] --to DIR [--format jpeg|png|tiff|original --space srgb|p3|adobe|prophoto --long-edge 2048 --name "{date}_{seq:3}"]`, or `--settings FILE` with JSON from `pe export-settings`.
 
 Golden images (`fixtures/golden/`) are small renders of the CC0 samples. After an intended visual change, re-baseline with
@@ -175,6 +197,11 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_GALLERY=1` (+ `PE_GALLERY_WORST=1`) | Show the component gallery, with demo or worst-case data. |
 | `PE_PERF_DRAG=<n>` + `PE_PERF_OUT=<file>` | Move Exposure n times at 120 Hz and write main-thread tick timings (the target median is 8.3 ms). |
 | `PE_SNAPSHOT_FRAMES=<dir>` (+ `PE_SNAPSHOT_FRAME_COUNT`) | Sweep Exposure and write one window snapshot per rendered step (used for the README GIF). |
+| `PE_NO_ANALYSIS`, `PE_PERF_ANALYSIS` | Don't start background analysis; or keep analysing during a scripted drag (worst-case performance). |
+| `PE_START_MODE=survey` (+ `PE_SURVEY_COUNT`), `PE_AI_FILTER=eyesClosed\|…`, `PE_FIND_SIMILAR` | Start in Survey, with a culling filter, or with Find Similar Shots open. |
+| `PE_ASSIST_FIXTURE=<json>` (+ `PE_START_ASSIST`, `PE_ASSIST_APPLY`) | Show a saved Claude answer (`crates/assist/tests/fixtures/`), without a request, and optionally apply it. |
+| `PE_START_STYLE`, `PE_SHOW_SETTINGS`, `PE_NEW_SMART`, `PE_SHOW_MATCH=<n>` | Run Auto (my style), or open Settings › AI, a new smart collection or Match for the first n photos. |
+| `PE_DOWNLOAD_MODELS`, `PE_OBJECT_POINTS=x,y;…` | Download the on-device models; simulate clicks for Select Object. |
 | `PE_REDUCE_TRANSPARENCY`, `PE_INCREASE_CONTRAST` | Stand in for those system accessibility settings, to check the solid-panel and strong-edge fallbacks. |
 
 `scripts/readme-shots.sh` rebuilds a demo library from the sample raws and regenerates every image in `docs/images/`.
