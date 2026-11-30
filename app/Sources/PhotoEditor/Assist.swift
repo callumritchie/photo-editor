@@ -371,7 +371,11 @@ struct AskField: View {
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
             }
         }
-        .onChange(of: model.assist.phase) { _, phase in if phase == .idle { text = "" } }
+        .onChange(of: model.assist.phase, initial: true) { _, phase in
+            // Show what was asked while its answer is on screen; clear when it's applied or discarded.
+            if phase == .idle { text = "" } else if text.isEmpty, model.assist.prompt != "What would improve this?",
+                                                    model.assist.prompt != "Auto (my style)" { text = model.assist.prompt }
+        }
     }
 }
 

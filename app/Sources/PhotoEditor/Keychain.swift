@@ -83,6 +83,7 @@ enum ClaudeSpend {
     /// "$0.37", "<$0.01" for a tiny non-zero amount, "$0.00" for none.
     static func format(_ d: Double) -> String {
         if d > 0 && d < 0.005 { return "<$0.01" }
-        return d.formatted(.currency(code: "USD").precision(.fractionLength(2)))
+        // Anthropic bills in US dollars; "$0.37" reads better than the locale's "US$0.37".
+        return String(format: "$%.2f", d)
     }
 }
