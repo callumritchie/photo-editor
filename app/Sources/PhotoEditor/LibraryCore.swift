@@ -99,6 +99,14 @@ struct RuleField {
         RuleField(id: "edited", label: "Edited", kind: .bool),
         RuleField(id: "virtualCopy", label: "Virtual copy", kind: .bool),
         RuleField(id: "collection", label: "Collection", kind: .collection),
+        RuleField(id: "subject", label: "Subject (from analysis)", kind: .text),
+        RuleField(id: "photoText", label: "Text in photo", kind: .text),
+        RuleField(id: "faces", label: "Faces", kind: .number),
+        RuleField(id: "eyesClosed", label: "Eyes closed", kind: .bool),
+        RuleField(id: "softFocus", label: "Soft focus", kind: .bool),
+        RuleField(id: "bestPick", label: "Best pick", kind: .bool),
+        RuleField(id: "aesthetics", label: "Aesthetic score (−1 to 1)", kind: .number),
+        RuleField(id: "analysed", label: "Analysed", kind: .bool),
     ]
 
     static func named(_ id: String) -> RuleField { all.first { $0.id == id } ?? all[0] }

@@ -102,7 +102,9 @@ pub struct SimilarGroup {
 pub struct GroupOptions {
     /// Largest gap between neighbouring captures, in seconds.
     pub max_gap_seconds: f64,
-    /// Largest feature-print distance between neighbours.
+    /// Largest feature-print distance between neighbours. Vision's prints are unit length: the same
+    /// frame saved twice measured 0.30 and different scenes 0.76 or more (median 1.06) on the sample
+    /// set, so 0.6 keeps bursts together without merging scenes.
     pub max_distance: f64,
 }
 
@@ -113,6 +115,15 @@ impl Default for GroupOptions {
             max_distance: 0.6,
         }
     }
+}
+
+/// A photo waiting for analysis.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingPhoto {
+    pub id: i64,
+    pub path: String,
+    pub orientation: u8,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -279,15 +290,25 @@ impl Catalog {
             .transpose()
     }
 
-    /// Up to `limit` photos with no analysis from analyser `version` (or newer), newest imports first.
-    pub fn pending_analysis(&self, version: u32, limit: usize) -> Result<Vec<i64>> {
+    /// Up to `limit` photos with no analysis from analyser `version` (or newer), newest imports
+    /// first, with what the analyser needs to open them.
+    pub fn pending_analysis(&self, version: u32, limit: usize) -> Result<Vec<PendingPhoto>> {
         let mut stmt = self.conn.prepare(
-            "SELECT i.id FROM images i LEFT JOIN analysis a ON a.image_id = i.id
+            "SELECT i.id, r.path, fo.rel_path, f.name, i.orientation
+             FROM images i JOIN files f ON f.id = i.file_id JOIN folders fo ON fo.id = f.folder_id
+             JOIN roots r ON r.id = fo.root_id LEFT JOIN analysis a ON a.image_id = i.id
              WHERE a.image_id IS NULL OR a.version < ?1
              ORDER BY i.imported_at DESC, i.id DESC LIMIT ?2",
         )?;
-        let ids = stmt.query_map(params![version, limit as i64], |r| r.get(0))?;
-        Ok(ids.collect::<rusqlite::Result<_>>()?)
+        let rows = stmt.query_map(params![version, limit as i64], |r| {
+            let (root, rel, name): (String, String, String) = (r.get(1)?, r.get(2)?, r.get(3)?);
+            Ok(PendingPhoto {
+                id: r.get(0)?,
+                path: crate::join_path(&root, &rel, &name),
+                orientation: r.get::<_, i64>(4)? as u8,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn analysis_progress(&self, version: u32) -> Result<AnalysisProgress> {
@@ -658,7 +679,9 @@ mod tests {
         assert!(a.eyes_closed());
         assert_eq!(a.feature_print, None, "prints stay out of the JSON");
         assert!(cat.pending_analysis(1, 50).unwrap().is_empty());
-        assert_eq!(cat.pending_analysis(2, 3).unwrap().len(), 3);
+        let pending = cat.pending_analysis(2, 3).unwrap();
+        assert_eq!(pending.len(), 3);
+        assert!(pending[0].path.ends_with(".jpg"));
         let p = cat.analysis_progress(1).unwrap();
         assert_eq!((p.done, p.total), (6, 6));
         // Saving again replaces the row.

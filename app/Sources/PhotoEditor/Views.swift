@@ -122,6 +122,12 @@ struct PhotoEditorApp: App {
                     .keyboardShortcut("g", modifiers: [.command, .shift])
                     .disabled(state.exportTargets.isEmpty)
                 Divider()
+                Button("Survey") { state.enterSurvey() }
+                    .help("Compare 2-8 photos side by side (N)")
+                    .disabled(state.images.count < 2)
+                Button("Find Similar Shots…") { state.findSimilarShots() }
+                    .disabled(state.findingSimilar || state.images.count < 2)
+                Divider()
                 Button("Remove from Library…") { state.confirmRemove = state.exportTargets }
                     .keyboardShortcut(.delete, modifiers: .command)
                     .disabled(state.exportTargets.isEmpty)
@@ -142,6 +148,8 @@ struct ContentView: View {
             Group {
                 if state.mode == .loupe, state.focusedItem != nil {
                     LoupeView()
+                } else if state.mode == .survey, state.surveyIds.count >= 2 {
+                    SurveyView()
                 } else {
                     GridView()
                 }
@@ -155,6 +163,7 @@ struct ContentView: View {
                                  canDevelop: !state.images.isEmpty)
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
+                    AnalysisPill(service: state.analysis)
                     if state.mode == .grid { libraryTools }
                     ControlCapsule {
                         FXIconButton(systemImage: "tag", label: "Keywords", shortcut: "⌘K", on: state.showKeywords, small: true) { state.showKeywords.toggle() }
@@ -184,6 +193,10 @@ struct ContentView: View {
         .onChange(of: state.collapseStacks) { state.reload() }
         .onChange(of: state.flagFilter) { state.reload() }
         .onChange(of: state.labelFilter) { state.reload() }
+        .onChange(of: state.aiFilter) { state.reload() }
+        .task { state.analysis.attach(state) }
+        .sheet(item: Binding(get: { state.similarGroups.map { SimilarSheetItem(groups: $0) } },
+                             set: { if $0 == nil { state.similarGroups = nil } })) { SimilarShotsSheet(groups: $0.groups) }
         .searchable(text: $state.searchText, placement: .toolbar, prompt: "Search names, keywords, cameras")
         .inspector(isPresented: $state.showKeywords) { KeywordPanel().inspectorColumnWidth(min: 240, ideal: 280, max: 400) }
         .sheet(item: $state.collectionSheet) { CollectionSheetView(sheet: $0) }
@@ -210,7 +223,9 @@ struct ContentView: View {
 
     /// Where am I: the photo in Develop, the source in Library (count in its own slot).
     @ViewBuilder private var titleBlock: some View {
-        if state.mode == .loupe, let item = state.focusedItem {
+        if state.mode == .survey {
+            WindowTitle(name: "Survey", source: state.sourceTitle, count: "\(state.surveyIds.count) photos")
+        } else if state.mode == .loupe, let item = state.focusedItem {
             let i = (state.images.firstIndex { $0.id == item.id } ?? 0) + 1
             WindowTitle(name: item.displayName, source: state.sourceTitle, count: "\(i) of \(state.images.count.formatted())")
         } else {
@@ -358,6 +373,7 @@ struct ThumbCell: View {
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 4) {
                     ThumbBadges(item: item)
+                    AnalysisBadgeRow(badges: item.analysis)
                     if missing {
                         PhotoBadge(tint: FX.C.warning) { Image(systemName: "exclamationmark.triangle.fill"); Text("Missing") }
                             .help("The original file can't be found at \(item.path)")
@@ -662,4 +678,10 @@ struct RenameKeywordSheet: View {
         .padding(20)
         .onAppear { name = keyword.name }
     }
+}
+
+/// Identifiable wrapper so the similar-shots result can drive `.sheet(item:)`.
+struct SimilarSheetItem: Identifiable {
+    let groups: [SimilarGroup]
+    var id: Int { groups.count }
 }
