@@ -31,6 +31,12 @@ final class DevelopModel: ObservableObject {
     @Published var brushErase = false
     @Published var pickingColor = false
     @Published var busy: String?
+    // AI masks (MLMasks.swift): kept for this photo's session.
+    var depthMap: DepthMap?
+    var objectSelector: ObjectSelector?
+    /// Select Object points (frame fractions) and whether clicks on the photo add them.
+    @Published var objectPoints: [ObjectPoint] = []
+    @Published var placingPoints = false
     var maskEditing: Bool { selectedMask != nil }
 
     // 1:1 zoom: centre in fractions of the full-resolution output; viewport in device pixels.
