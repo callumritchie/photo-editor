@@ -28,6 +28,8 @@ struct ImageItem: Codable, Identifiable, Hashable {
     var stackPosition: Int64?
     var stackSize: Int64 = 0
     var stackCollapsed = false
+    /// Culling badges from photo analysis; nil until analysed.
+    var analysis: AnalysisBadges?
 
     /// File name, plus the copy name for virtual copies.
     var displayName: String { copyName.map { "\(name) (\($0))" } ?? name }
@@ -74,6 +76,7 @@ struct Query: Codable {
     var keywordId: Int64? = nil
     var text: String? = nil
     var collapseStacks = true
+    var rules: RuleSetModel? = nil
     var sort = "captureTime"
     var descending = false
 }

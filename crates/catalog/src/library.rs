@@ -887,18 +887,22 @@ impl Catalog {
         Ok(id)
     }
 
-    /// Rasters by id (missing ids are skipped).
+    /// Rasters by id that belong to `image_id` (missing ids, and rasters made for another photo, are
+    /// skipped: a preset or paste can carry another photo's raster id, and its pixels would be wrong here).
     pub fn rasters(
         &self,
+        image_id: i64,
         ids: &[String],
     ) -> Result<std::collections::HashMap<String, pe_pipeline::masks::Raster>> {
         let mut out = std::collections::HashMap::new();
-        let mut stmt = self
-            .conn
-            .prepare("SELECT width, height, data FROM mask_rasters WHERE id = ?1")?;
+        let mut stmt = self.conn.prepare(
+            "SELECT width, height, data FROM mask_rasters WHERE id = ?1 AND image_id = ?2",
+        )?;
         for id in ids {
             let row: Option<(i64, i64, Vec<u8>)> = stmt
-                .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .query_row(params![id, image_id], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                })
                 .optional()?;
             if let Some((w, h, d)) = row {
                 out.insert(
@@ -917,12 +921,30 @@ impl Catalog {
     /// Develop settings with the rasters their masks refer to attached (for rendering).
     pub fn render_settings(&self, image_id: i64) -> Result<Settings> {
         let mut s = self.develop_settings(image_id)?;
-        self.attach_rasters(&mut s)?;
+        self.attach_rasters(&mut s, image_id)?;
         Ok(s)
     }
 
-    /// Load the rasters `s`'s masks refer to into `s.rasters`.
-    pub fn attach_rasters(&self, s: &mut Settings) -> Result<()> {
+    /// Raster components in a photo's settings whose raster isn't this photo's (copied in by a preset,
+    /// paste or sync), with their labels, so an adaptive mask can be recomputed for this photo.
+    pub fn foreign_rasters(&self, image_id: i64) -> Result<Vec<(String, String)>> {
+        let s = self.develop_settings(image_id)?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT 1 FROM mask_rasters WHERE id = ?1 AND image_id = ?2")?;
+        let mut out = Vec::new();
+        for c in s.masks.iter().flat_map(|m| m.components.iter()) {
+            if let pe_pipeline::masks::Shape::Raster { raster_id, label } = &c.shape {
+                if !stmt.exists(params![raster_id, image_id])? {
+                    out.push((raster_id.clone(), label.clone()));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Load the rasters `s`'s masks refer to (those made for `image_id`) into `s.rasters`.
+    pub fn attach_rasters(&self, s: &mut Settings, image_id: i64) -> Result<()> {
         let ids: Vec<String> = s
             .masks
             .iter()
@@ -933,7 +955,7 @@ impl Catalog {
             })
             .collect();
         if !ids.is_empty() {
-            s.rasters = std::sync::Arc::new(self.rasters(&ids)?);
+            s.rasters = std::sync::Arc::new(self.rasters(image_id, &ids)?);
         }
         Ok(())
     }

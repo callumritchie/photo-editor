@@ -109,3 +109,57 @@ fn raster_masks_are_stored_and_used_by_renders_and_exports() {
         "other half unchanged: {right_gain}"
     );
 }
+
+/// A preset or paste can carry another photo's raster id: it must not be used for this photo (its
+/// pixels belong to a different picture), and it is reported so an adaptive mask can be recomputed.
+#[test]
+fn another_photos_raster_is_not_used_and_is_reported() {
+    let t = tempfile::tempdir().unwrap();
+    let src = t.path().join("p");
+    std::fs::create_dir_all(&src).unwrap();
+    for i in 0..2u8 {
+        image::RgbImage::from_pixel(32, 24, image::Rgb([i * 90, 90, 160]))
+            .save(src.join(format!("IMG_{i}.jpg")))
+            .unwrap();
+    }
+    let mut cat = Catalog::create(&t.path().join("lib.pecat")).unwrap();
+    cat.import(&[src], &ImportOptions::default(), &mut |_| {})
+        .unwrap();
+    let ids: Vec<i64> = cat
+        .images(&Query::default())
+        .unwrap()
+        .iter()
+        .map(|i| i.id)
+        .collect();
+    let (a, b) = (ids[0], ids[1]);
+    let rid = cat.save_raster(a, 4, 4, &[255; 16]).unwrap();
+    let masks: Vec<pe_pipeline::masks::Mask> = serde_json::from_value(serde_json::json!([{
+        "id": "s", "components": [{"shape": {"type": "raster", "rasterId": rid, "label": "Subject"}}],
+        "adjust": {"exposure": 1.0}
+    }]))
+    .unwrap();
+    for id in [a, b] {
+        cat.develop_execute(
+            &[id],
+            &DevelopCommand::Set {
+                settings: Settings {
+                    masks: masks.clone(),
+                    ..Default::default()
+                },
+                label: None,
+            },
+        )
+        .unwrap();
+    }
+    assert_eq!(cat.render_settings(a).unwrap().rasters.len(), 1);
+    assert_eq!(
+        cat.render_settings(b).unwrap().rasters.len(),
+        0,
+        "a's raster isn't b's"
+    );
+    assert!(cat.foreign_rasters(a).unwrap().is_empty());
+    assert_eq!(
+        cat.foreign_rasters(b).unwrap(),
+        vec![(rid, "Subject".to_string())]
+    );
+}

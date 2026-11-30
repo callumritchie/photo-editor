@@ -1,0 +1,989 @@
+//! Assist: ask Claude for edits and get back slider changes, never pixels.
+//!
+//! "Describe an edit" sends a small preview, the photo's current settings and the list of sliders
+//! Claude may move (with their ranges) to the Claude Messages API, and asks for JSON that a schema
+//! constrains to `{changes: [{key, value}], explanation}`. Every change is then checked here: unknown
+//! keys are dropped, values are clamped to the slider's range, and values equal to the current one
+//! are left out. What comes back is a [`Proposal`] the app shows on the sliders for the user to
+//! accept or reject; nothing is applied by this crate.
+//!
+//! The key is the user's own (bring your own key). Requests are raw HTTPS: Rust has no official
+//! Anthropic SDK. The request shape (version header, `output_config.format`, server-side fallbacks)
+//! follows the API reference current in November 2026.
+
+use base64::Engine;
+use pe_develop::{params, temperature_spec, tint_spec, Group, ParamSpec};
+use pe_pipeline::settings::{Treatment, WhiteBalance};
+use pe_pipeline::Settings;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+pub const API_URL: &str = "https://api.anthropic.com/v1/messages";
+pub const API_VERSION: &str = "2026-10-21";
+pub const DEFAULT_MODEL: &str = "claude-opus-5-5";
+
+#[derive(Debug, thiserror::Error)]
+pub enum AssistError {
+    #[error("no Claude API key")]
+    NoKey,
+    #[error("can't reach Claude: {0}")]
+    Network(String),
+    /// HTTP error from the API, with its message.
+    #[error("Claude returned {status}: {message}")]
+    Api { status: u16, message: String },
+    #[error("Claude declined this request")]
+    Refusal,
+    #[error("the answer was cut off")]
+    Truncated,
+    #[error("unexpected answer: {0}")]
+    Invalid(String),
+}
+
+impl AssistError {
+    /// A short machine-readable kind for the app ("noKey", "offline", "overloaded", ...).
+    pub fn kind(&self) -> &'static str {
+        match self {
+            AssistError::NoKey => "noKey",
+            AssistError::Network(_) => "offline",
+            AssistError::Api {
+                status: 401 | 403, ..
+            } => "badKey",
+            AssistError::Api { status: 402, .. } => "noCredit",
+            AssistError::Api {
+                status: 429 | 529, ..
+            } => "overloaded",
+            AssistError::Api { .. } => "api",
+            AssistError::Refusal => "refusal",
+            AssistError::Truncated | AssistError::Invalid(_) => "invalid",
+        }
+    }
+}
+
+/// One edit request.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    pub prompt: String,
+    pub settings: Settings,
+    /// The camera's white balance, so "warmer" can start from it when white balance is as shot.
+    #[serde(default)]
+    pub as_shot_temperature: Option<f32>,
+    #[serde(default)]
+    pub as_shot_tint: Option<f32>,
+    #[serde(default = "default_model")]
+    pub model: String,
+}
+
+fn default_model() -> String {
+    DEFAULT_MODEL.into()
+}
+
+/// One proposed slider change.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    pub key: String,
+    pub label: String,
+    pub section: String,
+    pub from: f32,
+    pub to: f32,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct Usage {
+    #[serde(default)]
+    pub input_tokens: u64,
+    #[serde(default)]
+    pub output_tokens: u64,
+    #[serde(default)]
+    pub cache_read_input_tokens: u64,
+    #[serde(default)]
+    pub cache_creation_input_tokens: u64,
+}
+
+/// Claude's answer, checked against the sliders.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Proposal {
+    pub changes: Vec<Change>,
+    pub explanation: String,
+    pub model: String,
+    pub cost_usd: f64,
+}
+
+/// List price per million tokens (input, output) for the models offered in Settings.
+pub fn prices(model: &str) -> (f64, f64) {
+    match model {
+        m if m.starts_with("claude-haiku-5-5") => (0.10, 0.50),
+        m if m.starts_with("claude-sonnet-5-5") => (2.0, 10.0),
+        m if m.starts_with("claude-opus-5-5") => (4.0, 20.0),
+        _ => (4.0, 20.0),
+    }
+}
+
+/// Dollar cost of a request from its usage (cache reads at a tenth, cache writes at 1.25x input).
+pub fn cost(model: &str, u: &Usage) -> f64 {
+    let (i, o) = prices(model);
+    (u.input_tokens as f64 * i
+        + u.cache_read_input_tokens as f64 * i * 0.1
+        + u.cache_creation_input_tokens as f64 * i * 1.25
+        + u.output_tokens as f64 * o)
+        / 1e6
+}
+
+/// The sliders Claude may move: global tone, colour, detail and effects. Not crop, geometry, lens,
+/// calibration or masks (those belong to their own tools), and only those that apply to the
+/// photo's treatment (colour or black and white).
+pub fn allowed(settings: &Settings) -> Vec<ParamSpec> {
+    let treatment = match settings.treatment {
+        Treatment::Monochrome => "monochrome",
+        _ => "color",
+    };
+    // White balance first, as in the panel.
+    let mut v: Vec<ParamSpec> = vec![temperature_spec(), tint_spec()];
+    v.extend(
+        params()
+            .iter()
+            .filter(|p| {
+                !matches!(
+                    p.group,
+                    Group::Crop
+                        | Group::Transform
+                        | Group::LensCorrections
+                        | Group::Calibration
+                        | Group::Masks
+                        | Group::Processing
+                ) && p.when.is_none_or(|w| w == treatment)
+            })
+            .cloned(),
+    );
+    v
+}
+
+/// JSON schema for the answer. Ranges can't go in the schema (unsupported), so they are in the
+/// prompt and enforced in [`check`].
+pub fn schema(allowed: &[ParamSpec]) -> Value {
+    let keys: Vec<&str> = allowed.iter().map(|p| p.key.as_str()).collect();
+    json!({
+        "type": "object",
+        "properties": {
+            "changes": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "key": {"type": "string", "enum": keys},
+                        "value": {"type": "number"}
+                    },
+                    "required": ["key", "value"],
+                    "additionalProperties": false
+                }
+            },
+            "explanation": {"type": "string"}
+        },
+        "required": ["changes", "explanation"],
+        "additionalProperties": false
+    })
+}
+
+/// Current value of a slider, with white balance read as temperature/tint even when as shot.
+pub fn current(req: &Request, key: &str) -> Option<f32> {
+    match key {
+        "temperature" | "tint" => {
+            let (t, n) = match req.settings.white_balance {
+                WhiteBalance::Custom { temperature, tint } => (temperature, tint),
+                _ => (
+                    req.as_shot_temperature.unwrap_or(5500.0),
+                    req.as_shot_tint.unwrap_or(0.0),
+                ),
+            };
+            Some(if key == "temperature" { t } else { n })
+        }
+        _ => pe_develop::value_of(&req.settings, key),
+    }
+}
+
+const SYSTEM: &str = "You are the edit assistant in Fixer, a non-destructive raw photo editor. \
+The photographer describes a change to the photo in their own words; you answer with new values for \
+the editor's sliders. You never generate, paint or retouch pixels: you only move sliders.\n\n\
+Rules:\n\
+- Give absolute new values, not differences. Keep every value inside its range.\n\
+- Change only what the request needs, and prefer small, natural moves a careful photographer would make. \
+Leave other sliders alone.\n\
+- Temperature and tint switch white balance to custom; when you change one, think about the other.\n\
+- Look at the preview: if the request is already satisfied, return no changes.\n\
+- If the request isn't something these sliders can do (removing objects, replacing the sky, changing \
+the content), return no changes and say why in the explanation.\n\
+- The explanation is one short sentence (at most 120 characters) in British English, saying what you changed \
+and why, for example \"Warmed by 400 K and lifted the shadows; held the highlights so the sky doesn't brighten.\"";
+
+fn slider_table(allowed: &[ParamSpec], req: &Request) -> String {
+    let mut s = String::from("key | label | section | min | max | default | current\n");
+    for p in allowed {
+        let cur = current(req, &p.key).unwrap_or(p.default);
+        s += &format!(
+            "{} | {} | {} | {} | {} | {} | {}\n",
+            p.key, p.label, p.section, p.min, p.max, p.default, cur
+        );
+    }
+    s
+}
+
+/// The request body (no network), so it can be tested and inspected.
+pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
+    let allowed = allowed(&req.settings);
+    let mut content = Vec::new();
+    if let Some(j) = jpeg {
+        content.push(json!({
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": "image/jpeg",
+                "data": base64::engine::general_purpose::STANDARD.encode(j)
+            }
+        }));
+    }
+    content.push(json!({
+        "type": "text",
+        "text": format!(
+            "Sliders (current values are this photo's):\n{}\nRequest: {}",
+            slider_table(&allowed, req),
+            req.prompt.trim()
+        )
+    }));
+    json!({
+        "model": req.model,
+        "max_tokens": 16000,
+        "system": [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": content}],
+        "output_config": {
+            "effort": "low",
+            "format": {"type": "json_schema", "schema": schema(&allowed)}
+        },
+        "fallbacks": "default"
+    })
+}
+
+#[derive(Deserialize)]
+struct Answer {
+    changes: Vec<RawChange>,
+    explanation: String,
+}
+
+#[derive(Deserialize)]
+struct RawChange {
+    key: String,
+    value: f32,
+}
+
+/// Check an answer against the sliders: drop unknown keys and no-ops, clamp to ranges, keep the
+/// last value when a key repeats, and order changes as the panel does.
+pub fn check(req: &Request, changes: &[(String, f32)]) -> Vec<Change> {
+    let allowed = allowed(&req.settings);
+    let mut out: Vec<Change> = Vec::new();
+    for p in &allowed {
+        let Some(&(_, v)) = changes.iter().rev().find(|(k, _)| *k == p.key) else {
+            continue;
+        };
+        if !v.is_finite() {
+            continue;
+        }
+        let to = v.clamp(p.min, p.max);
+        let from = current(req, &p.key).unwrap_or(p.default);
+        let step = if p.step > 0.0 { p.step } else { 0.01 };
+        if (to - from).abs() < step / 2.0 {
+            continue;
+        }
+        out.push(Change {
+            key: p.key.clone(),
+            label: p.label.clone(),
+            section: p.section.to_string(),
+            from,
+            to,
+        });
+    }
+    out
+}
+
+/// Read a Messages API response.
+pub fn parse(req: &Request, resp: &Value) -> Result<Proposal, AssistError> {
+    match resp["stop_reason"].as_str() {
+        Some("refusal") => return Err(AssistError::Refusal),
+        Some("max_tokens") => return Err(AssistError::Truncated),
+        _ => {}
+    }
+    let text = resp["content"]
+        .as_array()
+        .and_then(|blocks| {
+            blocks
+                .iter()
+                .find(|b| b["type"] == "text")
+                .and_then(|b| b["text"].as_str())
+        })
+        .ok_or_else(|| AssistError::Invalid("no text in the answer".into()))?;
+    let a: Answer = serde_json::from_str(text).map_err(|e| AssistError::Invalid(e.to_string()))?;
+    let usage: Usage = serde_json::from_value(resp["usage"].clone()).unwrap_or_default();
+    let model = resp["model"].as_str().unwrap_or(&req.model).to_string();
+    let raw: Vec<(String, f32)> = a.changes.into_iter().map(|c| (c.key, c.value)).collect();
+    Ok(Proposal {
+        changes: check(req, &raw),
+        explanation: a.explanation.trim().to_string(),
+        cost_usd: cost(&model, &usage),
+        model,
+    })
+}
+
+/// Ask Claude. Blocking; call it off the main thread.
+pub fn describe_edit(
+    key: &str,
+    req: &Request,
+    jpeg: Option<&[u8]>,
+) -> Result<Proposal, AssistError> {
+    let v = post(key, &body(req, jpeg))?;
+    parse(req, &v)
+}
+
+// ---- edit coach ---------------------------------------------------------------------------------
+
+/// Measured facts about the preview, so observations rest on numbers rather than impressions.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewStats {
+    /// Share of pixels with a channel at 255 / at 0, in percent.
+    pub highlight_clip_pct: f32,
+    pub shadow_clip_pct: f32,
+    /// Mean luma, 0-255.
+    pub mean_luma: f32,
+    /// Mean of (R - B) and (G - (R + B) / 2) over mid-tones, -255..255: a rough warm/cool and
+    /// green/magenta lean.
+    pub warm_lean: f32,
+    pub green_lean: f32,
+}
+
+pub fn stats_from_jpeg(jpeg: &[u8]) -> Option<PreviewStats> {
+    let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+        .ok()?
+        .to_rgb8();
+    let n = (img.width() * img.height()) as f32;
+    let (mut hi, mut lo, mut sum, mut warm, mut green, mut mids) =
+        (0f32, 0f32, 0f32, 0f32, 0f32, 0f32);
+    for p in img.pixels() {
+        let [r, g, b] = p.0.map(f32::from);
+        if r >= 254.0 || g >= 254.0 || b >= 254.0 {
+            hi += 1.0;
+        }
+        if r <= 1.0 && g <= 1.0 && b <= 1.0 {
+            lo += 1.0;
+        }
+        let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        sum += y;
+        if (60.0..200.0).contains(&y) {
+            warm += r - b;
+            green += g - (r + b) / 2.0;
+            mids += 1.0;
+        }
+    }
+    Some(PreviewStats {
+        highlight_clip_pct: hi / n * 100.0,
+        shadow_clip_pct: lo / n * 100.0,
+        mean_luma: sum / n,
+        warm_lean: if mids > 0.0 { warm / mids } else { 0.0 },
+        green_lean: if mids > 0.0 { green / mids } else { 0.0 },
+    })
+}
+
+/// One thing the coach noticed, tied to the panel section it affects.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Observation {
+    pub text: String,
+    pub section: String,
+    /// What the eye button shows on the photo: "highlightClipping", "shadowClipping" or "none".
+    pub evidence: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoachResult {
+    pub observations: Vec<Observation>,
+    pub proposal: Proposal,
+}
+
+const COACH_SYSTEM: &str = "You are the edit coach in Fixer, a non-destructive raw photo editor. Look at the photo and its measured statistics and say what would most improve it, then suggest slider values that do it. You never generate or retouch pixels: you only move sliders.
+
+Rules:
+- At most three observations, most important first. Each is one plain sentence of at most 90 characters, in British English, grounded in what you see or in the statistics (quote a number when you use one).
+- Tie each observation to the panel section whose sliders address it, and give its evidence: highlightClipping or shadowClipping when clipping is the point, otherwise none.
+- Suggest absolute slider values inside their ranges; change only what your observations call for, with the restraint of a careful photographer.
+- If nothing stands out, return no observations and no changes.";
+
+/// Request body for the coach (no network).
+pub fn coach_body(req: &Request, jpeg: Option<&[u8]>) -> Value {
+    let allowed = allowed(&req.settings);
+    let mut sections: Vec<&str> = Vec::new();
+    for p in &allowed {
+        if !sections.contains(&p.section) {
+            sections.push(p.section);
+        }
+    }
+    let stats = jpeg.and_then(stats_from_jpeg).unwrap_or_default();
+    let mut content = Vec::new();
+    if let Some(j) = jpeg {
+        content.push(
+            json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+            "data": base64::engine::general_purpose::STANDARD.encode(j)}}),
+        );
+    }
+    content.push(json!({"type": "text", "text": format!(
+        "Statistics of this preview: highlights clipped {:.1}% of pixels, shadows clipped {:.1}%, mean luma {:.0}/255, warm lean {:+.1}, green lean {:+.1}.\n\nSliders (current values are this photo's):\n{}\nWhat would improve this photo?",
+        stats.highlight_clip_pct, stats.shadow_clip_pct, stats.mean_luma, stats.warm_lean, stats.green_lean,
+        slider_table(&allowed, req))}));
+    let keys: Vec<&str> = allowed.iter().map(|p| p.key.as_str()).collect();
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "observations": {"type": "array", "items": {"type": "object", "properties": {
+                "text": {"type": "string"},
+                "section": {"type": "string", "enum": sections},
+                "evidence": {"type": "string", "enum": ["highlightClipping", "shadowClipping", "none"]}
+            }, "required": ["text", "section", "evidence"], "additionalProperties": false}},
+            "changes": {"type": "array", "items": {"type": "object", "properties": {
+                "key": {"type": "string", "enum": keys},
+                "value": {"type": "number"}
+            }, "required": ["key", "value"], "additionalProperties": false}}
+        },
+        "required": ["observations", "changes"],
+        "additionalProperties": false
+    });
+    json!({
+        "model": req.model,
+        "max_tokens": 16000,
+        "system": [{"type": "text", "text": COACH_SYSTEM, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": content}],
+        "output_config": {"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
+        "fallbacks": "default"
+    })
+}
+
+pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistError> {
+    match resp["stop_reason"].as_str() {
+        Some("refusal") => return Err(AssistError::Refusal),
+        Some("max_tokens") => return Err(AssistError::Truncated),
+        _ => {}
+    }
+    let text = resp["content"]
+        .as_array()
+        .and_then(|b| {
+            b.iter()
+                .find(|b| b["type"] == "text")
+                .and_then(|b| b["text"].as_str())
+        })
+        .ok_or_else(|| AssistError::Invalid("no text in the answer".into()))?;
+    #[derive(Deserialize)]
+    struct A {
+        observations: Vec<Observation>,
+        changes: Vec<RawChange>,
+    }
+    let a: A = serde_json::from_str(text).map_err(|e| AssistError::Invalid(e.to_string()))?;
+    let usage: Usage = serde_json::from_value(resp["usage"].clone()).unwrap_or_default();
+    let model = resp["model"].as_str().unwrap_or(&req.model).to_string();
+    let raw: Vec<(String, f32)> = a.changes.into_iter().map(|c| (c.key, c.value)).collect();
+    let observations: Vec<Observation> = a
+        .observations
+        .into_iter()
+        .take(3)
+        .map(|mut o| {
+            o.text = o.text.trim().to_string();
+            o
+        })
+        .collect();
+    let explanation = observations
+        .first()
+        .map(|o| o.text.clone())
+        .unwrap_or_default();
+    Ok(CoachResult {
+        observations,
+        proposal: Proposal {
+            changes: check(req, &raw),
+            explanation,
+            cost_usd: cost(&model, &usage),
+            model,
+        },
+    })
+}
+
+fn post(key: &str, body: &Value) -> Result<Value, AssistError> {
+    if key.trim().is_empty() {
+        return Err(AssistError::NoKey);
+    }
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .map_err(|e| AssistError::Network(e.to_string()))?;
+    let resp = client
+        .post(API_URL)
+        .header("x-api-key", key.trim())
+        .header("anthropic-version", API_VERSION)
+        .header("anthropic-beta", "server-side-fallback-2026-07-01")
+        .header("content-type", "application/json")
+        .json(body)
+        .send()
+        .map_err(|e| AssistError::Network(e.to_string()))?;
+    let status = resp.status().as_u16();
+    let v: Value = resp
+        .json()
+        .map_err(|e| AssistError::Invalid(e.to_string()))?;
+    if status >= 400 {
+        let message = v["error"]["message"].as_str().unwrap_or("").to_string();
+        return Err(AssistError::Api { status, message });
+    }
+    Ok(v)
+}
+
+/// Ask the coach. Blocking; call it off the main thread. `req.prompt` is ignored.
+pub fn coach(key: &str, req: &Request, jpeg: Option<&[u8]>) -> Result<CoachResult, AssistError> {
+    let v = post(key, &coach_body(req, jpeg))?;
+    parse_coach(req, &v)
+}
+
+// ---- natural-language smart collections -------------------------------------------------------------
+
+/// What the library holds, so rules use real names.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Vocabulary {
+    pub keywords: Vec<String>,
+    pub cameras: Vec<String>,
+    pub lenses: Vec<String>,
+    /// (id, name) of collections, for "in collection" rules.
+    pub collections: Vec<(i64, String)>,
+    /// Scene labels found by photo analysis.
+    pub subjects: Vec<String>,
+}
+
+/// Claude's rules for a smart collection: unchecked JSON (the catalog validates it) and a name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RulesAnswer {
+    pub name: String,
+    pub rules: Value,
+    pub model: String,
+    pub cost_usd: f64,
+}
+
+const FIELDS: &str = "field | type | ops | notes\n\
+rating | number 0-5 | is isNot lt le gt ge between | \n\
+flag | text | is isNot | picked, rejected or unflagged\n\
+label | text | is isNot empty notEmpty | red, yellow, green, blue, purple or none\n\
+keyword | text | is isNot contains notContains startsWith endsWith empty notEmpty | is matches the keyword or any below it\n\
+text | text | contains notContains | file name, camera, lens, keywords, copy name, scene labels, text in the photo\n\
+fileName | text | contains notContains is isNot startsWith endsWith | \n\
+fileType | text | is isNot | raw or jpeg\n\
+folder | text | contains notContains is isNot startsWith endsWith | full folder path\n\
+camera | text | contains notContains is isNot startsWith endsWith | make and model\n\
+lens | text | contains notContains is isNot startsWith endsWith | \n\
+iso | number | is lt le gt ge between empty notEmpty | \n\
+focalLength | number (mm) | is lt le gt ge between empty notEmpty | \n\
+aperture | number (f-number) | is lt le gt ge between empty notEmpty | \n\
+shutterSpeed | number (seconds) | is lt le gt ge between empty notEmpty | \n\
+captureDate | date YYYY-MM-DD | is lt gt between inLast | inLast takes a number of days\n\
+edited | boolean | is | true when develop settings differ from the defaults\n\
+virtualCopy | boolean | is | \n\
+collection | number (collection id) | is isNot | \n\
+faces | number | is lt le gt ge between | from photo analysis\n\
+eyesClosed | boolean | is | from photo analysis\n\
+softFocus | boolean | is | from photo analysis\n\
+bestPick | boolean | is | best of a group of similar shots\n\
+aesthetics | number -1 to 1 | lt le gt ge between | overall aesthetic score\n\
+analysed | boolean | is | \n\
+subject | text | contains notContains | scene labels such as dog, beach, sky\n\
+photoText | text | contains notContains | text recognised in the photo";
+
+const RULES_SYSTEM: &str = "You turn a photographer's description of a set of photos into rules for a smart \
+collection in Fixer, a photo library. Use only the fields and operators listed. Prefer the library's own \
+names (keywords, cameras, lenses, collections) when the description refers to them. Dates are relative to \
+today. Match \"all\" unless the description says \"or\". Give a short, natural collection name in British \
+English. If the description can't be expressed with these fields, return no rules and name it \"Not possible\".";
+
+/// Request body for a smart collection described in words (no network).
+pub fn rules_body(text: &str, vocab: &Vocabulary, today: &str, model: &str) -> Value {
+    let field_names = [
+        "rating",
+        "flag",
+        "label",
+        "keyword",
+        "text",
+        "fileName",
+        "fileType",
+        "folder",
+        "camera",
+        "lens",
+        "iso",
+        "focalLength",
+        "aperture",
+        "shutterSpeed",
+        "captureDate",
+        "edited",
+        "virtualCopy",
+        "collection",
+        "faces",
+        "eyesClosed",
+        "softFocus",
+        "bestPick",
+        "aesthetics",
+        "analysed",
+        "subject",
+        "photoText",
+    ];
+    let ops = [
+        "is",
+        "isNot",
+        "contains",
+        "notContains",
+        "startsWith",
+        "endsWith",
+        "lt",
+        "le",
+        "gt",
+        "ge",
+        "between",
+        "inLast",
+        "empty",
+        "notEmpty",
+    ];
+    let any = json!({"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "null"}]});
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "match": {"type": "string", "enum": ["all", "any", "none"]},
+            "rules": {"type": "array", "items": {"type": "object", "properties": {
+                "field": {"type": "string", "enum": field_names},
+                "op": {"type": "string", "enum": ops},
+                "value": any,
+                "value2": any
+            }, "required": ["field", "op", "value", "value2"], "additionalProperties": false}}
+        },
+        "required": ["name", "match", "rules"],
+        "additionalProperties": false
+    });
+    let list = |v: &[String]| {
+        if v.is_empty() {
+            "(none)".to_string()
+        } else {
+            v.join(", ")
+        }
+    };
+    let collections: Vec<String> = vocab
+        .collections
+        .iter()
+        .map(|(id, n)| format!("{id}: {n}"))
+        .collect();
+    let text = format!(
+        "Today is {today}.\n\nFields:\n{FIELDS}\n\nKeywords: {}\nCameras: {}\nLenses: {}\nCollections (id: name): {}\nScene labels: {}\n\nDescription: {}",
+        list(&vocab.keywords), list(&vocab.cameras), list(&vocab.lenses), list(&collections),
+        list(&vocab.subjects), text.trim()
+    );
+    json!({
+        "model": model,
+        "max_tokens": 8000,
+        "system": [{"type": "text", "text": RULES_SYSTEM, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": [{"type": "text", "text": text}]}],
+        "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+        "fallbacks": "default"
+    })
+}
+
+pub fn parse_rules(model_requested: &str, resp: &Value) -> Result<RulesAnswer, AssistError> {
+    match resp["stop_reason"].as_str() {
+        Some("refusal") => return Err(AssistError::Refusal),
+        Some("max_tokens") => return Err(AssistError::Truncated),
+        _ => {}
+    }
+    let text = resp["content"]
+        .as_array()
+        .and_then(|b| {
+            b.iter()
+                .find(|b| b["type"] == "text")
+                .and_then(|b| b["text"].as_str())
+        })
+        .ok_or_else(|| AssistError::Invalid("no text in the answer".into()))?;
+    let mut v: Value =
+        serde_json::from_str(text).map_err(|e| AssistError::Invalid(e.to_string()))?;
+    let name = v["name"].as_str().unwrap_or("").trim().to_string();
+    let usage: Usage = serde_json::from_value(resp["usage"].clone()).unwrap_or_default();
+    let model = resp["model"]
+        .as_str()
+        .unwrap_or(model_requested)
+        .to_string();
+    // Drop nulls so optional values read as absent.
+    if let Some(rules) = v["rules"].as_array_mut() {
+        for r in rules {
+            if let Some(o) = r.as_object_mut() {
+                o.retain(|_, x| !x.is_null());
+            }
+        }
+    }
+    Ok(RulesAnswer {
+        name,
+        rules: json!({"match": v["match"].clone(), "rules": v["rules"].clone()}),
+        cost_usd: cost(&model, &usage),
+        model,
+    })
+}
+
+/// Ask for smart-collection rules. Blocking.
+pub fn describe_collection(
+    key: &str,
+    text: &str,
+    vocab: &Vocabulary,
+    today: &str,
+    model: &str,
+) -> Result<RulesAnswer, AssistError> {
+    let v = post(key, &rules_body(text, vocab, today, model))?;
+    parse_rules(model, &v)
+}
+
+/// Today's date (UTC) as YYYY-MM-DD.
+pub fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// The preview Claude sees: the photo rendered with `settings` (crop included) at 1024 px on the long
+/// edge, as an sRGB JPEG. About 1.5k input tokens.
+pub fn preview_jpeg(frame: &pe_raw::RawFrame, settings: &Settings) -> Option<Vec<u8>> {
+    let small = pe_pipeline::prepare_preview(frame, 1024);
+    let img = pe_pipeline::render_display(&small, settings).ok()?;
+    let enc = pe_pipeline::encode_output(&img, pe_pipeline::ColorSpace::Srgb);
+    let bytes: Vec<u8> = enc
+        .data
+        .iter()
+        .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect();
+    let rgb = image::RgbImage::from_raw(enc.width as u32, enc.height as u32, bytes)?;
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85)
+        .encode_image(&rgb)
+        .ok()?;
+    Some(out.into_inner())
+}
+
+/// Settings with the accepted changes applied (temperature or tint makes white balance custom).
+pub fn apply(req: &Request, changes: &[Change]) -> Settings {
+    let mut j = serde_json::to_value(&req.settings).unwrap_or(Value::Null);
+    let mut wb: Option<(f32, f32)> = None;
+    for c in changes {
+        match c.key.as_str() {
+            "temperature" | "tint" => {
+                let (t, n) = wb.unwrap_or((
+                    current(req, "temperature").unwrap_or(5500.0),
+                    current(req, "tint").unwrap_or(0.0),
+                ));
+                wb = Some(if c.key == "temperature" {
+                    (c.to, n)
+                } else {
+                    (t, c.to)
+                });
+            }
+            key => {
+                if let Some(slot) = j.pointer_mut(&format!("/{}", key.replace('.', "/"))) {
+                    *slot = json!(c.to);
+                }
+            }
+        }
+    }
+    if let Some((t, n)) = wb {
+        j["whiteBalance"] = json!({"mode": "custom", "temperature": t, "tint": n});
+    }
+    serde_json::from_value(j).unwrap_or_else(|_| req.settings.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn req(prompt: &str) -> Request {
+        Request {
+            prompt: prompt.into(),
+            settings: Settings {
+                exposure: 0.15,
+                shadows: 12.0,
+                ..Settings::default()
+            },
+            as_shot_temperature: Some(5200.0),
+            as_shot_tint: Some(4.0),
+            model: DEFAULT_MODEL.into(),
+        }
+    }
+
+    #[test]
+    fn schema_lists_every_allowed_key_and_no_geometry() {
+        let r = req("x");
+        let a = allowed(&r.settings);
+        let s = schema(&a);
+        let keys = s["properties"]["changes"]["items"]["properties"]["key"]["enum"]
+            .as_array()
+            .unwrap();
+        assert_eq!(keys.len(), a.len());
+        for k in ["exposure", "shadows", "temperature", "tint"] {
+            assert!(keys.iter().any(|v| v == k), "{k} missing");
+        }
+        assert!(!keys
+            .iter()
+            .any(|v| v.as_str().unwrap().starts_with("lens.")));
+        // Every allowed key really is a setting.
+        for p in &a {
+            assert!(current(&r, &p.key).is_some(), "{} is not a setting", p.key);
+        }
+    }
+
+    #[test]
+    fn body_has_image_schema_and_fallback() {
+        let b = body(&req("warmer"), Some(&[0xff, 0xd8, 0xff]));
+        assert_eq!(b["model"], DEFAULT_MODEL);
+        assert_eq!(b["messages"][0]["content"][0]["type"], "image");
+        assert_eq!(b["output_config"]["format"]["type"], "json_schema");
+        assert_eq!(b["fallbacks"], "default");
+        let text = b["messages"][0]["content"][1]["text"].as_str().unwrap();
+        assert!(text.ends_with("Request: warmer"));
+        assert!(
+            text.contains("temperature | Temperature | White Balance | 2000 | 25000 | 5500 | 5200")
+        );
+    }
+
+    #[test]
+    fn checks_clamps_and_drops() {
+        let r = req("x");
+        let got = check(
+            &r,
+            &[
+                ("exposure".into(), 9.0),        // clamped to +5
+                ("shadows".into(), 12.0),        // no-op, dropped
+                ("lens.distortion".into(), 5.0), // not allowed
+                ("bogus".into(), 1.0),
+                ("contrast".into(), 10.0),
+                ("contrast".into(), 20.0), // last wins
+                ("temperature".into(), 5650.0),
+            ],
+        );
+        let keys: Vec<&str> = got.iter().map(|c| c.key.as_str()).collect();
+        assert_eq!(keys, ["temperature", "exposure", "contrast"]);
+        assert_eq!(got[1].to, 5.0);
+        assert_eq!(got[2].to, 20.0);
+        assert_eq!(got[0].from, 5200.0, "temperature starts from as shot");
+    }
+
+    #[test]
+    fn parses_a_recorded_answer() {
+        let resp: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/warmer.json")).unwrap();
+        let r = req("warmer, lift the shadows");
+        let p = parse(&r, &resp).unwrap();
+        assert_eq!(p.changes.len(), 3);
+        assert!(p.explanation.starts_with("Warmed"));
+        assert!(p.cost_usd > 0.0 && p.cost_usd < 0.1);
+        let s = apply(&r, &p.changes);
+        assert_eq!(s.shadows, 38.0);
+        assert_eq!(
+            s.white_balance,
+            WhiteBalance::Custom {
+                temperature: 5650.0,
+                tint: 7.0
+            }
+        );
+        assert_eq!(s.exposure, 0.15, "untouched sliders keep their values");
+    }
+
+    #[test]
+    fn refusal_and_truncation_are_errors() {
+        let r = req("x");
+        assert!(matches!(
+            parse(&r, &json!({"stop_reason": "refusal", "content": []})),
+            Err(AssistError::Refusal)
+        ));
+        assert!(matches!(
+            parse(&r, &json!({"stop_reason": "max_tokens", "content": []})),
+            Err(AssistError::Truncated)
+        ));
+        assert_eq!(
+            AssistError::Api {
+                status: 529,
+                message: String::new()
+            }
+            .kind(),
+            "overloaded"
+        );
+    }
+
+    #[test]
+    fn coach_parses_and_measures() {
+        let r = req("");
+        let resp = json!({
+            "model": "claude-opus-5-5", "stop_reason": "end_turn",
+            "usage": {"input_tokens": 6000, "output_tokens": 600},
+            "content": [{"type": "text", "text": serde_json::to_string(&json!({
+                "observations": [
+                    {"text": " Highlights clip on 2.1% of the photo, mostly the wet floor. ", "section": "Tone", "evidence": "highlightClipping"},
+                    {"text": "a", "section": "Tone", "evidence": "none"},
+                    {"text": "b", "section": "Tone", "evidence": "none"},
+                    {"text": "c", "section": "Tone", "evidence": "none"}],
+                "changes": [{"key": "highlights", "value": -48}, {"key": "whites", "value": -8}]
+            })).unwrap()}]
+        });
+        let c = parse_coach(&r, &resp).unwrap();
+        assert_eq!(c.observations.len(), 3, "at most three");
+        assert!(c.observations[0].text.starts_with("Highlights"));
+        assert_eq!(c.proposal.changes.len(), 2);
+        let b = coach_body(&r, None);
+        assert_eq!(
+            b["output_config"]["format"]["schema"]["required"],
+            json!(["observations", "changes"])
+        );
+        // A white JPEG is 100% highlight-clipped.
+        let white = image::RgbImage::from_pixel(8, 8, image::Rgb([255, 255, 255]));
+        let mut j = std::io::Cursor::new(Vec::new());
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, 95)
+            .encode_image(&white)
+            .unwrap();
+        let st = stats_from_jpeg(&j.into_inner()).unwrap();
+        assert!(st.highlight_clip_pct > 99.0);
+    }
+
+    #[test]
+    fn rules_answer_is_unwrapped() {
+        let resp = json!({"model": "claude-opus-5-5", "stop_reason": "end_turn",
+            "usage": {"input_tokens": 2000, "output_tokens": 200},
+            "content": [{"type": "text", "text": r#"{"name":"Tuesday's closed eyes","match":"all","rules":[{"field":"eyesClosed","op":"is","value":true,"value2":null},{"field":"captureDate","op":"is","value":"2026-11-24","value2":null}]}"#}]});
+        let a = parse_rules(DEFAULT_MODEL, &resp).unwrap();
+        assert_eq!(a.name, "Tuesday's closed eyes");
+        assert_eq!(a.rules["rules"][0]["field"], "eyesClosed");
+        assert!(a.rules["rules"][0].get("value2").is_none(), "nulls dropped");
+        let b = rules_body("x", &Vocabulary::default(), "2026-11-30", DEFAULT_MODEL);
+        assert!(b["messages"][0]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("Today is 2026-11-30."));
+        assert_eq!(today().len(), 10);
+    }
+
+    #[test]
+    fn no_key_fails_fast() {
+        assert!(matches!(
+            describe_edit(" ", &req("x"), None),
+            Err(AssistError::NoKey)
+        ));
+    }
+}

@@ -89,7 +89,7 @@ impl Catalog {
             return Ok(None);
         };
         let (mut settings, digest, thumb_digest) = self.render_digests(id)?;
-        self.attach_rasters(&mut settings)?;
+        self.attach_rasters(&mut settings, id)?;
         Ok(Some(RenderJob {
             id,
             path: PathBuf::from(img.path),

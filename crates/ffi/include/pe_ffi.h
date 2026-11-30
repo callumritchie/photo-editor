@@ -57,6 +57,25 @@ char *pe_catalog_preview_preset(PeCatalog *h, int64_t image_id, int64_t preset_i
 /* Library: {"command": "collections" | "createCollection" | "addKeywords" | "stack" | ...} (see LibraryCommand) */
 char *pe_catalog_library_json(PeCatalog *h, const char *command_json);
 
+/* Photo analysis: {"command": "save" | "get" | "pending" | "progress" | "badges" | "similarGroups" | "stackGroups"}
+   (see AnalysisCommand). */
+char *pe_catalog_analysis_json(PeCatalog *h, const char *command_json);
+/* Assist (Claude, bring your own key). request_json: {"prompt","settings","asShotTemperature","asShotTint","model"};
+   jpeg: the preview Claude sees (may be NULL). Blocking: call off the main thread. Returns
+   {"changes":[{"key","label","section","from","to"}],"explanation","model","costUsd"} or {"error","kind"}. */
+char *pe_assist_describe_json(const char *key, const char *request_json, const uint8_t *jpeg, size_t jpeg_len);
+/* Edit coach: same request (prompt ignored); returns {"observations":[{"text","section","evidence"}],"proposal":{...}}
+   or {"error","kind"}. Blocking. */
+char *pe_assist_coach_json(const char *key, const char *request_json, const uint8_t *jpeg, size_t jpeg_len);
+/* Smart collection from a description: returns {"name","rules","count","model","costUsd"} (rules already validated
+   by the catalog) or {"error","kind"}. Blocking. */
+char *pe_assist_rules_json(PeCatalog *h, const char *key, const char *text, const char *model);
+/* Settings JSON with accepted changes applied (temperature/tint make white balance custom). */
+char *pe_assist_apply_json(const char *request_json, const char *changes_json);
+
+/* Sharpness of an 8-bit grey image (w x h, row-major), 0-1 (variance of the Laplacian). */
+double pe_focus_measure(const uint8_t *grey, uint32_t w, uint32_t h);
+
 /* Export: settings/presets are ExportSettings JSON; returns {"written":[...],"skipped":[...],"failed":[[path,err],...]} */
 char *pe_catalog_export_json(PeCatalog *h, const int64_t *ids, size_t count, const char *settings_json,
                              PeProgressFn progress, void *ctx);

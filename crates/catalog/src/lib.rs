@@ -1,6 +1,7 @@
 //! Photo catalog: a folder `Name.pecat/` holding `catalog.sqlite` (records), `thumbs.sqlite` (grid
 //! thumbnails) and `previews.sqlite` (cached loupe previews; safe to delete).
 
+pub mod analysis;
 pub mod develop;
 pub mod export;
 pub mod import;
@@ -9,6 +10,7 @@ pub mod presets;
 pub mod render;
 pub mod rules;
 pub mod schema;
+pub mod style;
 mod time;
 
 use std::path::{Path, PathBuf};
@@ -17,6 +19,7 @@ use pe_preview::{PreviewStore, ThumbStore};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
+pub use analysis::{Analysis, AnalysisBadges, AnalysisCommand, Face, GroupOptions, SimilarGroup};
 pub use develop::{DevelopCommand, DevelopState, HistoryStep, Preset, Snapshot};
 pub use export::ExportPreset;
 pub use import::{ImportMode, ImportOptions, ImportProgress, ImportReport};
@@ -90,6 +93,8 @@ pub struct ImageRow {
     pub stack_position: Option<i64>,
     pub stack_size: i64,
     pub stack_collapsed: bool,
+    /// Culling badges from photo analysis; `None` until the photo has been analysed.
+    pub analysis: Option<AnalysisBadges>,
 }
 
 /// A folder with its image count (direct children only).
@@ -150,9 +155,11 @@ const IMAGE_SELECT: &str = "SELECT i.id, i.uuid, f.folder_id, r.path, fo.rel_pat
        i.label, i.orientation, i.camera_make, i.camera_model, i.lens, i.iso, i.exposure_time, i.f_number, i.focal_length,
        i.copy_name, i.master_id, i.stack_id, i.stack_position,
        CASE WHEN i.stack_id IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM images s WHERE s.stack_id = i.stack_id) END,
-       COALESCE(st.collapsed, 0)
+       COALESCE(st.collapsed, 0),
+       a.image_id IS NOT NULL, a.faces, a.eyes_closed, a.focus, a.aesthetics, a.utility, a.best
 FROM images i JOIN files f ON f.id = i.file_id JOIN folders fo ON fo.id = f.folder_id JOIN roots r ON r.id = fo.root_id
-LEFT JOIN stacks st ON st.id = i.stack_id";
+LEFT JOIN stacks st ON st.id = i.stack_id
+LEFT JOIN analysis a ON a.image_id = i.id";
 
 fn join_path(root: &str, rel: &str, name: &str) -> String {
     let mut p = PathBuf::from(root);
@@ -197,6 +204,19 @@ fn image_from_row(r: &rusqlite::Row) -> rusqlite::Result<ImageRow> {
         stack_position: r.get(21)?,
         stack_size: r.get(22)?,
         stack_collapsed: r.get::<_, i64>(23)? != 0,
+        analysis: if r.get::<_, bool>(24)? {
+            let focus: Option<f64> = r.get(27)?;
+            Some(AnalysisBadges {
+                faces: r.get(25)?,
+                eyes_closed: r.get(26)?,
+                soft_focus: focus.is_some_and(|f| f < analysis::SOFT_FOCUS),
+                aesthetics: r.get(28)?,
+                utility: r.get(29)?,
+                best: r.get(30)?,
+            })
+        } else {
+            None
+        },
     })
 }
 

@@ -832,6 +832,160 @@ pub unsafe extern "C" fn pe_catalog_library_json(
     }
 }
 
+/// Run an [`pe_catalog::AnalysisCommand`] (JSON); returns JSON or `{"error": ...}`.
+#[no_mangle]
+pub unsafe extern "C" fn pe_catalog_analysis_json(
+    h: *mut PeCatalog,
+    command_json: *const c_char,
+) -> *mut c_char {
+    let Some(c) = catalog(h) else {
+        return error_out("null catalog");
+    };
+    let cmd: pe_catalog::AnalysisCommand = match str_in(command_json).map(serde_json::from_str) {
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return error_out(e),
+        None => return error_out("missing command"),
+    };
+    match c.inner.lock().unwrap().analysis_execute(&cmd) {
+        Ok(v) => json_out(&v),
+        Err(e) => error_out(e),
+    }
+}
+
+/// Ask Claude for an edit as slider changes (blocking). See pe_ffi.h.
+#[no_mangle]
+pub unsafe extern "C" fn pe_assist_describe_json(
+    key: *const c_char,
+    request_json: *const c_char,
+    jpeg: *const u8,
+    jpeg_len: usize,
+) -> *mut c_char {
+    let req: pe_assist::Request = match str_in(request_json).map(serde_json::from_str) {
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return error_out(e),
+        None => return error_out("missing request"),
+    };
+    let jpeg =
+        (!jpeg.is_null() && jpeg_len > 0).then(|| std::slice::from_raw_parts(jpeg, jpeg_len));
+    match pe_assist::describe_edit(str_in(key).unwrap_or(""), &req, jpeg) {
+        Ok(p) => json_out(&p),
+        Err(e) => json_out(&serde_json::json!({ "error": e.to_string(), "kind": e.kind() })),
+    }
+}
+
+/// Ask the edit coach (blocking). See pe_ffi.h.
+#[no_mangle]
+pub unsafe extern "C" fn pe_assist_coach_json(
+    key: *const c_char,
+    request_json: *const c_char,
+    jpeg: *const u8,
+    jpeg_len: usize,
+) -> *mut c_char {
+    let req: pe_assist::Request = match str_in(request_json).map(serde_json::from_str) {
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return error_out(e),
+        None => return error_out("missing request"),
+    };
+    let jpeg =
+        (!jpeg.is_null() && jpeg_len > 0).then(|| std::slice::from_raw_parts(jpeg, jpeg_len));
+    match pe_assist::coach(str_in(key).unwrap_or(""), &req, jpeg) {
+        Ok(c) => json_out(&c),
+        Err(e) => json_out(&serde_json::json!({ "error": e.to_string(), "kind": e.kind() })),
+    }
+}
+
+/// Smart-collection rules from a description (blocking). See pe_ffi.h.
+#[no_mangle]
+pub unsafe extern "C" fn pe_assist_rules_json(
+    h: *mut PeCatalog,
+    key: *const c_char,
+    text: *const c_char,
+    model: *const c_char,
+) -> *mut c_char {
+    let Some(c) = catalog(h) else {
+        return error_out("null catalog");
+    };
+    json_out(&assist_rules(
+        &c.inner,
+        str_in(key).unwrap_or(""),
+        str_in(text).unwrap_or(""),
+        str_in(model).unwrap_or(pe_assist::DEFAULT_MODEL),
+    ))
+}
+
+/// Shared by the FFI and tests: gather names, ask Claude (without holding the catalog lock), validate.
+fn assist_rules(
+    cat: &Mutex<pe_catalog::Catalog>,
+    key: &str,
+    text: &str,
+    model: &str,
+) -> serde_json::Value {
+    use serde_json::json;
+    let vocab = match cat.lock().unwrap().rule_vocabulary() {
+        Ok(v) => serde_json::from_value::<pe_assist::Vocabulary>(
+            serde_json::to_value(v).unwrap_or_default(),
+        )
+        .unwrap_or_default(),
+        Err(e) => return json!({"error": e.to_string(), "kind": "api"}),
+    };
+    let a = match pe_assist::describe_collection(key, text, &vocab, &pe_assist::today(), model) {
+        Ok(a) => a,
+        Err(e) => return json!({"error": e.to_string(), "kind": e.kind()}),
+    };
+    match cat.lock().unwrap().check_rules(&a.rules) {
+        Ok((rules, count)) => {
+            json!({"name": a.name, "rules": rules, "count": count, "model": a.model, "costUsd": a.cost_usd})
+        }
+        Err(e) => {
+            json!({"error": format!("Claude's rules didn't make sense ({e})"), "kind": "invalid"})
+        }
+    }
+}
+
+/// Settings with accepted assist changes applied. See pe_ffi.h.
+#[no_mangle]
+pub unsafe extern "C" fn pe_assist_apply_json(
+    request_json: *const c_char,
+    changes_json: *const c_char,
+) -> *mut c_char {
+    let req: pe_assist::Request = match str_in(request_json).map(serde_json::from_str) {
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return error_out(e),
+        None => return error_out("missing request"),
+    };
+    #[derive(serde::Deserialize)]
+    struct C {
+        key: String,
+        to: f32,
+    }
+    let changes: Vec<C> = match str_in(changes_json).map(serde_json::from_str) {
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return error_out(e),
+        None => return error_out("missing changes"),
+    };
+    let changes: Vec<pe_assist::Change> = changes
+        .into_iter()
+        .map(|c| pe_assist::Change {
+            from: pe_assist::current(&req, &c.key).unwrap_or(0.0),
+            label: String::new(),
+            section: String::new(),
+            key: c.key,
+            to: c.to,
+        })
+        .collect();
+    json_out(&pe_assist::apply(&req, &changes))
+}
+
+/// Sharpness of an 8-bit grey image, 0-1.
+#[no_mangle]
+pub unsafe extern "C" fn pe_focus_measure(grey: *const u8, w: u32, h: u32) -> f64 {
+    if grey.is_null() {
+        return 0.0;
+    }
+    let (w, h) = (w as usize, h as usize);
+    pe_catalog::analysis::focus_measure(std::slice::from_raw_parts(grey, w * h), w, h)
+}
+
 /// Store an 8-bit grey mask raster (`w` x `h`, fractions of the oriented frame) for a photo.
 /// Returns `{"id": "<uuid>"}` or `{"error": ...}`.
 #[no_mangle]

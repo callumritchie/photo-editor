@@ -10,7 +10,7 @@
 
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 8;
 
 const V1: &str = r#"
 CREATE TABLE meta (
@@ -201,6 +201,37 @@ CREATE TABLE mask_rasters (
 CREATE INDEX mask_rasters_image ON mask_rasters (image_id);
 "#;
 
+/// v7: photo analysis (faces, focus, aesthetics, labels, text, feature print) for culling and search.
+const V7: &str = r#"
+CREATE TABLE analysis (
+    image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    version      INTEGER NOT NULL,          -- analyser version; a newer analyser redoes older rows
+    analysed_at  INTEGER NOT NULL,          -- UTC ms
+    faces        INTEGER NOT NULL DEFAULT 0,
+    eyes_closed  INTEGER NOT NULL DEFAULT 0 CHECK (eyes_closed IN (0, 1)),
+    focus        REAL,                      -- 0-1, sharpest face or salient region
+    aesthetics   REAL,                      -- -1-1
+    utility      INTEGER NOT NULL DEFAULT 0 CHECK (utility IN (0, 1)),
+    horizon      REAL,                      -- degrees
+    labels       TEXT NOT NULL DEFAULT '',  -- space-separated scene labels, for search
+    text         TEXT,                      -- text recognised in the photo
+    detail       TEXT NOT NULL DEFAULT '{}',-- the full analysis as JSON (faces, saliency, label confidences)
+    featureprint BLOB,                      -- f32 little-endian image embedding
+    best         INTEGER NOT NULL DEFAULT 0 CHECK (best IN (0, 1))  -- best pick of its similar group
+);
+"#;
+
+/// v8: features for learning the photographer's style (cached per photo).
+const V8: &str = r#"
+CREATE TABLE style_features (
+    image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    version      INTEGER NOT NULL,
+    features     BLOB NOT NULL,            -- f32 little-endian
+    as_shot_t    REAL,                     -- camera white balance, when the edit uses a custom one
+    as_shot_tint REAL
+);
+"#;
+
 /// Connection-level settings applied on every open.
 pub fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
@@ -252,6 +283,18 @@ pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
         let tx = conn.transaction()?;
         tx.execute_batch(V6)?;
         tx.pragma_update(None, "user_version", 6)?;
+        tx.commit()?;
+    }
+    if version < 7 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(V7)?;
+        tx.pragma_update(None, "user_version", 7)?;
+        tx.commit()?;
+    }
+    if version < 8 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(V8)?;
+        tx.pragma_update(None, "user_version", 8)?;
         tx.commit()?;
     }
     Ok(())
