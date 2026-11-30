@@ -284,6 +284,9 @@ struct PanelSection<Content: View>: View {
     var accessory: AnyView? = nil
     @ViewBuilder var content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Edit coach lines for this section (Assist), shown under the header.
+    @Environment(\.sectionNotes) private var notes
+    @Environment(\.showEvidence) private var showEvidence
     @State private var hovering = false
 
     var body: some View {
@@ -320,6 +323,17 @@ struct PanelSection<Content: View>: View {
                 if let accessory { accessory }
             }
             .padding(.horizontal, 6)
+            ForEach(notes) { note in
+                HStack(alignment: .top, spacing: 6) {
+                    Text(note.text).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if note.showsClipping {
+                        FXIconButton(systemImage: "eye", label: "Show on the photo", small: true, action: showEvidence)
+                    }
+                }
+                .padding(.horizontal, 6).padding(.bottom, 6)
+            }
             if isExpanded {
                 VStack(alignment: .leading, spacing: 4) { content() }
                     .padding(.horizontal, 6)

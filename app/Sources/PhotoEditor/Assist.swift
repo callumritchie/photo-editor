@@ -25,12 +25,49 @@ struct AssistProposal: Decodable {
 
 private struct AssistFailure: Decodable { let error: String; let kind: String? }
 
+/// Something the edit coach noticed, tied to a panel section.
+struct CoachObservation: Decodable, Hashable {
+    let text: String
+    let section: String
+    /// "highlightClipping", "shadowClipping" or "none".
+    let evidence: String
+}
+
+private struct CoachResult: Decodable {
+    let observations: [CoachObservation]
+    let proposal: AssistProposal
+}
+
+/// A coach line shown under a section header, with an eye button when there is evidence to show.
+struct SectionNote: Identifiable, Hashable {
+    let text: String
+    let showsClipping: Bool
+    var id: String { text }
+}
+
+private struct SectionNotesKey: EnvironmentKey { static let defaultValue: [SectionNote] = [] }
+private struct ShowEvidenceKey: EnvironmentKey { static let defaultValue: () -> Void = {} }
+
+extension EnvironmentValues {
+    var sectionNotes: [SectionNote] {
+        get { self[SectionNotesKey.self] }
+        set { self[SectionNotesKey.self] = newValue }
+    }
+    /// Shows a coach note's evidence on the photo (the clipping overlay).
+    var showEvidence: () -> Void {
+        get { self[ShowEvidenceKey.self] }
+        set { self[ShowEvidenceKey.self] = newValue }
+    }
+}
+
 /// Where a describe-an-edit request is.
 struct AssistState {
     enum Phase: Equatable { case idle, thinking, result, failed(String) }
     var phase: Phase = .idle
     var prompt = ""
     var proposal: AssistProposal?
+    /// Edit coach observations (empty for describe-an-edit).
+    var observations: [CoachObservation] = []
     var off: Set<String> = []
     /// Bumped per request, so a cancelled request's late answer is ignored.
     var generation = 0
@@ -75,6 +112,56 @@ extension DevelopModel {
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let small = ctx.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: small).representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+    }
+
+    /// "What would improve this?": the edit coach. Its suggestions use the same proposal on the sliders.
+    func coach() {
+        discardAssist()
+        assist.prompt = "What would improve this?"
+        guard let key = ClaudeKey.current else {
+            assist.phase = .failed("Add a Claude API key in Settings › AI to use the edit coach.")
+            return
+        }
+        guard let req = requestJSON(assist.prompt) else { return }
+        let jpeg = previewJPEG()
+        assist.generation += 1
+        let g = assist.generation
+        assist.phase = .thinking
+        Task {
+            let raw: String = await Task.detached(priority: .userInitiated) {
+                let p: UnsafeMutablePointer<CChar>? = jpeg.map { d in
+                    d.withUnsafeBytes { pe_assist_coach_json(key, req, $0.bindMemory(to: UInt8.self).baseAddress, d.count) }
+                } ?? pe_assist_coach_json(key, req, nil, 0)
+                guard let p else { return #"{"error":"no response","kind":"api"}"# }
+                defer { pe_string_free(p) }
+                return String(cString: p)
+            }.value
+            guard g == assist.generation else { return }
+            let data = Data(raw.utf8)
+            if let fail = try? JSONDecoder().decode(AssistFailure.self, from: data) {
+                assist.phase = .failed(Self.message(kind: fail.kind, detail: fail.error))
+            } else if let c = try? JSONDecoder().decode(CoachResult.self, from: data) {
+                ClaudeSpend.record(dollars: c.proposal.costUsd)
+                assist.proposal = c.proposal
+                assist.observations = c.observations
+                if c.observations.isEmpty && c.proposal.changes.isEmpty {
+                    assist.phase = .failed("Nothing stands out. Exposure, white balance and clipping all look right for this photo.")
+                } else {
+                    assist.phase = .result
+                }
+                updateAssistPreview()
+            } else {
+                assist.phase = .failed("The coach's answer couldn't be read. Try again.")
+            }
+        }
+    }
+
+    /// Coach lines per panel section.
+    var sectionNotes: [String: [SectionNote]] {
+        guard assist.phase == .result else { return [:] }
+        return Dictionary(grouping: assist.observations, by: \.section).mapValues { obs in
+            obs.map { SectionNote(text: $0.text, showsClipping: $0.evidence != "none") }
+        }
     }
 
     func ask(_ text: String) {
@@ -182,7 +269,9 @@ extension DevelopModel {
     }
 
     /// Panel sections holding suggestions (opened when suggestions arrive).
-    var suggestionSections: Set<String> { Set(assist.proposal?.changes.map(\.section) ?? []) }
+    var suggestionSections: Set<String> {
+        Set(assist.proposal?.changes.map(\.section) ?? []).union(assist.observations.map(\.section))
+    }
 }
 
 // MARK: - Views
@@ -229,7 +318,11 @@ struct AskField: View {
                         .buttonStyle(.plain).foregroundStyle(FX.C.textTertiary).accessibilityLabel("Dismiss")
                 }
                 .padding(.horizontal, 4)
-            } else if model.assist.phase == .result, let p = model.assist.proposal {
+            } else if model.assist.phase == .idle {
+                Button("What would improve this?") { model.coach() }
+                    .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                    .help("Ask the edit coach (Claude) for up to three observations and suggested changes")
+            } else if model.assist.phase == .result, model.assist.observations.isEmpty, let p = model.assist.proposal {
                 Text(p.explanation).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
             }
