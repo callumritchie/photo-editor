@@ -10,6 +10,7 @@ pub mod presets;
 pub mod render;
 pub mod rules;
 pub mod schema;
+pub mod style;
 mod time;
 
 use std::path::{Path, PathBuf};

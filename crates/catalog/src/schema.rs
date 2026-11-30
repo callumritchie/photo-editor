@@ -10,7 +10,7 @@
 
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 7;
+pub const SCHEMA_VERSION: i64 = 8;
 
 const V1: &str = r#"
 CREATE TABLE meta (
@@ -221,6 +221,17 @@ CREATE TABLE analysis (
 );
 "#;
 
+/// v8: features for learning the photographer's style (cached per photo).
+const V8: &str = r#"
+CREATE TABLE style_features (
+    image_id     INTEGER PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
+    version      INTEGER NOT NULL,
+    features     BLOB NOT NULL,            -- f32 little-endian
+    as_shot_t    REAL,                     -- camera white balance, when the edit uses a custom one
+    as_shot_tint REAL
+);
+"#;
+
 /// Connection-level settings applied on every open.
 pub fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
@@ -278,6 +289,12 @@ pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
         let tx = conn.transaction()?;
         tx.execute_batch(V7)?;
         tx.pragma_update(None, "user_version", 7)?;
+        tx.commit()?;
+    }
+    if version < 8 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(V8)?;
+        tx.pragma_update(None, "user_version", 8)?;
         tx.commit()?;
     }
     Ok(())
