@@ -302,13 +302,14 @@ private struct SurveyTile: View {
                             }
                         }
                         .opacity(item.flag == "rejected" ? 0.32 : 1)
+                        // On the photo itself, not the letterboxed tile.
+                        .overlay(alignment: .topLeading) { FlagBadge(flag: item.flag).padding(6) }
+                        .overlay(alignment: .bottomLeading) { AnalysisBadgeRow(badges: item.analysis).padding(6) }
                 } else {
                     ProgressView().controlSize(.small)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .topLeading) { FlagBadge(flag: item.flag).padding(6) }
-            .overlay(alignment: .bottomLeading) { AnalysisBadgeRow(badges: item.analysis).padding(6) }
             HStack(spacing: 6) {
                 Text(middleTruncated(item.displayName, max: 40)).font(FX.T.caption).foregroundStyle(FX.C.textTertiary).lineLimit(1)
                 Spacer(minLength: 2)

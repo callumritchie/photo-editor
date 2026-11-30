@@ -25,7 +25,7 @@ struct SimilarGroup: Codable, Hashable, Identifiable {
     var id: Int64 { best }
 }
 
-struct AnalysisProgressInfo: Decodable { let done: Int; let total: Int }
+struct AnalysisProgressInfo: Decodable { var done: Int; var total: Int }
 private struct PendingPhoto: Decodable { let id: Int64; let path: String; let orientation: Int }
 private struct AnalysisErrorBox: Decodable { let error: String }
 
@@ -215,6 +215,8 @@ final class AnalysisService: ObservableObject {
         running = true
         defer { if g == generation { running = false; task = nil } }
         let analyser = PhotoAnalyser()
+        // Progress first, so the pill can show while the first batch is still being analysed.
+        progress = try? core.analysis(["command": "progress", "version": PhotoAnalyser.version])
         while !Task.isCancelled {
             if paused || busy {
                 try? await Task.sleep(for: .milliseconds(300))
@@ -235,6 +237,7 @@ final class AnalysisService: ObservableObject {
                 if let result {
                     try? core.saveAnalysis(p.id, result)
                     done.append(p.id)
+                    if let pr = progress { progress = AnalysisProgressInfo(done: pr.done + 1, total: pr.total) }
                 } else {
                     unreadable.insert(p.id)
                 }
