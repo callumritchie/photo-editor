@@ -64,7 +64,9 @@ pub fn line_stats(img: &RgbImage) -> LineStats {
     }
     let lum: Vec<f32> = img
         .data
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|p| 0.2627 * p[0] + 0.678 * p[1] + 0.0593 * p[2])
         .map(|y| y.max(0.0).powf(1.0 / 2.2))
         .collect();
