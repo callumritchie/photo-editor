@@ -112,8 +112,15 @@ struct PhotoEditorApp: App {
                     .keyboardShortcut("v", modifiers: [.command, .shift])
                     .disabled(state.copiedSettings == nil)
                 Divider()
-                Button("Keywords…") { state.showKeywords.toggle() }
-                    .keyboardShortcut("k", modifiers: .command)
+                // ⌘K asks Assist in Develop (where the Ask field is) and opens keywords in Library.
+                if state.mode == .loupe {
+                    Button("Describe an Edit…") { state.askFocusRequest += 1 }
+                        .keyboardShortcut("k", modifiers: .command)
+                    Button("Keywords…") { state.showKeywords.toggle() }
+                } else {
+                    Button("Keywords…") { state.showKeywords.toggle() }
+                        .keyboardShortcut("k", modifiers: .command)
+                }
                 Button("Create Virtual Copy") { state.createVirtualCopies(state.exportTargets) }
                     .keyboardShortcut("'", modifiers: .command)
                     .disabled(state.exportTargets.isEmpty)
@@ -578,6 +585,7 @@ struct LoupeImage: View {
             }
             await model.load()
             model.perfDragIfRequested()
+            model.loadAssistFixtureIfRequested()
         }
     }
 

@@ -60,6 +60,13 @@ char *pe_catalog_library_json(PeCatalog *h, const char *command_json);
 /* Photo analysis: {"command": "save" | "get" | "pending" | "progress" | "badges" | "similarGroups" | "stackGroups"}
    (see AnalysisCommand). */
 char *pe_catalog_analysis_json(PeCatalog *h, const char *command_json);
+/* Assist (Claude, bring your own key). request_json: {"prompt","settings","asShotTemperature","asShotTint","model"};
+   jpeg: the preview Claude sees (may be NULL). Blocking: call off the main thread. Returns
+   {"changes":[{"key","label","section","from","to"}],"explanation","model","costUsd"} or {"error","kind"}. */
+char *pe_assist_describe_json(const char *key, const char *request_json, const uint8_t *jpeg, size_t jpeg_len);
+/* Settings JSON with accepted changes applied (temperature/tint make white balance custom). */
+char *pe_assist_apply_json(const char *request_json, const char *changes_json);
+
 /* Sharpness of an 8-bit grey image (w x h, row-major), 0-1 (variance of the Laplacian). */
 double pe_focus_measure(const uint8_t *grey, uint32_t w, uint32_t h);
 

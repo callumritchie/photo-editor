@@ -98,6 +98,10 @@ final class DevelopModel: ObservableObject {
 
     /// Settings shown instead of the photo's own while hovering a preset.
     private var presetPreview: DevelopSettings?
+    /// Describe-an-edit request and suggestions (Assist.swift).
+    @Published var assist = AssistState()
+    /// The photo previewed with the accepted suggestions while they are showing.
+    var assistPreview: DevelopSettings? { didSet { requestRender() } }
     /// The preset applied by the latest history step made here (marked in the list); cleared by any other edit.
     @Published private(set) var appliedPreset: Int64?
     /// A just-applied preset is not previewed again until the pointer leaves its row: a preview on top of
@@ -210,7 +214,7 @@ final class DevelopModel: ObservableObject {
         guard let preview else { return }
         if rendering { pending = true; return }
         rendering = true
-        var s = presetPreview ?? settings
+        var s = assistPreview ?? presetPreview ?? settings
         if cropping { s.crop = .full }
         let overlayIndex = (maskEditing && showOverlay) ? selectedMask : nil
         Task {
@@ -352,6 +356,7 @@ struct DevelopPanel: View {
     }()
 
     private let schema = DevelopSchema.shared
+    @FocusState private var askFocused: Bool
 
     /// Section names in schema order.
     private var sectionNames: [String] {
@@ -364,10 +369,19 @@ struct DevelopPanel: View {
     var body: some View {
         // The histogram, readout and tool strip stay pinned: they matter most while a tool is in use.
         VStack(alignment: .leading, spacing: 0) {
+            if !model.cropping {
+                AskField(model: model, focused: $askFocused).padding(.horizontal, FX.S.s3).padding(.top, FX.S.s3).padding(.bottom, FX.S.s2)
+            }
             LiveHistogram(live: model.onPhoto, image: model.image, exif: exif, clipping: $model.showClipping)
             if !model.cropping { onPhotoBar.padding(.bottom, 4) }
-            sectionsScroll
+            sectionsScroll.environment(\.sliderProposals, model.sliderProposals)
+            if model.assist.phase == .result { AssistBar(model: model) }
         }
+        // Suggestions open the sections they touch (instantly: sections never animate open).
+        .onChange(of: model.assist.phase) { _, phase in
+            if phase == .result { expanded.formUnion(model.suggestionSections) }
+        }
+        .onChange(of: app.askFocusRequest) { askFocused = true }
         .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
         .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
     }
