@@ -30,6 +30,8 @@ final class AppState: ObservableObject {
     /// Groups found by Find Similar Shots, shown in a sheet until stacked or dismissed.
     @Published var similarGroups: [SimilarGroup]?
     @Published var findingSimilar = false
+    /// Bumped by ⌘K in Develop to focus the Ask field.
+    @Published var askFocusRequest = 0
     /// Match exposure and colour across the selection (sheet).
     @Published var showMatch = false
     /// Photos shown side by side in Survey (2-8).

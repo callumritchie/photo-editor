@@ -345,6 +345,9 @@ struct ParamSlider: View {
     @State private var cursorPushed = false
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// An Assist suggestion for this slider, drawn as an amber ghost thumb with a ✓ toggle.
+    @Environment(\.sliderProposals) private var proposals
+    private var proposal: SliderProposal? { proposals[spec.key] }
 
     private var range: Double { spec.max - spec.min }
     private var isChanged: Bool { abs(value - spec.default) > spec.step / 2 }
@@ -365,7 +368,9 @@ struct ParamSlider: View {
         return nil
     }
 
-    private var formatted: String {
+    private var formatted: String { format(value) }
+
+    private func format(_ value: Double) -> String {
         if spec.key == "temperature" && isWhiteBalance { return "\(Int(value.rounded()))\u{2009}K" }
         if spec.hue { return "\(Int(value.rounded()))°" }
         let signed = spec.min < 0 && abs(value) >= spec.step / 2  // zero carries no sign
@@ -381,9 +386,27 @@ struct ParamSlider: View {
                     .foregroundStyle(isChanged ? FX.C.textPrimary : FX.C.textSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Text(formatted)
-                    .font(FX.T.value)
-                    .foregroundStyle(isChanged ? FX.C.textPrimary : FX.C.textTertiary)
+                if let p = proposal {
+                    Text(format(p.to))
+                        .font(FX.T.value)
+                        .foregroundStyle(p.on ? FX.C.suggestion : FX.C.textTertiary)
+                        .strikethrough(!p.on)
+                        .help("Suggested by Assist; now \(formatted)")
+                    Button(action: p.toggle) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(p.on ? FX.C.accent : .clear)
+                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.on ? FX.C.accent : FX.C.borderStrong, lineWidth: 1.5))
+                            .overlay { if p.on { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(FX.C.textOnAccent) } }
+                            .frame(width: 14, height: 14)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Use suggested \(spec.label)")
+                    .accessibilityAddTraits(p.on ? .isSelected : [])
+                } else {
+                    Text(formatted)
+                        .font(FX.T.value)
+                        .foregroundStyle(isChanged ? FX.C.textPrimary : FX.C.textTertiary)
+                }
             }
             GeometryReader { g in track(width: g.size.width) }
                 .frame(height: 16)
@@ -422,6 +445,17 @@ struct ParamSlider: View {
                 Capsule().fill(FX.C.accent)
                     .frame(width: abs(p - z), height: FX.S.sliderTrack)
                     .offset(x: min(p, z))
+            }
+            if let pr = proposal {
+                let g = position(pr.to, w)
+                Capsule().fill(FX.C.accent.opacity(pr.on ? 0.55 : 0.2))
+                    .frame(width: abs(g - p), height: FX.S.sliderTrack)
+                    .offset(x: min(g, p))
+                Circle().fill(FX.C.accentSubtle)
+                    .overlay(Circle().strokeBorder(FX.C.accent.opacity(pr.on ? 1 : 0.4), lineWidth: 2))
+                    .frame(width: thumb - 2, height: thumb - 2)
+                    .offset(x: g - (thumb - 2) / 2)
+                    .accessibilityHidden(true)
             }
             Circle().fill(FX.C.sliderThumb)
                 .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
