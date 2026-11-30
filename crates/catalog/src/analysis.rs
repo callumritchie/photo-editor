@@ -478,12 +478,20 @@ pub struct MatchProposal {
 
 impl Catalog {
     fn match_frame(&self, id: i64) -> Result<(pe_raw::RawFrame, crate::Settings, Vec<Region>)> {
+        self.match_frame_sized(id, 256)
+    }
+
+    fn match_frame_sized(
+        &self,
+        id: i64,
+        long_edge: usize,
+    ) -> Result<(pe_raw::RawFrame, crate::Settings, Vec<Region>)> {
         let img = self
             .image(id)?
             .ok_or_else(|| CatalogError::Invalid(format!("no photo {id}")))?;
         let frame = pe_raw::decode_file(std::path::Path::new(&img.path))
             .map_err(|e| CatalogError::Invalid(format!("{}: {e}", img.name)))?;
-        let frame = pe_pipeline::prepare_preview(&frame, 256);
+        let frame = pe_pipeline::prepare_preview(&frame, long_edge);
         let settings = self.render_settings(id)?;
         let faces = self
             .analysis(id)?
@@ -655,6 +663,15 @@ pub enum AnalysisCommand {
     },
     /// Forget every analysis so the photos are analysed again (best-pick marks go too).
     Reset,
+    /// Suggested straighten angle (and vertical perspective for mode "vertical"), or null.
+    Upright {
+        image_id: i64,
+        mode: pe_pipeline::upright::UprightMode,
+    },
+    /// Up to three crop suggestions from the analysis saliency box.
+    SuggestCrops {
+        image_id: i64,
+    },
     /// Raster mask components in a photo's settings that were made for another photo (adaptive presets).
     ForeignRasters {
         image_id: i64,
@@ -731,6 +748,36 @@ impl Catalog {
                     .collect();
                 self.develop_update(&edits, label)?;
                 json!({ "ok": true })
+            }
+            AnalysisCommand::Upright { image_id, mode } => {
+                let (frame, settings, _) = self.match_frame_sized(*image_id, 512)?;
+                to(serde_json::to_value(
+                    pe_pipeline::upright::suggest_upright(&frame, &settings, *mode)
+                        .map_err(|e| CatalogError::Invalid(e.to_string()))?,
+                ))?
+            }
+            AnalysisCommand::SuggestCrops { image_id } => {
+                let img = self
+                    .image(*image_id)?
+                    .ok_or_else(|| CatalogError::Invalid(format!("no photo {image_id}")))?;
+                let (frame, settings, _) = self.match_frame_sized(*image_id, 256)?;
+                let probe = pe_pipeline::render_display(
+                    &frame,
+                    &crate::Settings {
+                        crop: Default::default(),
+                        ..settings
+                    },
+                )
+                .map_err(|e| CatalogError::Invalid(e.to_string()))?;
+                let _ = img;
+                let aspect = probe.width as f32 / probe.height.max(1) as f32;
+                let salient = self
+                    .analysis(*image_id)?
+                    .and_then(|a| a.saliency)
+                    .map(|s| s.map(|v| v as f32));
+                to(serde_json::to_value(pe_pipeline::upright::suggest_crops(
+                    aspect, salient,
+                )))?
             }
             AnalysisCommand::ForeignRasters { image_id } => {
                 let v: Vec<serde_json::Value> = self

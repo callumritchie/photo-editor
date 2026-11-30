@@ -149,3 +149,44 @@ func fitAspect(_ rect: CropRect, aspect a: Double, frameAspect fa: Double) -> Cr
     let left = min(max(cx - w / 2, 0), 1 - w), top = min(max(cy - h / 2, 0), 1 - h)
     return CropRect(left: left, top: top, right: left + w, bottom: top + h)
 }
+
+// MARK: - Auto upright and crop suggestions (M11 stage 8)
+
+extension DevelopModel {
+    /// Measure the photo's lines and straighten it ("level") or also correct converging verticals
+    /// ("vertical"). One history step; says so when the photo has no reliable straight lines.
+    func autoUpright(_ mode: String) {
+        busy = mode == "vertical" ? "Finding verticals…" : "Finding straight lines…"
+        let core = core, id = item.id
+        Task {
+            struct R: Decodable { let angle: Double; let vertical: Double }
+            let r: R?? = await Task.detached(priority: .userInitiated) {
+                try? core.analysis(["command": "upright", "imageId": id, "mode": mode], as: R?.self)
+            }.value
+            busy = nil
+            guard let found = r, let r = found else {
+                error = "No reliable straight lines were found in this photo, so it was left as it is."
+                return
+            }
+            if mode == "vertical" { settings.setNumber("transform.vertical", r.vertical) }
+            setAngle(r.angle)
+            commit(label: mode == "vertical" ? "Upright" : "Auto Straighten")
+        }
+    }
+
+    /// Show the next suggested crop (keeps the subject on a third). One history step each.
+    func nextCropSuggestion() {
+        if cropSuggestions.isEmpty {
+            struct S: Decodable { struct C: Decodable { let left, top, right, bottom: Double }; let crop: C }
+            let list: [S] = (try? core.analysis(["command": "suggestCrops", "imageId": item.id])) ?? []
+            cropSuggestions = list.map { CropRect(left: $0.crop.left, top: $0.crop.top, right: $0.crop.right, bottom: $0.crop.bottom) }
+            cropSuggestionIndex = 0
+        }
+        guard !cropSuggestions.isEmpty else { error = "No crop suggestions for this photo."; return }
+        settings.crop = cropSuggestions[cropSuggestionIndex % cropSuggestions.count]
+        cropSuggestionIndex += 1
+        cropAspect = CropAspect.presets[0]
+        requestRender()
+        commit(label: "Suggested Crop")
+    }
+}
