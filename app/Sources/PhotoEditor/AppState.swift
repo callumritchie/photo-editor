@@ -101,6 +101,7 @@ final class AppState: ObservableObject {
             Task { for m in ModelStore.all { await ModelStore.shared.download(m) } }
         }
         // PE_NEW_SMART=1: the New Smart Collection sheet; PE_SHOW_MATCH=n: Match for the first n photos.
+        if envs["PE_FIND_SIMILAR"] != nil { findSimilarShots() }
         if envs["PE_NEW_SMART"] != nil { collectionSheet = .create(kind: "smart", parentId: nil) }
         if let n = Int(envs["PE_SHOW_MATCH"] ?? ""), images.count >= 2 {
             selection = Set(images.prefix(n).map(\.id)); focused = images.first?.id; showMatch = true
