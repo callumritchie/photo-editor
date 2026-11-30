@@ -314,6 +314,10 @@ extension DevelopModel {
         assist.proposal = p
         assist.phase = .result
         updateAssistPreview()
+        // PE_ASSIST_APPLY=1: press Apply a moment later (smoke tests of the commit).
+        if env["PE_ASSIST_APPLY"] != nil {
+            Task { try? await Task.sleep(for: .seconds(2)); applyAssist(reduceMotion: false) }
+        }
     }
 
     /// Panel sections holding suggestions (opened when suggestions arrive).
