@@ -23,6 +23,7 @@ struct AISettingsView: View {
     @State private var savedKey = ClaudeKey.saved
     @State private var model = ClaudeModel.selected
     @State private var confirmReset = false
+    @ObservedObject private var models = ModelStore.shared
 
     var body: some View {
         Form {
@@ -69,7 +70,8 @@ struct AISettingsView: View {
             } header: { Text("Claude") }
 
             Section {
-                Text("Click-to-mask and depth masks download their models here when those tools arrive. Each shows its licence and size before downloading.")
+                ForEach(ModelStore.all) { m in ModelRow(info: m, store: models) }
+                Text("Models run on this Mac and are kept in ~/Library/Application Support/Fixer/Models. They come from Apple's Core ML conversions, pinned to a fixed version.")
                     .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("On-device models") }
@@ -104,5 +106,34 @@ struct AISettingsView: View {
         guard let p = analysis.progress else { return "Not started" }
         if !analysis.enabled { return "Off · \(p.done.formatted()) of \(p.total.formatted()) analysed" }
         return "Analysed \(p.done.formatted()) of \(p.total.formatted()) photos"
+    }
+}
+
+private struct ModelRow: View {
+    let info: ModelInfo
+    @ObservedObject var store: ModelStore
+
+    var body: some View {
+        LabeledContent {
+            switch store.state(info) {
+            case .notDownloaded:
+                Button("Download") { Task { await store.download(info) } }
+            case .downloading(let f):
+                HStack { ProgressView(value: f).frame(width: 90); Text("\(Int(f * 100))%").font(FX.T.value) }
+            case .ready:
+                HStack {
+                    Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(FX.C.success).labelStyle(.titleAndIcon)
+                    Button("Remove") { store.remove(info) }
+                }
+            case .failed(let why):
+                HStack {
+                    Text("Failed").foregroundStyle(FX.C.danger).help(why)
+                    Button("Try Again") { Task { await store.download(info) } }
+                }
+            }
+        } label: {
+            Text(info.name)
+            Text("\(info.purpose) · \(info.licence) · \(info.size)").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+        }
     }
 }

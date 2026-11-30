@@ -3,7 +3,13 @@ import SwiftUI
 enum MaskKind: String, CaseIterable, Identifiable {
     case linear = "Linear Gradient", radial = "Radial Gradient", brush = "Brush"
     case luminance = "Luminance Range", color = "Colour Range", subject = "Select Subject", sky = "Select Sky"
+    case object = "Select Object", depth = "Depth Range", face = "Face", eyes = "Eyes", lips = "Lips"
     var id: String { rawValue }
+}
+
+struct ObjectPoint: Hashable {
+    let point: CGPoint
+    let include: Bool
 }
 
 // MARK: - Model actions
@@ -25,7 +31,7 @@ extension DevelopModel {
         case .brush: return .brush(strokes: [])
         case .luminance: return .luminance(lo: 0.6, hi: 1, smoothness: 0.5)
         case .color: return .color(colors: [], tolerance: 40)
-        case .subject, .sky: return nil
+        case .subject, .sky, .object, .depth, .face, .eyes, .lips: return nil
         }
     }
 
@@ -36,6 +42,12 @@ extension DevelopModel {
             return
         }
         guard let preview else { return }
+        switch kind {
+        case .depth: addDepthMask(to: index, mode: mode); return
+        case .object: addObjectMask(to: index, mode: mode); return
+        case .face, .eyes, .lips: addPeopleMask(kind, to: index, mode: mode); return
+        default: break
+        }
         busy = kind == .subject ? "Finding the subject…" : "Finding the sky…"
         let s = settings
         Task {
@@ -55,6 +67,129 @@ extension DevelopModel {
                        kind: kind, to: index)
             } catch { self.error = error.localizedDescription }
         }
+    }
+
+    // MARK: AI masks
+
+    private func saveAndInsert(_ raster: GreyRaster, label: String, kind: MaskKind, to index: Int?, mode: String) {
+        guard let preview else { return }
+        do {
+            let id = try core.saveRaster(imageId: item.id, raster)
+            preview.addRaster(id: id, raster)
+            insert(ComponentModel(mode: mode, invert: false, shape: .raster(rasterId: id, label: label)), kind: kind, to: index)
+        } catch { self.error = error.localizedDescription }
+    }
+
+    /// Replace the selected raster component's pixels (Select Object points, Depth band), one history step.
+    func replaceRaster(_ raster: GreyRaster, label: String, history: String) {
+        guard let preview else { return }
+        do {
+            let id = try core.saveRaster(imageId: item.id, raster)
+            preview.addRaster(id: id, raster)
+            updateShape(commitNow: false) { $0 = .raster(rasterId: id, label: label) }
+            commit(label: history)
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func addPeopleMask(_ kind: MaskKind, to index: Int?, mode: String) {
+        guard let preview else { return }
+        let part: PeopleParts.Part = kind == .face ? .face : kind == .eyes ? .eyes : .lips
+        busy = "Finding faces…"
+        let s = settings
+        Task {
+            let raster = await Task.detached(priority: .userInitiated) { () -> GreyRaster? in
+                guard let img = preview.render(s.withoutGeometry), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+                return PeopleParts.mask(cg, part)
+            }.value
+            busy = nil
+            guard let raster else { error = "No faces were found in this photo."; return }
+            saveAndInsert(raster, label: part.rawValue, kind: kind, to: index, mode: mode)
+        }
+    }
+
+    private func addDepthMask(to index: Int?, mode: String) {
+        guard let preview else { return }
+        guard ModelStore.isReady(ModelStore.depth) else {
+            error = "Depth Range needs the Depth model (50 MB). Download it in Settings › AI › On-device models."
+            return
+        }
+        busy = "Measuring depth…"
+        let s = settings
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<DepthMap, Error> in
+                guard let img = preview.render(s.withoutGeometry), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil)
+                else { return .failure(CoreError.message("couldn't render the photo")) }
+                return Result { try DepthMap.estimate(cg) }
+            }.value
+            busy = nil
+            switch result {
+            case .success(let map):
+                depthMap = map
+                saveAndInsert(map.band(near: 0.5, far: 1), label: Self.depthLabel(0.5, 1), kind: .depth, to: index, mode: mode)
+            case .failure(let e): error = "Depth couldn't be measured: \(e.localizedDescription)"
+            }
+        }
+    }
+
+    static func depthLabel(_ a: Double, _ b: Double) -> String { "Depth \(Int((a * 100).rounded()))–\(Int((b * 100).rounded()))%" }
+
+    /// The band of a depth label ("Depth 50–100%"), as fractions.
+    static func depthBand(_ label: String) -> (Double, Double)? {
+        let nums = label.split(whereSeparator: { !$0.isNumber }).compactMap { Double($0) }
+        return nums.count == 2 ? (nums[0] / 100, nums[1] / 100) : nil
+    }
+
+    /// Move the depth band of the selected Depth Range component (0 = farthest, 1 = nearest).
+    func setDepthBand(_ a: Double, _ b: Double) {
+        guard let map = depthMap else {
+            error = "Add the Depth Range again to change it: depth is measured once per editing session."
+            return
+        }
+        replaceRaster(map.band(near: a, far: b), label: Self.depthLabel(a, b), history: "Depth Range")
+    }
+
+    private func addObjectMask(to index: Int?, mode: String) {
+        guard let preview else { return }
+        guard ModelStore.isReady(ModelStore.sam) else {
+            error = "Select Object needs the click-to-mask model (94 MB). Download it in Settings › AI › On-device models."
+            return
+        }
+        busy = "Preparing click-to-mask…"
+        let s = settings
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<ObjectSelector, Error> in
+                guard let img = preview.render(s.withoutGeometry), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil)
+                else { return .failure(CoreError.message("couldn't render the photo")) }
+                return Result { try ObjectSelector(cg) }
+            }.value
+            busy = nil
+            switch result {
+            case .success(let sel):
+                objectSelector = sel
+                objectPoints = []
+                saveAndInsert(GreyRaster(width: 4, height: 4, bytes: [UInt8](repeating: 0, count: 16)), label: "Object",
+                              kind: .object, to: index, mode: mode)
+                placingPoints = true
+            case .failure(let e): error = "Click-to-mask couldn't start: \(e.localizedDescription)"
+            }
+        }
+    }
+
+    /// A click on the photo while placing points: add (⌥: exclude) and re-segment.
+    func objectClick(_ viewPoint: CGPoint, exclude: Bool) {
+        guard let sel = objectSelector else { return }
+        objectPoints.append(ObjectPoint(point: toFrame(viewPoint), include: !exclude))
+        let pts = objectPoints.map { (point: $0.point, include: $0.include) }
+        Task {
+            let raster = await Task.detached(priority: .userInitiated) { try? sel.mask(pts) }.value
+            guard let raster else { return }
+            replaceRaster(raster, label: "Object", history: exclude ? "Remove from Object" : "Add to Object")
+        }
+    }
+
+    func clearObjectPoints() {
+        objectPoints = []
+        replaceRaster(GreyRaster(width: 4, height: 4, bytes: [UInt8](repeating: 0, count: 16)), label: "Object", history: "Clear Object")
     }
 
     private func insert(_ c: ComponentModel, kind: MaskKind, to index: Int?) {
@@ -288,8 +423,20 @@ struct MaskPanel: View {
         case .linear:
             Text("Drag the two points on the photo: full effect at the first, none at the second.")
                 .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
-        case .raster:
-            EmptyView()
+        case .raster(_, let label):
+            if label == "Object" {
+                HStack {
+                    Toggle(isOn: $model.placingPoints) { Label("Add Points", systemImage: "hand.point.up.left") }.toggleStyle(.button)
+                    Text("\(model.objectPoints.count) point\(model.objectPoints.count == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                    if !model.objectPoints.isEmpty { Button("Clear") { model.clearObjectPoints() } }
+                }
+                .controlSize(.small)
+                Text("Click the photo to add to the object; ⌥-click to remove.").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+            } else if let (a, b) = DevelopModel.depthBand(label) {
+                DepthBandControl(near: a, far: b, spec: spec) { na, nb in model.setDepthBand(na, nb) }
+            } else {
+                EmptyView()
+            }
         }
     }
 }
@@ -325,7 +472,7 @@ struct MaskCanvas: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { g in
                     let p = frac(g.location, size)
-                    if model.pickingColor { return }
+                    if model.pickingColor || model.placingPoints { return }
                     if case .brush = shape {
                         if !painting {
                             painting = true
@@ -338,6 +485,10 @@ struct MaskCanvas: View {
                 }
                 .onEnded { g in
                     if model.pickingColor { model.pickColor(at: frac(g.location, size)); return }
+                    if model.placingPoints {
+                        model.objectClick(frac(g.location, size), exclude: NSEvent.modifierFlags.contains(.option))
+                        return
+                    }
                     if painting {
                         painting = false
                         model.commit(label: "Brush")
@@ -443,5 +594,27 @@ struct MaskCanvas: View {
                     .onEnded { _ in model.commit(label: "Edit Mask") })
         }
         .coordinateSpace(name: "maskCanvas")
+    }
+}
+
+/// Depth Range: which band of distances the mask covers (0 = farthest, 100 = nearest). The mask is
+/// rebuilt when a slider is released.
+struct DepthBandControl: View {
+    let near: Double
+    let far: Double
+    let spec: (String, Double, Double, Double, Double, Int) -> ParamSpec
+    let onChange: (Double, Double) -> Void
+    @State private var lo = 0.0
+    @State private var hi = 100.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ParamSlider(spec: spec("From (far)", 0, 100, 1, 50, 0), value: $lo, onCommit: { onChange(lo / 100, hi / 100) })
+            ParamSlider(spec: spec("To (near)", 0, 100, 1, 100, 0), value: $hi, onCommit: { onChange(lo / 100, hi / 100) })
+            Text("0 is the farthest part of the photo, 100 the nearest.").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+        }
+        .onAppear { lo = min(near, far) * 100; hi = max(near, far) * 100 }
+        .onChange(of: near) { _, v in lo = min(v, far) * 100 }
+        .onChange(of: far) { _, v in hi = max(near, v) * 100 }
     }
 }
