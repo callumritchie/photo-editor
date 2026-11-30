@@ -27,6 +27,20 @@ The style is the Fixer Design System: dark Floating, glass over the flat `#16161
 
 ## Board A: Assist core
 
+> **Decided 2026-11-30: "On the sliders"**, picked from three prototypes (Command bar, On the sliders, Conversation) in the design artifact https://claude.ai/artifact/2ZVtkzeDanVm3vJftSHBFM. It replaces the separate Ask panel and diff list described in A1 and A2 below.
+> - **Ask field:**
+>   - A pill field at the top of the inspector (✦ icon, "Describe an edit…", ⌘K hint). ⌘K and the toolbar Ask button only move focus to it; there is no panel, so nothing opens or closes.
+>   - While Claude is thinking, the field gets an amber edge and a one-line "Reading the photo…" with Cancel underneath.
+>   - Errors (no key, offline, refusal, nothing to change) show inline under the field.
+> - **Suggestions live on the sliders:**
+>   - Each suggested change is an amber ghost thumb on its own slider, joined to the current thumb by a faint amber line, with the proposed value in the value slot (`#FFB27A`) and a ✓ toggle at the end of the row.
+>   - Section headers show "2 suggestions". Sections with no suggestion drop to 45% opacity.
+> - **Changes with no slider in view** (mask-local, colour mixer, crop) are listed in an "Also changes" block in a sticky bar at the bottom of the inspector. The bar also holds "5 of 6 suggestions", the cost chip, Discard (esc) and Apply n (↩).
+> - **The before/after divider** goes on the photo while suggestions are showing.
+> - **Apply:** the ghosts disappear, the real thumbs slide into place with the stagger in the Motion table, and a toast with Undo appears.
+> - **Every feature that proposes settings uses this same pattern** (coach, match across a set, learn my style, adaptive presets, auto crop/upright). It is built once as a slider "proposal" state plus the bottom bar, instead of a separate diff sheet.
+> - **Risks to design for** (from the prototype): long proposals spread across a scrolling panel, and mask changes are easy to miss. So the bar needs "Next suggestion" (↓ from the Ask field scrolls to it), and a mask's suggestions must also show on its pin in the Masks panel.
+
 ### 1. Ask panel (⌘K in Develop; also from the toolbar ✦ button)
 A Spotlight-style field anchored at the top-centre of the photo area, 520 px wide.
 - **States:**
