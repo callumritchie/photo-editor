@@ -100,6 +100,11 @@ final class AppState: ObservableObject {
         if envs["PE_DOWNLOAD_MODELS"] != nil {
             Task { for m in ModelStore.all { await ModelStore.shared.download(m) } }
         }
+        // PE_NEW_SMART=1: the New Smart Collection sheet; PE_SHOW_MATCH=n: Match for the first n photos.
+        if envs["PE_NEW_SMART"] != nil { collectionSheet = .create(kind: "smart", parentId: nil) }
+        if let n = Int(envs["PE_SHOW_MATCH"] ?? ""), images.count >= 2 {
+            selection = Set(images.prefix(n).map(\.id)); focused = images.first?.id; showMatch = true
+        }
         // PE_AI_FILTER=eyesClosed|softFocus|bestPick|notAnalysed (UI snapshots).
         if let f = envs["PE_AI_FILTER"] { aiFilter = f; reload() }
         showKeywords = envs["PE_SHOW_KEYWORDS"] != nil

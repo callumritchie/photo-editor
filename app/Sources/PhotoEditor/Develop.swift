@@ -461,7 +461,7 @@ struct DevelopPanel: View {
             }
             // Auto upright and crop suggestions (Assist, on device): each is one history step you can undo.
             HStack(spacing: 6) {
-                Button("Auto Straighten") { model.autoUpright("level") }
+                Button("Straighten") { model.autoUpright("level") }
                     .help("Make verticals upright, or the horizon level when there are no verticals")
                 Button("Upright") { model.autoUpright("vertical") }
                     .help("Straighten and correct converging verticals")

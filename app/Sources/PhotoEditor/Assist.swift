@@ -300,8 +300,16 @@ extension DevelopModel {
     /// PE_START_ASSIST, with no request made.
     func loadAssistFixtureIfRequested() {
         let env = ProcessInfo.processInfo.environment
-        guard let path = env["PE_ASSIST_FIXTURE"], let data = FileManager.default.contents(atPath: path),
-              let p = try? JSONDecoder().decode(AssistProposal.self, from: data) else { return }
+        guard let path = env["PE_ASSIST_FIXTURE"], let data = FileManager.default.contents(atPath: path) else { return }
+        if let c = try? JSONDecoder().decode(CoachResult.self, from: data) {
+            assist.prompt = "What would improve this?"
+            assist.proposal = c.proposal
+            assist.observations = c.observations
+            assist.phase = .result
+            updateAssistPreview()
+            return
+        }
+        guard let p = try? JSONDecoder().decode(AssistProposal.self, from: data) else { return }
         assist.prompt = env["PE_START_ASSIST"] ?? "warmer, lift the shadows"
         assist.proposal = p
         assist.phase = .result
