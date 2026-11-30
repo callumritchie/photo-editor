@@ -41,7 +41,7 @@ Most sources below are vendor blogs or trade press. Vendor claims about accuracy
 | 7 | **Natural-language search and smart collections:** "eyes-closed rejects from Tuesday" | AI-native | LLM → smart-collection rule JSON; optional content search with on-device image embeddings; Vision classification and OCR for auto keywords | smart collections (M7) |
 | 8 | **Edit coach:** explains what is clipped or off, and suggests changes as a diff | AI-native | LLM over histogram, clipping stats and current settings | M10 readout and clipping |
 | 9 | Auto upright and crop suggestion | AI-enhanced | Line detection plus Vision horizon and saliency | M6 follow-up |
-| 10 | Raw AI denoise | grey zone | RawNIND-style model via Core ML; check the licence first | pipeline stage before demosaic |
+| 10 | Raw AI denoise (left out for now, 2026-11-30: see ROADMAP M11) | grey zone | RawNIND-style model via Core ML; check the licence first | pipeline stage before demosaic |
 
 **Explicitly out:** generative remove, fill or expand; sky replacement; face or body warping; relighting; prompt-to-regenerate; background swap.
 
