@@ -201,14 +201,19 @@ final class AnalysisService: ObservableObject {
 
     func start() {
         guard enabled, task == nil || task!.isCancelled, let core = app?.core else { return }
-        task = Task { [weak self] in await self?.run(core) }
+        generation += 1
+        let g = generation
+        task = Task { [weak self] in await self?.run(core, generation: g) }
     }
 
-    func stop() { task?.cancel(); task = nil }
+    func stop() { task?.cancel(); task = nil; running = false }
 
-    private func run(_ core: Core) async {
+    /// Bumped per start, so a cancelled run finishing late can't clear its successor's state.
+    private var generation = 0
+
+    private func run(_ core: Core, generation g: Int) async {
         running = true
-        defer { running = false; task = nil }
+        defer { if g == generation { running = false; task = nil } }
         let analyser = PhotoAnalyser()
         while !Task.isCancelled {
             if paused || busy {

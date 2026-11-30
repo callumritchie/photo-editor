@@ -75,6 +75,8 @@ struct PhotoEditorApp: App {
         WindowGroup("Fixer") {
             Group {
                 if ProcessInfo.processInfo.environment["PE_GALLERY"] != nil { GalleryView() }
+                // PE_SHOW_SETTINGS=1: the Settings window's content in the main window (UI snapshots).
+                else if ProcessInfo.processInfo.environment["PE_SHOW_SETTINGS"] != nil { AISettingsView(analysis: state.analysis).frame(width: 640, height: 600) }
                 else { ContentView() }
             }
                 .environmentObject(state)
@@ -132,6 +134,9 @@ struct PhotoEditorApp: App {
                     .keyboardShortcut(.delete, modifiers: .command)
                     .disabled(state.exportTargets.isEmpty)
             }
+        }
+        Settings {
+            SettingsView().environmentObject(state)
         }
     }
 }

@@ -493,6 +493,8 @@ pub enum AnalysisCommand {
     StackGroups {
         groups: Vec<Vec<i64>>,
     },
+    /// Forget every analysis so the photos are analysed again (best-pick marks go too).
+    Reset,
 }
 
 fn default_limit() -> usize {
@@ -528,6 +530,10 @@ impl Catalog {
             AnalysisCommand::SimilarGroups { image_ids, options } => to(serde_json::to_value(
                 self.similar_groups(image_ids.as_deref(), *options)?,
             ))?,
+            AnalysisCommand::Reset => {
+                let n = self.conn.execute("DELETE FROM analysis", [])?;
+                json!({ "removed": n })
+            }
             AnalysisCommand::StackGroups { groups } => {
                 // The caller passes groups best first, as `similarGroups` returned them.
                 let gs: Vec<SimilarGroup> = groups
@@ -694,6 +700,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(cat.analysis_progress(2).unwrap().done, 1);
+        let r = cat
+            .analysis_execute(&serde_json::from_str(r#"{"command":"reset"}"#).unwrap())
+            .unwrap();
+        assert_eq!(r["removed"], 6);
+        assert_eq!(cat.analysis_progress(1).unwrap().done, 0);
     }
 
     #[test]
