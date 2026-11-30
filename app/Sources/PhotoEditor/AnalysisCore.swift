@@ -162,7 +162,7 @@ struct PhotoAnalyser {
 }
 
 /// Analyses the catalog in the background, a batch at a time, newest imports first. It pauses while
-/// a mouse button is down (slider, crop and brush drags stay smooth) and while the user has paused it.
+/// a mouse button is down or Develop is rendering (editing stays smooth), and while the user has paused it.
 @MainActor
 final class AnalysisService: ObservableObject {
     @Published private(set) var progress: AnalysisProgressInfo?
@@ -181,6 +181,16 @@ final class AnalysisService: ObservableObject {
 
     private weak var app: AppState?
     private var task: Task<Void, Never>?
+    /// Perf harness (dev only): PE_PERF_ANALYSIS=1 ignores the mouse, so a scripted drag measures the
+    /// render-activity pause on its own.
+    private let pauseOnMouse = ProcessInfo.processInfo.environment["PE_PERF_ANALYSIS"] == nil
+    /// When Develop last asked for a render. Analysis waits until editing has been quiet for a second,
+    /// so keyboard nudges, presets and suggestions stay smooth too, not only mouse drags.
+    private static var lastActivity = Date.distantPast
+    static func noteActivity() { lastActivity = Date() }
+    private var busy: Bool {
+        (pauseOnMouse && NSEvent.pressedMouseButtons != 0) || Date().timeIntervalSince(Self.lastActivity) < 1
+    }
 
     init() { paused = UserDefaults.standard.bool(forKey: "analysisPaused") }
 
@@ -201,7 +211,7 @@ final class AnalysisService: ObservableObject {
         defer { running = false; task = nil }
         let analyser = PhotoAnalyser()
         while !Task.isCancelled {
-            if paused || NSEvent.pressedMouseButtons != 0 {
+            if paused || busy {
                 try? await Task.sleep(for: .milliseconds(300))
                 continue
             }
@@ -211,7 +221,7 @@ final class AnalysisService: ObservableObject {
             var done: [Int64] = []
             for p in todo {
                 if Task.isCancelled { return }
-                while (paused || NSEvent.pressedMouseButtons != 0) && !Task.isCancelled {
+                while (paused || busy) && !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(300))
                 }
                 let result = await Task.detached(priority: .utility) {
