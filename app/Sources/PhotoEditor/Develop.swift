@@ -206,6 +206,7 @@ final class DevelopModel: ObservableObject {
 
     /// Re-render with the current working settings, coalescing bursts of slider changes.
     func requestRender() {
+        AnalysisService.noteActivity()
         guard let preview else { return }
         if rendering { pending = true; return }
         rendering = true
