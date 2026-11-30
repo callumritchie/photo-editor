@@ -28,8 +28,13 @@ struct MatchProposal: Decodable, Identifiable, Hashable {
         return parts.isEmpty ? "Already matches" : parts.joined(separator: " · ")
     }
 
-    /// Too different to match closely (lighting or subject differ too much).
-    var poor: Bool { residual > 0.15 }
+    /// Too different to match well: the photos are probably of different scenes or lighting. Matching
+    /// is for photos of one scene, so big or clamped corrections are flagged and start unticked.
+    var poor: Bool {
+        residual > 0.15 || abs(exposure - exposureFrom) > 2 || abs(tint - tintFrom) > 40
+            || abs(temperature - temperatureFrom) > 3000 || temperature >= 24_900 || temperature <= 1700
+            || abs(exposure) >= 4.95 || abs(tint) >= 149
+    }
 }
 
 private func signed(_ v: Double, digits: Int) -> String {
@@ -115,9 +120,9 @@ struct MatchSheet: View {
             }
             Spacer(minLength: 4)
             if p.poor {
-                Label("Too different to match closely", systemImage: "exclamationmark.triangle")
-                    .labelStyle(.iconOnly).foregroundStyle(FX.C.warning)
-                    .help("The lighting or subject differs too much for a close match")
+                Label("Too different", systemImage: "exclamationmark.triangle")
+                    .font(FX.T.caption).foregroundStyle(FX.C.warning)
+                    .help("This photo looks like a different scene or light, so matching would change it a lot. It's left unticked.")
             }
             Text(p.matched == "faces" ? "Faces" : "Photo").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
         }
@@ -141,7 +146,7 @@ struct MatchSheet: View {
             switch result {
             case .success(let p):
                 proposals = p
-                off = []
+                off = Set(p.filter(\.poor).map(\.id))
                 if p.isEmpty { error = "None of the other photos could be read. They may be offline." }
             case .failure(let e): error = e.localizedDescription
             }
