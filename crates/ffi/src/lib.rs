@@ -832,6 +832,36 @@ pub unsafe extern "C" fn pe_catalog_library_json(
     }
 }
 
+/// Run an [`pe_catalog::AnalysisCommand`] (JSON); returns JSON or `{"error": ...}`.
+#[no_mangle]
+pub unsafe extern "C" fn pe_catalog_analysis_json(
+    h: *mut PeCatalog,
+    command_json: *const c_char,
+) -> *mut c_char {
+    let Some(c) = catalog(h) else {
+        return error_out("null catalog");
+    };
+    let cmd: pe_catalog::AnalysisCommand = match str_in(command_json).map(serde_json::from_str) {
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return error_out(e),
+        None => return error_out("missing command"),
+    };
+    match c.inner.lock().unwrap().analysis_execute(&cmd) {
+        Ok(v) => json_out(&v),
+        Err(e) => error_out(e),
+    }
+}
+
+/// Sharpness of an 8-bit grey image, 0-1.
+#[no_mangle]
+pub unsafe extern "C" fn pe_focus_measure(grey: *const u8, w: u32, h: u32) -> f64 {
+    if grey.is_null() {
+        return 0.0;
+    }
+    let (w, h) = (w as usize, h as usize);
+    pe_catalog::analysis::focus_measure(std::slice::from_raw_parts(grey, w * h), w, h)
+}
+
 /// Store an 8-bit grey mask raster (`w` x `h`, fractions of the oriented frame) for a photo.
 /// Returns `{"id": "<uuid>"}` or `{"error": ...}`.
 #[no_mangle]

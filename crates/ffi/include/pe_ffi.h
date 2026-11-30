@@ -57,6 +57,12 @@ char *pe_catalog_preview_preset(PeCatalog *h, int64_t image_id, int64_t preset_i
 /* Library: {"command": "collections" | "createCollection" | "addKeywords" | "stack" | ...} (see LibraryCommand) */
 char *pe_catalog_library_json(PeCatalog *h, const char *command_json);
 
+/* Photo analysis: {"command": "save" | "get" | "pending" | "progress" | "badges" | "similarGroups" | "stackGroups"}
+   (see AnalysisCommand). */
+char *pe_catalog_analysis_json(PeCatalog *h, const char *command_json);
+/* Sharpness of an 8-bit grey image (w x h, row-major), 0-1 (variance of the Laplacian). */
+double pe_focus_measure(const uint8_t *grey, uint32_t w, uint32_t h);
+
 /* Export: settings/presets are ExportSettings JSON; returns {"written":[...],"skipped":[...],"failed":[[path,err],...]} */
 char *pe_catalog_export_json(PeCatalog *h, const int64_t *ids, size_t count, const char *settings_json,
                              PeProgressFn progress, void *ctx);
