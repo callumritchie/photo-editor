@@ -1887,6 +1887,7 @@ name = "pe-ffi"
 version = "0.0.1"
 dependencies = [
  "image",
+ "pe-assist",
  "pe-catalog",
  "pe-develop",
  "pe-export",
