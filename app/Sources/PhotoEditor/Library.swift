@@ -1,3 +1,4 @@
+import CPeFFI
 import SwiftUI
 
 // MARK: - Sidebar sections
@@ -227,6 +228,9 @@ struct CollectionSheetView: View {
     @State private var name = ""
     @State private var rules = RuleSetModel(rules: [RuleField.named("rating").defaultRule()])
     @State private var addSelection = true
+    @State private var describe = ""
+    @State private var describing = false
+    @State private var describeNote: String?
 
     private var kind: String {
         switch sheet {
@@ -239,6 +243,42 @@ struct CollectionSheetView: View {
         return kind == "smart"
     }
 
+    private func writeRules() {
+        guard let core = state.core else { return }
+        let text = describe, model = ClaudeModel.selected.rawValue
+        guard let key = ClaudeKey.current else {
+            describeNote = "Add a Claude API key in Settings › AI to describe collections in words."
+            return
+        }
+        describing = true
+        describeNote = nil
+        Task {
+            let raw: String = await Task.detached(priority: .userInitiated) {
+                guard let p = pe_assist_rules_json(core.handlePointer, key, text, model) else { return "{}" }
+                defer { pe_string_free(p) }
+                return String(cString: p)
+            }.value
+            describing = false
+            struct Answer: Decodable { let name: String; let rules: RuleSetModel; let count: Int; let costUsd: Double }
+            struct Failure: Decodable { let error: String }
+            let data = Data(raw.utf8)
+            if let a = try? JSONDecoder().decode(Answer.self, from: data) {
+                ClaudeSpend.record(dollars: a.costUsd)
+                if a.rules.rules.isEmpty {
+                    describeNote = "That can’t be expressed with these rules. Try describing ratings, flags, dates, cameras, keywords or what’s in the photos."
+                    return
+                }
+                rules = a.rules
+                if name.trimmingCharacters(in: .whitespaces).isEmpty { name = a.name }
+                describeNote = "\(a.count.formatted()) photo\(a.count == 1 ? "" : "s") match · \(ClaudeSpend.format(a.costUsd)). Check the rules below before saving."
+            } else if let f = try? JSONDecoder().decode(Failure.self, from: data) {
+                describeNote = f.error
+            } else {
+                describeNote = "Claude’s answer couldn’t be read. Try again."
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(FX.T.title).foregroundStyle(FX.C.textPrimary)
@@ -248,7 +288,22 @@ struct CollectionSheetView: View {
             if case .create(let k, _) = sheet, k == "collection", !state.exportTargets.isEmpty {
                 Toggle("Add the \(state.exportTargets.count) selected photos", isOn: $addSelection)
             }
-            if editingRules { RulesEditor(rules: $rules) }
+            if editingRules {
+                // Natural-language rules (Assist): Claude writes ordinary rule rows, checked by the
+                // catalog and shown here for editing; nothing is hidden behind the description.
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkle").foregroundStyle(FX.C.textSecondary)
+                    TextField("Describe the photos… e.g. closed eyes from last Tuesday", text: $describe)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(writeRules)
+                    Button(describing ? "Writing…" : "Write Rules", action: writeRules)
+                        .disabled(describing || describe.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let describeNote {
+                    Text(describeNote).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                }
+                RulesEditor(rules: $rules)
+            }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
