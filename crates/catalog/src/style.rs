@@ -30,7 +30,7 @@ pub const STYLE_KEYS: [&str; 11] = [
 const FEATURE_VERSION: i64 = 1;
 /// Fewer edited photos than this and the model says so instead of guessing.
 pub const MIN_EXAMPLES: usize = 20;
-const K: usize = 12;
+const K: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -257,7 +257,11 @@ impl Catalog {
             .collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         near.truncate(K);
-        let weights: Vec<f32> = near.iter().map(|(dist, _)| 1.0 / (dist + 0.5)).collect();
+        // Inverse-square weights: the closest edits dominate, so the blend isn't pulled to the middle.
+        let weights: Vec<f32> = near
+            .iter()
+            .map(|(dist, _)| 1.0 / (dist * dist + 0.05))
+            .collect();
         let wsum: f32 = weights.iter().sum();
         let nt = near[0].1.targets.len();
         let mut pred = vec![0f32; nt];

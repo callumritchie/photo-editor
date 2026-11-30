@@ -586,6 +586,7 @@ struct LoupeImage: View {
             await model.load()
             model.perfDragIfRequested()
             model.loadAssistFixtureIfRequested()
+            if ProcessInfo.processInfo.environment["PE_START_STYLE"] != nil { model.autoMyStyle() }
         }
     }
 
