@@ -546,6 +546,222 @@ pub fn coach(key: &str, req: &Request, jpeg: Option<&[u8]>) -> Result<CoachResul
     parse_coach(req, &v)
 }
 
+// ---- natural-language smart collections -------------------------------------------------------------
+
+/// What the library holds, so rules use real names.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Vocabulary {
+    pub keywords: Vec<String>,
+    pub cameras: Vec<String>,
+    pub lenses: Vec<String>,
+    /// (id, name) of collections, for "in collection" rules.
+    pub collections: Vec<(i64, String)>,
+    /// Scene labels found by photo analysis.
+    pub subjects: Vec<String>,
+}
+
+/// Claude's rules for a smart collection: unchecked JSON (the catalog validates it) and a name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RulesAnswer {
+    pub name: String,
+    pub rules: Value,
+    pub model: String,
+    pub cost_usd: f64,
+}
+
+const FIELDS: &str = "field | type | ops | notes\n\
+rating | number 0-5 | is isNot lt le gt ge between | \n\
+flag | text | is isNot | picked, rejected or unflagged\n\
+label | text | is isNot empty notEmpty | red, yellow, green, blue, purple or none\n\
+keyword | text | is isNot contains notContains startsWith endsWith empty notEmpty | is matches the keyword or any below it\n\
+text | text | contains notContains | file name, camera, lens, keywords, copy name, scene labels, text in the photo\n\
+fileName | text | contains notContains is isNot startsWith endsWith | \n\
+fileType | text | is isNot | raw or jpeg\n\
+folder | text | contains notContains is isNot startsWith endsWith | full folder path\n\
+camera | text | contains notContains is isNot startsWith endsWith | make and model\n\
+lens | text | contains notContains is isNot startsWith endsWith | \n\
+iso | number | is lt le gt ge between empty notEmpty | \n\
+focalLength | number (mm) | is lt le gt ge between empty notEmpty | \n\
+aperture | number (f-number) | is lt le gt ge between empty notEmpty | \n\
+shutterSpeed | number (seconds) | is lt le gt ge between empty notEmpty | \n\
+captureDate | date YYYY-MM-DD | is lt gt between inLast | inLast takes a number of days\n\
+edited | boolean | is | true when develop settings differ from the defaults\n\
+virtualCopy | boolean | is | \n\
+collection | number (collection id) | is isNot | \n\
+faces | number | is lt le gt ge between | from photo analysis\n\
+eyesClosed | boolean | is | from photo analysis\n\
+softFocus | boolean | is | from photo analysis\n\
+bestPick | boolean | is | best of a group of similar shots\n\
+aesthetics | number -1 to 1 | lt le gt ge between | overall aesthetic score\n\
+analysed | boolean | is | \n\
+subject | text | contains notContains | scene labels such as dog, beach, sky\n\
+photoText | text | contains notContains | text recognised in the photo";
+
+const RULES_SYSTEM: &str = "You turn a photographer's description of a set of photos into rules for a smart \
+collection in Fixer, a photo library. Use only the fields and operators listed. Prefer the library's own \
+names (keywords, cameras, lenses, collections) when the description refers to them. Dates are relative to \
+today. Match \"all\" unless the description says \"or\". Give a short, natural collection name in British \
+English. If the description can't be expressed with these fields, return no rules and name it \"Not possible\".";
+
+/// Request body for a smart collection described in words (no network).
+pub fn rules_body(text: &str, vocab: &Vocabulary, today: &str, model: &str) -> Value {
+    let field_names = [
+        "rating",
+        "flag",
+        "label",
+        "keyword",
+        "text",
+        "fileName",
+        "fileType",
+        "folder",
+        "camera",
+        "lens",
+        "iso",
+        "focalLength",
+        "aperture",
+        "shutterSpeed",
+        "captureDate",
+        "edited",
+        "virtualCopy",
+        "collection",
+        "faces",
+        "eyesClosed",
+        "softFocus",
+        "bestPick",
+        "aesthetics",
+        "analysed",
+        "subject",
+        "photoText",
+    ];
+    let ops = [
+        "is",
+        "isNot",
+        "contains",
+        "notContains",
+        "startsWith",
+        "endsWith",
+        "lt",
+        "le",
+        "gt",
+        "ge",
+        "between",
+        "inLast",
+        "empty",
+        "notEmpty",
+    ];
+    let any = json!({"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "null"}]});
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "match": {"type": "string", "enum": ["all", "any", "none"]},
+            "rules": {"type": "array", "items": {"type": "object", "properties": {
+                "field": {"type": "string", "enum": field_names},
+                "op": {"type": "string", "enum": ops},
+                "value": any,
+                "value2": any
+            }, "required": ["field", "op", "value", "value2"], "additionalProperties": false}}
+        },
+        "required": ["name", "match", "rules"],
+        "additionalProperties": false
+    });
+    let list = |v: &[String]| {
+        if v.is_empty() {
+            "(none)".to_string()
+        } else {
+            v.join(", ")
+        }
+    };
+    let collections: Vec<String> = vocab
+        .collections
+        .iter()
+        .map(|(id, n)| format!("{id}: {n}"))
+        .collect();
+    let text = format!(
+        "Today is {today}.\n\nFields:\n{FIELDS}\n\nKeywords: {}\nCameras: {}\nLenses: {}\nCollections (id: name): {}\nScene labels: {}\n\nDescription: {}",
+        list(&vocab.keywords), list(&vocab.cameras), list(&vocab.lenses), list(&collections),
+        list(&vocab.subjects), text.trim()
+    );
+    json!({
+        "model": model,
+        "max_tokens": 8000,
+        "system": [{"type": "text", "text": RULES_SYSTEM, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": [{"type": "text", "text": text}]}],
+        "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+        "fallbacks": "default"
+    })
+}
+
+pub fn parse_rules(model_requested: &str, resp: &Value) -> Result<RulesAnswer, AssistError> {
+    match resp["stop_reason"].as_str() {
+        Some("refusal") => return Err(AssistError::Refusal),
+        Some("max_tokens") => return Err(AssistError::Truncated),
+        _ => {}
+    }
+    let text = resp["content"]
+        .as_array()
+        .and_then(|b| {
+            b.iter()
+                .find(|b| b["type"] == "text")
+                .and_then(|b| b["text"].as_str())
+        })
+        .ok_or_else(|| AssistError::Invalid("no text in the answer".into()))?;
+    let mut v: Value =
+        serde_json::from_str(text).map_err(|e| AssistError::Invalid(e.to_string()))?;
+    let name = v["name"].as_str().unwrap_or("").trim().to_string();
+    let usage: Usage = serde_json::from_value(resp["usage"].clone()).unwrap_or_default();
+    let model = resp["model"]
+        .as_str()
+        .unwrap_or(model_requested)
+        .to_string();
+    // Drop nulls so optional values read as absent.
+    if let Some(rules) = v["rules"].as_array_mut() {
+        for r in rules {
+            if let Some(o) = r.as_object_mut() {
+                o.retain(|_, x| !x.is_null());
+            }
+        }
+    }
+    Ok(RulesAnswer {
+        name,
+        rules: json!({"match": v["match"].clone(), "rules": v["rules"].clone()}),
+        cost_usd: cost(&model, &usage),
+        model,
+    })
+}
+
+/// Ask for smart-collection rules. Blocking.
+pub fn describe_collection(
+    key: &str,
+    text: &str,
+    vocab: &Vocabulary,
+    today: &str,
+    model: &str,
+) -> Result<RulesAnswer, AssistError> {
+    let v = post(key, &rules_body(text, vocab, today, model))?;
+    parse_rules(model, &v)
+}
+
+/// Today's date (UTC) as YYYY-MM-DD.
+pub fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 /// The preview Claude sees: the photo rendered with `settings` (crop included) at 1024 px on the long
 /// edge, as an sRGB JPEG. About 1.5k input tokens.
 pub fn preview_jpeg(frame: &pe_raw::RawFrame, settings: &Settings) -> Option<Vec<u8>> {
@@ -744,6 +960,23 @@ mod tests {
             .unwrap();
         let st = stats_from_jpeg(&j.into_inner()).unwrap();
         assert!(st.highlight_clip_pct > 99.0);
+    }
+
+    #[test]
+    fn rules_answer_is_unwrapped() {
+        let resp = json!({"model": "claude-opus-5-5", "stop_reason": "end_turn",
+            "usage": {"input_tokens": 2000, "output_tokens": 200},
+            "content": [{"type": "text", "text": r#"{"name":"Tuesday's closed eyes","match":"all","rules":[{"field":"eyesClosed","op":"is","value":true,"value2":null},{"field":"captureDate","op":"is","value":"2026-11-24","value2":null}]}"#}]});
+        let a = parse_rules(DEFAULT_MODEL, &resp).unwrap();
+        assert_eq!(a.name, "Tuesday's closed eyes");
+        assert_eq!(a.rules["rules"][0]["field"], "eyesClosed");
+        assert!(a.rules["rules"][0].get("value2").is_none(), "nulls dropped");
+        let b = rules_body("x", &Vocabulary::default(), "2026-11-30", DEFAULT_MODEL);
+        assert!(b["messages"][0]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("Today is 2026-11-30."));
+        assert_eq!(today().len(), 10);
     }
 
     #[test]

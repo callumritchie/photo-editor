@@ -548,6 +548,65 @@ impl Catalog {
     }
 }
 
+/// Names in the library, for turning a description into rules (keywords as names, cameras,
+/// lenses, collections, analysis scene labels by frequency). Capped so a prompt stays small.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleVocabulary {
+    pub keywords: Vec<String>,
+    pub cameras: Vec<String>,
+    pub lenses: Vec<String>,
+    pub collections: Vec<(i64, String)>,
+    pub subjects: Vec<String>,
+}
+
+impl Catalog {
+    pub fn rule_vocabulary(&self) -> Result<RuleVocabulary> {
+        let strings = |sql: &str| -> Result<Vec<String>> {
+            let mut st = self.conn.prepare(sql)?;
+            let v = st.query_map([], |r| r.get::<_, String>(0))?;
+            Ok(v.collect::<rusqlite::Result<_>>()?)
+        };
+        let mut subjects: HashMap<String, usize> = HashMap::new();
+        for labels in strings("SELECT labels FROM analysis WHERE labels <> ''")? {
+            for l in labels.split(' ') {
+                *subjects.entry(l.to_string()).or_default() += 1;
+            }
+        }
+        let mut subjects: Vec<(String, usize)> = subjects.into_iter().collect();
+        subjects.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        Ok(RuleVocabulary {
+            keywords: self.keywords()?.into_iter().map(|k| k.name).take(300).collect(),
+            cameras: strings(
+                "SELECT DISTINCT TRIM(COALESCE(camera_make, '') || ' ' || COALESCE(camera_model, ''))
+                 FROM images WHERE camera_model IS NOT NULL LIMIT 50",
+            )?,
+            lenses: strings("SELECT DISTINCT lens FROM images WHERE lens IS NOT NULL LIMIT 80")?,
+            collections: self
+                .collections()?
+                .into_iter()
+                .filter(|c| c.kind != crate::CollectionKind::Set)
+                .map(|c| (c.id, c.name))
+                .take(100)
+                .collect(),
+            subjects: subjects.into_iter().take(120).map(|(s, _)| s).collect(),
+        })
+    }
+
+    /// Validate rules given as JSON and count the photos they match.
+    pub fn check_rules(&self, rules: &serde_json::Value) -> Result<(crate::RuleSet, usize)> {
+        let set: crate::RuleSet = serde_json::from_value(rules.clone())
+            .map_err(|e| CatalogError::Invalid(format!("rules: {e}")))?;
+        let n = self
+            .images(&crate::Query {
+                rules: Some(set.clone()),
+                ..Default::default()
+            })?
+            .len();
+        Ok((set, n))
+    }
+}
+
 /// One accepted match proposal.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]

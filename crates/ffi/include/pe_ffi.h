@@ -67,6 +67,9 @@ char *pe_assist_describe_json(const char *key, const char *request_json, const u
 /* Edit coach: same request (prompt ignored); returns {"observations":[{"text","section","evidence"}],"proposal":{...}}
    or {"error","kind"}. Blocking. */
 char *pe_assist_coach_json(const char *key, const char *request_json, const uint8_t *jpeg, size_t jpeg_len);
+/* Smart collection from a description: returns {"name","rules","count","model","costUsd"} (rules already validated
+   by the catalog) or {"error","kind"}. Blocking. */
+char *pe_assist_rules_json(PeCatalog *h, const char *key, const char *text, const char *model);
 /* Settings JSON with accepted changes applied (temperature/tint make white balance custom). */
 char *pe_assist_apply_json(const char *request_json, const char *changes_json);
 

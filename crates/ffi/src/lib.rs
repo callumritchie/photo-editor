@@ -894,6 +894,54 @@ pub unsafe extern "C" fn pe_assist_coach_json(
     }
 }
 
+/// Smart-collection rules from a description (blocking). See pe_ffi.h.
+#[no_mangle]
+pub unsafe extern "C" fn pe_assist_rules_json(
+    h: *mut PeCatalog,
+    key: *const c_char,
+    text: *const c_char,
+    model: *const c_char,
+) -> *mut c_char {
+    let Some(c) = catalog(h) else {
+        return error_out("null catalog");
+    };
+    json_out(&assist_rules(
+        &c.inner,
+        str_in(key).unwrap_or(""),
+        str_in(text).unwrap_or(""),
+        str_in(model).unwrap_or(pe_assist::DEFAULT_MODEL),
+    ))
+}
+
+/// Shared by the FFI and tests: gather names, ask Claude (without holding the catalog lock), validate.
+fn assist_rules(
+    cat: &Mutex<pe_catalog::Catalog>,
+    key: &str,
+    text: &str,
+    model: &str,
+) -> serde_json::Value {
+    use serde_json::json;
+    let vocab = match cat.lock().unwrap().rule_vocabulary() {
+        Ok(v) => serde_json::from_value::<pe_assist::Vocabulary>(
+            serde_json::to_value(v).unwrap_or_default(),
+        )
+        .unwrap_or_default(),
+        Err(e) => return json!({"error": e.to_string(), "kind": "api"}),
+    };
+    let a = match pe_assist::describe_collection(key, text, &vocab, &pe_assist::today(), model) {
+        Ok(a) => a,
+        Err(e) => return json!({"error": e.to_string(), "kind": e.kind()}),
+    };
+    match cat.lock().unwrap().check_rules(&a.rules) {
+        Ok((rules, count)) => {
+            json!({"name": a.name, "rules": rules, "count": count, "model": a.model, "costUsd": a.cost_usd})
+        }
+        Err(e) => {
+            json!({"error": format!("Claude's rules didn't make sense ({e})"), "kind": "invalid"})
+        }
+    }
+}
+
 /// Settings with accepted assist changes applied. See pe_ffi.h.
 #[no_mangle]
 pub unsafe extern "C" fn pe_assist_apply_json(

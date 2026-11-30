@@ -90,6 +90,14 @@ enum Cmd {
         #[arg(long)]
         apply: bool,
     },
+    /// Turn a description into smart-collection rules with Claude (needs ANTHROPIC_API_KEY), e.g.
+    /// `pe describe-collection Lib.pecat "beach photos with closed eyes from last summer"`.
+    DescribeCollection {
+        catalog: PathBuf,
+        text: String,
+        #[arg(long, default_value = pe_assist::DEFAULT_MODEL)]
+        model: String,
+    },
     /// List folders in a catalog with image counts.
     Folders { catalog: PathBuf },
     /// List develop presets; import preset files (.pepreset or .xmp) or export one.
@@ -390,6 +398,27 @@ fn main() -> Result<()> {
                     },
                 )?;
             }
+            Ok(())
+        }
+        Cmd::DescribeCollection {
+            catalog,
+            text,
+            model,
+        } => {
+            let cat = pe_catalog::Catalog::open(&catalog)?;
+            let vocab: pe_assist::Vocabulary =
+                serde_json::from_value(serde_json::to_value(cat.rule_vocabulary()?)?)?;
+            let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
+            let a =
+                pe_assist::describe_collection(&key, &text, &vocab, &pe_assist::today(), &model)
+                    .map_err(|e| anyhow::anyhow!("{} ({})", e, e.kind()))?;
+            let (rules, count) = cat.check_rules(&a.rules)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "name": a.name, "rules": rules, "count": count, "costUsd": a.cost_usd
+                }))?
+            );
             Ok(())
         }
         Cmd::Analysis { catalog, command } => {
