@@ -1,0 +1,178 @@
+# Assist (M11): design brief for prototyping
+
+This is the brief for the three Stage 0 prototype boards (A: Assist core, B: Library, C: Develop and masks).
+
+The style is the Fixer Design System: dark Floating, glass over the flat `#161618` canvas, sentence-case labels, and the one-accent rule (safelight amber `#FF8A2B`). Token names below are the ones in `DesignSystem/Tokens.swift` (`FX.C`, `FX.M`, …).
+
+**Boundary:** AI output is always parameters, masks, metadata or rankings that the user can see, edit and undo. AI never produces new pixels.
+
+## Principles for every AI surface (apple-design, emil-design-eng)
+
+- **Agency:** AI *proposes*, and the user *accepts*. Nothing changes a photo until Apply, and a single ⌘Z undoes it. Culling never rejects on its own; it flags and suggests.
+- **Responsibility:**
+  - Any feature that sends data off the Mac (Claude) shows a small "Sends a preview to Claude" note the first time and has a visible privacy line in Settings.
+  - The cost is shown next to the action, not hidden in Settings.
+- **Material hierarchy:**
+  - The Ask panel and the diff sheet are glass panels over the photo (non-blocking, **no scrim**), because the user keeps looking at the photo.
+  - The AI Settings pane is a standard opaque Settings window.
+  - Never stack glass on glass: the diff sheet replaces the Ask panel, it doesn't sit on top of it.
+- **Feedback kinds:** status (the analysis progress pill), completion (an applied toast with Undo), warning (the spend cap is near), error (an inline message in the panel, never an alert).
+- **Reduced Motion:** every move becomes a crossfade.
+- **Reduced Transparency / Increase Contrast:** glass becomes `FX.C.surface3` with `FX.C.borderStrong`. These already exist through `DevFlags` (`PE_REDUCE_TRANSPARENCY`, `PE_INCREASE_CONTRAST`), and every board needs one frame in each.
+- **Colour:**
+  - The accent marks *the one thing to do next* (Apply, the best-pick crown).
+  - AI-suggested values use `FX.C.accentSubtle` as a row highlight, not a second accent colour.
+  - Status badges on thumbnails use the existing semantic tokens (`warning` for soft focus, `textPrimary` on a dark chip for eyes closed). They don't use the accent.
+- **Numbers:** always `FX.T.value` (monospaced, tabular). Format money with `NumberFormat` and two decimals; costs below a cent read "<$0.01".
+
+## Board A: Assist core
+
+### 1. Ask panel (⌘K in Develop; also from the toolbar ✦ button)
+A Spotlight-style field anchored at the top-centre of the photo area, 520 px wide.
+- **States:**
+  - empty, with a placeholder ("Describe an edit… e.g. warmer, lift the shadows");
+  - typing;
+  - thinking: a **skeleton/shimmer** on the result area, the field stays editable, Esc cancels the request;
+  - result: the panel becomes the diff (A2);
+  - error: an inline line with Retry, for 429/529, offline, or timeout;
+  - **no key**: a one-line "Add a Claude API key in Settings → AI" with an Open Settings button;
+  - **refusal**: "Claude couldn't suggest an edit for this. Try rephrasing.";
+  - the model doesn't understand: "No slider changes match that."
+- **Recent prompts:** up to 5, which ↑/↓ fill into the field.
+- **Motion:** it is opened from the keyboard (⌘K), hundreds of times a day, so it has **no open or close animation**. It appears and disappears instantly (emil-design-eng: never animate keyboard actions; Raycast does the same).
+- **Footer:** model name (e.g. "Opus 5.5") · estimated cost "~$0.05" · a privacy dot.
+
+### 2. Suggestion diff (shared by Describe, Coach, Match, Learn-my-style, Auto crop, Adaptive presets)
+- **Header:** the source ("From: 'warmer, lift the shadows'" / "Edit coach" / "Matched to DSC_0412" / "Your style, 12 similar photos").
+- **Rows:** one per changed parameter: [toggle] Section › Name, old value → new value, signed delta chip. The toggle is on by default. A row's hover previews just that row.
+  - Rows are grouped by panel section in inspector order, so the mapping is spatial (the order matches the Develop panel).
+- **Before/after slider** on the photo: a draggable divider for comparison, plus `\` to toggle, which matches the existing before/after key.
+- **Footer:**
+  - Apply (accent, ↩);
+  - Discard (Esc);
+  - "Edit sliders" (applies the changes and scrolls to the first changed section);
+  - a cost chip ("$0.03 · Opus 5.5", or "on device" for local features).
+- **Empty diff:** "Nothing to change. This already matches."
+- **Press states:** buttons scale to 0.97 with `FX.M.press`. Row toggles respond on mouse-down.
+
+### 3. Edit coach card
+- Opened by "What would improve this?" (in the Ask panel, or a button at the bottom of the histogram).
+- Contents: up to 3 short observations, each tied to evidence ("Highlights clip on 2.1% of the sky" with a link that turns on the clipping overlay), then a diff with the suggested fixes.
+- It is never an essay: each observation is one line of at most 90 characters.
+
+### 4. AI Settings pane (Settings window → AI tab)
+- **Claude:**
+  - the key field (shown masked as `sk-ant-…a1F3`) with Test and Remove;
+  - a model picker: Opus 5.5 (best, ~$0.05 a request), Sonnet 5.5 (~$0.02), Haiku 5.5 (~$0.001);
+  - "Spent this month $0.37" with a link to the Anthropic Console to set a cap;
+  - a privacy text block.
+- **On-device models:** rows of name, purpose, size, licence and a state (Not downloaded / Downloading 43% / Ready / Update). Examples: "Click-to-mask (SAM 2.1, Apache-2.0, 180 MB)" and "Depth (Depth Anything V2 Small, Apache-2.0, 99 MB)".
+- **Analysis:** an on/off switch for background analysis, "Analysed 4,812 of 5,000", and Re-analyse.
+
+### 5. Background analysis pill
+- A small pill in the toolbar: "Analysing 412 / 5,000".
+- It shows a determinate progress ring, never a spinner.
+- Hover gives a popover with Pause.
+- It hides itself 2 s after finishing.
+
+## Board B: Library
+
+1. **Grid badges**, at the bottom-left of the thumbnail and at most 2 visible (the rest go in a "+1" chip):
+   - eyes closed (an eye-slash glyph);
+   - soft focus (a blur glyph, `warning`);
+   - best of group (a crown, accent, the only accent use in the grid);
+   - "similar ×6" stack hint.
+
+   Badges must not cover the existing flag, rating or label chips (see `ThumbCell`, `Views.swift:329`).
+2. **Burst groups:** a group header row ("Burst · 14 photos · 2.3 s", "Best: DSC_0412", buttons Stack them / Open in Survey / Dismiss). Stack them uses the existing stacks.
+3. **Survey view** (a new `ViewMode`, key `N`): 2–8 photos fill the area at maximum size; the focused one has a 1 px `textPrimary` ring.
+   - Keys: P pick, X reject, U unflag, ←/→ focus, ⌫ removes from the survey.
+   - **Removed photos leave instantly, and the others reflow with a layout animation.** The removed photo must be taken out of the layout immediately, so the gap closes while it fades (choreograph: "an element that leaves must stop taking up space").
+   - Each photo shows face crops with eye and focus badges (toggle with `F`).
+4. **FilterBar AI filters:** Eyes closed, Soft focus, Best picks, Has faces, Not yet analysed.
+5. **Natural-language smart collection:** in the New smart collection sheet, a text field "Describe the photos…".
+   - The result is shown **as the normal rule rows** (the existing `RulesEditor`, which can be edited) plus a live count ("214 photos").
+   - The language model never hides the rules.
+   - Cost chip.
+6. **Match across a set:** select photos, then Photo → Match exposure and colour.
+   - A sheet lets you pick a reference (by default the photo selected most recently) and "Match faces" or "Match whole photo".
+   - It then shows a per-photo list with small diff summaries ("+0.4 EV, 5200 K → 5450 K") and toggles, then Apply to 23 photos.
+
+## Board C: Develop and masks
+
+1. **Click-to-mask (Masks panel → "Object")**:
+   - Hovering shows the segment under the pointer as a soft overlay (mask preview).
+   - A click adds an include point (a filled dot); ⌥-click adds an exclude point (a ring).
+   - Points can be dragged; dragging a point off the photo, or Delete, removes it.
+   - The mask edge is shown with **marching ants**, matching the existing mask overlay convention.
+2. **Depth-range mask:** two handles over a small depth histogram ("near ↔ far"), with feather on the handle edges and a live overlay while dragging.
+3. **People parts:** checkboxes under Select Subject: Face skin, Body skin, Eyes, Lips, Hair, Clothes. Each person found gets a chip ("Person 1", "Person 2") and "All people".
+4. **Adaptive preset marker:** in the preset list, a small "adapts" glyph on presets that contain subject, sky or person masks. The hover preview shows the masks being recomputed for this photo.
+5. **Auto crop and upright suggestion:**
+   - a **ghost overlay**: a faint dashed crop rectangle plus a straightened horizon line;
+   - a chip "Suggested: 4:5, level horizon (−1.2°)" with Apply and Next suggestion;
+   - Upright options Auto / Level / Vertical / Full, each previewed in the diff.
+6. **Learn-my-style card:**
+   - "Auto (my style)" sits next to the existing Auto in the Basic panel and shows a small confidence meter ("High: based on 12 similar photos you edited") with thumbnails of the nearest examples.
+   - Below 20 edited photos it says "Edit 8 more photos to train your style".
+
+## Motion and choreography
+
+| Moment | Lead | Support | Timing | Relationship |
+|---|---|---|---|---|
+| **Apply a diff** | The diff panel closes at once (keyboard ↩ or a click, so no exit animation) | The changed sliders **tween** from old to new values in inspector order, **staggered 0/30/55/75/90 ms** (shrinking gaps, not uniform); 220 ms `FX.M.easeOut`; at most 5 rows stagger, the rest move with the last | The photo re-renders as the values move (renders already stream) | Sliders and photo move **together**; the toast with Undo **fades in** as the last slider lands |
+| **Discard** | The panel disappears at once | — | — | Nothing else moves |
+| **Survey enters** (`N`) | The keyboard toggle is instant: no shared-element transition from the grid (it's used often) | — | — | — |
+| **Survey reject** (X) | The photo fades out, 150 ms | Neighbours reflow (layout animation, 200 ms `FX.M.easeOut`) | Start at the same moment | **Together** (the photo is taken out of the layout immediately) |
+| **Burst → stack** (a click) | Thumbnails fold into the cover (translate + scale 0.95, 200 ms) | The grid closes the gap | Together | The cover gets a "×14" chip that fades in |
+| **Badge appears** (from analysis) | **No motion** | — | — | Badges update often and in bulk |
+| **Analysis pill** | Fades in after 0.5 s of work (so it doesn't flash) and out 2 s after finishing | — | — | — |
+| **Ghost crop** | Fades in 200 ms at 40% opacity | — | — | — |
+
+**No motion (remove-animations rule, applied up front):**
+- keyboard culling (P/X/U, arrows) in the grid;
+- badge updates;
+- opening and closing the Ask panel;
+- hover segment previews (they follow the pointer 1:1);
+- the depth histogram redraw.
+
+## Gestures (gestures skill)
+
+- **Mask points:**
+  - Placing a point is a click: feedback on mouse-down, committed on mouse-up.
+  - Dragging a point tracks the pointer 1:1 (no easing), after a 3 px threshold so a click doesn't nudge it.
+  - Esc during a drag returns the point to where it started.
+  - Dragging off the photo removes the point, shown by the point fading to 40% once the pointer is outside.
+- **Depth handles:** track 1:1 with no momentum, rubber-band at 0 and 1, and ⌥ for fine adjustment (×0.25), matching the existing slider behaviour.
+- **Survey:** drag-to-reorder, where the others shift to make room. **No flick-to-reject**: on a Mac with a mouse, X is the gesture, and a swipe reject would add an unnecessary accidental-reject risk.
+- **Before/after divider:** tracks 1:1 and stops hard at the edges (it shows a value, not a physical object).
+
+## Worst cases each board must show (break-ui)
+
+| Surface | Worst case |
+|---|---|
+| Ask panel | A 400-character prompt; a Polish/Japanese prompt ("ociepl trochę i rozjaśnij cienie", "少し暖かく"); an emoji prompt; no key; offline; 529 overloaded; a refusal; the second request while the first is still thinking |
+| Diff | 1 row; 38 rows (scrolls, with sections collapsed after 12); a value at its limit (Exposure +5.00); a mask-local change ("Mask 3 › Sky › Exposure"); the same value proposed (dropped, not shown); cost "<$0.01" and "$0.31" |
+| Coach | No problems found; three long observations; a photo with no histogram yet |
+| Settings | Key invalid; key valid but out of credit; "Spent this month $0.00" and "$128.40"; a model download failed at 97%; 0 B free disk |
+| Badges | All four on one thumbnail at the smallest grid size (88 px); a non-photo (screenshot flagged as utility) |
+| Bursts | 1-photo "group" (not shown as a group); a 60-photo burst; two bursts back to back |
+| Survey | 1 photo; 8 portrait and landscape photos mixed; a photo with 30 faces (badges collapse to "28 of 30 eyes open"); 0 faces |
+| NL collection | A query with no result (0 photos); an impossible rule ("photos taken tomorrow"); a query that maps to 9 rules |
+| Match | 1 photo selected (disabled, with the reason); 400 selected; reference with no face while "Match faces" is chosen |
+| Click-to-mask | Point on a black, clipped area; 20 points; a thin subject (a bicycle wheel) |
+| Learn style | 0 edited photos; 19 edited; 4,000 edited; low confidence |
+| Pill | 1 of 1; 48,000 of 120,000 |
+
+## Effect names to use in prompts (animation-vocabulary)
+
+| Effect | Name |
+|---|---|
+| Sliders moving one after another | **stagger** of value **tweens** |
+| AI thinking | **skeleton/shimmer** |
+| Suggested crop | ghost overlay with a dashed outline, **fade in** |
+| Mask edge | **marching ants** (the line-drawing family) |
+| Burst into stack | **layout animation** + scale/translate into the cover |
+| Survey reflow | **layout animation** |
+| Before/after | **before/after slider** (a clip-path wipe) |
+| Badges | none: they appear without animation |
