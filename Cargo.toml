@@ -21,6 +21,7 @@ pe-gpu = { path = "crates/gpu" }
 pe-ffi = { path = "crates/ffi" }
 pe-develop = { path = "crates/develop" }
 pe-lens = { path = "crates/lens" }
+pe-assist = { path = "crates/assist" }
 rawler = "0.8"
 tiff = "0.11"
 rayon = "1"

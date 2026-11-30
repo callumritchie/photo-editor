@@ -31,6 +31,8 @@ enum FX {
         static let accentHover = Color(hex: 0xFF9E4D)
         static let accentPressed = Color(hex: 0xE87416)
         static let accentSubtle = Color(hex: 0xFF8A2B).opacity(0x29 / 255)
+        /// A value Assist suggests (a light tint of the accent, not a second accent).
+        static let suggestion = Color(hex: 0xFFB27A)
 
         static let success = Color(hex: 0x3DD68C)
         static let warning = Color(hex: 0xF5C044)

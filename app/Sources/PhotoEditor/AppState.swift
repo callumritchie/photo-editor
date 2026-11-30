@@ -10,7 +10,7 @@ enum SidebarItem: Hashable {
     case keyword(Int64)
 }
 
-enum ViewMode { case grid, loupe }
+enum ViewMode { case grid, loupe, survey }
 
 @MainActor
 final class AppState: ObservableObject {
@@ -24,6 +24,18 @@ final class AppState: ObservableObject {
     @Published var minRating = 0
     @Published var searchText = ""
     @Published var flagFilter: Int?
+    /// A culling filter from photo analysis: "eyesClosed", "softFocus", "bestPick" or "notAnalysed".
+    @Published var aiFilter: String?
+    let analysis = AnalysisService()
+    /// Groups found by Find Similar Shots, shown in a sheet until stacked or dismissed.
+    @Published var similarGroups: [SimilarGroup]?
+    @Published var findingSimilar = false
+    /// Bumped by ⌘K in Develop to focus the Ask field.
+    @Published var askFocusRequest = 0
+    /// Match exposure and colour across the selection (sheet).
+    @Published var showMatch = false
+    /// Photos shown side by side in Survey (2-8).
+    @Published var surveyIds: [Int64] = []
     @Published var labelFilter: String?
     @Published var sort = "captureTime"
     @Published var descending = false
@@ -80,6 +92,22 @@ final class AppState: ObservableObject {
         let envs = ProcessInfo.processInfo.environment
         if let i = Int(envs["PE_START_INDEX"] ?? ""), images.indices.contains(i) { select(images[i].id) }
         mode = envs["PE_START_MODE"] == "loupe" ? .loupe : .grid
+        // PE_START_MODE=survey: survey the first PE_SURVEY_COUNT photos (default 4).
+        if envs["PE_START_MODE"] == "survey" {
+            enterSurvey(Array(images.prefix(Int(envs["PE_SURVEY_COUNT"] ?? "") ?? 4).map(\.id)))
+        }
+        // PE_DOWNLOAD_MODELS=1: fetch the on-device models through the normal download path (smoke tests).
+        if envs["PE_DOWNLOAD_MODELS"] != nil {
+            Task { for m in ModelStore.all { await ModelStore.shared.download(m) } }
+        }
+        // PE_NEW_SMART=1: the New Smart Collection sheet; PE_SHOW_MATCH=n: Match for the first n photos.
+        if envs["PE_FIND_SIMILAR"] != nil { findSimilarShots() }
+        if envs["PE_NEW_SMART"] != nil { collectionSheet = .create(kind: "smart", parentId: nil) }
+        if let n = Int(envs["PE_SHOW_MATCH"] ?? ""), images.count >= 2 {
+            selection = Set(images.prefix(n).map(\.id)); focused = images.first?.id; showMatch = true
+        }
+        // PE_AI_FILTER=eyesClosed|softFocus|bestPick|notAnalysed (UI snapshots).
+        if let f = envs["PE_AI_FILTER"] { aiFilter = f; reload() }
         showKeywords = envs["PE_SHOW_KEYWORDS"] != nil
         // PE_EDIT_COLLECTION=<id>: open a smart collection's rule editor (UI snapshots).
         if let cid = Int64(envs["PE_EDIT_COLLECTION"] ?? ""), let c = collections.first(where: { $0.id == cid }) {
@@ -101,9 +129,9 @@ final class AppState: ObservableObject {
     var focusedItem: ImageItem? { images.first { $0.id == focused } }
 
     /// Any filter or search narrowing the grid (an empty grid then means "no matches", not "no photos").
-    var filtersActive: Bool { minRating > 0 || flagFilter != nil || labelFilter != nil || !searchText.isEmpty }
+    var filtersActive: Bool { minRating > 0 || flagFilter != nil || labelFilter != nil || aiFilter != nil || !searchText.isEmpty }
 
-    func clearFilters() { minRating = 0; flagFilter = nil; labelFilter = nil; searchText = "" }
+    func clearFilters() { minRating = 0; flagFilter = nil; labelFilter = nil; aiFilter = nil; searchText = "" }
 
     /// The current source's name, for the window title.
     var sourceTitle: String {
@@ -131,6 +159,11 @@ final class AppState: ObservableObject {
         q.collapseStacks = collapseStacks
         q.flag = flagFilter
         q.label = labelFilter
+        if let f = aiFilter {
+            let rule = f == "notAnalysed" ? RuleRow(field: "analysed", op: "is", value: .bool(false))
+                                          : RuleRow(field: f, op: "is", value: .bool(true))
+            q.rules = RuleSetModel(match: "all", rules: [rule])
+        }
         do {
             folders = try core.folders()
             collections = (try? core.library(["command": "collections"])) ?? []
@@ -396,10 +429,85 @@ final class AppState: ObservableObject {
         case "9": toggleLabel("blue")
         // Mode keys switch instantly: keyboard actions never animate.
         case "g": mode = .grid
+        case "n": enterSurvey()
         case "d": enterDevelop()
         default: return false
         }
         return true
+    }
+
+    /// Apply accepted match proposals: exposure and custom white balance only, one history step per photo.
+    func applyMatch(_ proposals: [MatchProposal], referenceName: String) {
+        guard let core, !proposals.isEmpty else { return }
+        let rows: [[String: Any]] = proposals.map {
+            ["imageId": $0.imageId, "exposure": $0.exposure, "temperature": $0.temperature.rounded(), "tint": $0.tint.rounded()]
+        }
+        do {
+            let _: JSONValue = try core.analysis(["command": "applyMatch", "label": "Match to \(referenceName)", "proposals": rows])
+            let ids = proposals.map(\.imageId)
+            editsChanged(ids)
+            if let d = develop, ids.contains(d.item.id) { develop = nil; _ = developSession() }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    // MARK: culling (photo analysis)
+
+    /// Patch freshly analysed photos' badges into the grid without reloading it.
+    func applyAnalysisBadges(_ ids: [Int64]) {
+        guard let core, !ids.isEmpty else { return }
+        let badges: [String: AnalysisBadges] = (try? core.analysis(["command": "badges", "imageIds": ids])) ?? [:]
+        guard !badges.isEmpty else { return }
+        for i in images.indices {
+            if let b = badges[String(images[i].id)] { images[i].analysis = b }
+        }
+    }
+
+    /// Discard all analysis and start again (Settings › AI › Re-analyse).
+    func reanalyse() {
+        guard let core else { return }
+        let _: JSONValue? = try? core.analysis(["command": "reset"])
+        analysis.stop()
+        analysis.start()
+        reload()
+    }
+
+    /// Survey the selection (2-8 photos), else the focused photo and its neighbours.
+    func enterSurvey(_ ids: [Int64]? = nil) {
+        var pick = ids ?? images.map(\.id).filter { selection.contains($0) }
+        if pick.count < 2, let f = focused, let i = images.firstIndex(where: { $0.id == f }) {
+            pick = Array(images[i..<min(images.count, i + 4)].map(\.id))
+        }
+        guard pick.count >= 2 else { return }
+        surveyIds = Array(pick.prefix(8))
+        focused = surveyIds.first
+        mode = .survey
+    }
+
+    func removeFromSurvey(_ id: Int64) {
+        surveyIds.removeAll { $0 == id }
+        if surveyIds.count < 2 { mode = .grid; return }
+        if focused == id { focused = surveyIds.first }
+    }
+
+    /// Group bursts and near-duplicates in the selection (or everything shown).
+    func findSimilarShots() {
+        guard let core else { return }
+        let scope = selection.count > 1 ? Array(selection) : images.map(\.id)
+        findingSimilar = true
+        Task {
+            let groups = await Task.detached(priority: .userInitiated) { (try? core.similarGroups(scope)) ?? [] }.value
+            findingSimilar = false
+            similarGroups = groups
+        }
+    }
+
+    func stackSimilar(_ groups: [SimilarGroup]) {
+        guard let core else { return }
+        do {
+            let _: JSONValue = try core.analysis(["command": "stackGroups", "groups": groups.map(\.imageIds)])
+            similarGroups = nil
+            reload()
+        } catch { errorMessage = error.localizedDescription }
     }
 
     /// Develop needs a photo: use the focused one, else the first shown.

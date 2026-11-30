@@ -31,6 +31,15 @@ final class DevelopModel: ObservableObject {
     @Published var brushErase = false
     @Published var pickingColor = false
     @Published var busy: String?
+    // AI masks (MLMasks.swift): kept for this photo's session.
+    var depthMap: DepthMap?
+    var objectSelector: ObjectSelector?
+    /// Select Object points (frame fractions) and whether clicks on the photo add them.
+    @Published var objectPoints: [ObjectPoint] = []
+    @Published var placingPoints = false
+    /// Crop suggestions for this photo, and which one Suggest Crop shows next.
+    var cropSuggestions: [CropRect] = []
+    var cropSuggestionIndex = 0
     var maskEditing: Bool { selectedMask != nil }
 
     // 1:1 zoom: centre in fractions of the full-resolution output; viewport in device pixels.
@@ -98,6 +107,10 @@ final class DevelopModel: ObservableObject {
 
     /// Settings shown instead of the photo's own while hovering a preset.
     private var presetPreview: DevelopSettings?
+    /// Describe-an-edit request and suggestions (Assist.swift).
+    @Published var assist = AssistState()
+    /// The photo previewed with the accepted suggestions while they are showing.
+    var assistPreview: DevelopSettings? { didSet { requestRender() } }
     /// The preset applied by the latest history step made here (marked in the list); cleared by any other edit.
     @Published private(set) var appliedPreset: Int64?
     /// A just-applied preset is not previewed again until the pointer leaves its row: a preview on top of
@@ -152,6 +165,8 @@ final class DevelopModel: ObservableObject {
         preview = await Task.detached(priority: .userInitiated) { PreviewImage(path: path, longEdge: 2048) }.value
         preview?.attachRasters(core: core, imageId: item.id)
         loading = false
+        // Masks a preset or paste brought from another photo are found again in this one.
+        adaptMasks()
         // Development aids for UI snapshots: PE_SELECT_MASK=<index>, PE_ADD_MASK=subject|sky|radial|...
         let env = ProcessInfo.processInfo.environment
         if let i = Int(env["PE_SELECT_MASK"] ?? ""), settings.masks.indices.contains(i) { selectedMask = i }
@@ -206,10 +221,11 @@ final class DevelopModel: ObservableObject {
 
     /// Re-render with the current working settings, coalescing bursts of slider changes.
     func requestRender() {
+        AnalysisService.noteActivity()
         guard let preview else { return }
         if rendering { pending = true; return }
         rendering = true
-        var s = presetPreview ?? settings
+        var s = assistPreview ?? presetPreview ?? settings
         if cropping { s.crop = .full }
         let overlayIndex = (maskEditing && showOverlay) ? selectedMask : nil
         Task {
@@ -286,6 +302,7 @@ final class DevelopModel: ObservableObject {
                 state = st
                 if st.settings != settings { settings = st.settings }
                 requestRender()
+                if ["applyPreset", "paste"].contains(command["command"] as? String ?? "") { adaptMasks() }
                 onCommitted(item.id)
             }
         } catch { self.error = error.localizedDescription }
@@ -351,6 +368,7 @@ struct DevelopPanel: View {
     }()
 
     private let schema = DevelopSchema.shared
+    @FocusState private var askFocused: Bool
 
     /// Section names in schema order.
     private var sectionNames: [String] {
@@ -363,10 +381,19 @@ struct DevelopPanel: View {
     var body: some View {
         // The histogram, readout and tool strip stay pinned: they matter most while a tool is in use.
         VStack(alignment: .leading, spacing: 0) {
+            if !model.cropping {
+                AskField(model: model, focused: $askFocused).padding(.horizontal, FX.S.s3).padding(.top, FX.S.s3).padding(.bottom, FX.S.s2)
+            }
             LiveHistogram(live: model.onPhoto, image: model.image, exif: exif, clipping: $model.showClipping)
             if !model.cropping { onPhotoBar.padding(.bottom, 4) }
-            sectionsScroll
+            sectionsScroll.environment(\.sliderProposals, model.sliderProposals)
+            if model.assist.phase == .result { AssistBar(model: model) }
         }
+        // Suggestions open the sections they touch (instantly: sections never animate open).
+        .onChange(of: model.assist.phase) { _, phase in
+            if phase == .result { expanded.formUnion(model.suggestionSections) }
+        }
+        .onChange(of: app.askFocusRequest) { askFocused = true }
         .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
         .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
     }
@@ -432,6 +459,17 @@ struct DevelopPanel: View {
             if let angle = schema.params.first(where: { $0.key == "crop.angle" }) {
                 ParamSlider(spec: angle, value: binding(angle), onCommit: { model.commit(label: "Straighten") })
             }
+            // Auto upright and crop suggestions (Assist, on device): each is one history step you can undo.
+            HStack(spacing: 6) {
+                Button("Straighten") { model.autoUpright("level") }
+                    .help("Make verticals upright, or the horizon level when there are no verticals")
+                Button("Upright") { model.autoUpright("vertical") }
+                    .help("Straighten and correct converging verticals")
+                Button("Suggest Crop") { model.nextCropSuggestion() }
+                    .help("Crops that keep the subject on a third; click again for the next")
+            }
+            .buttonStyle(FXButtonStyle(kind: .neutral, small: true))
+            .disabled(model.busy != nil)
             HStack {
                 Button("Reset Crop") {
                     model.settings.crop = .full
@@ -781,6 +819,11 @@ struct DevelopPanel: View {
                     Text(p.name)
                         .lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(model.appliedPreset == p.id ? FX.C.accent : FX.C.textPrimary)
+                    if p.adapts {
+                        Image(systemName: "wand.and.rays").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                            .help("Adapts: its subject, sky, face or depth masks are found again in each photo")
+                            .accessibilityLabel("Adapts to each photo")
+                    }
                     Spacer()
                     if model.appliedPreset == p.id {
                         Image(systemName: "checkmark").font(FX.T.caption).foregroundStyle(FX.C.accent)
@@ -923,6 +966,8 @@ struct DevelopPanel: View {
                      isExpanded: Binding(get: { expanded.contains(title) },
                                          set: { if $0 { expanded.insert(title) } else { expanded.remove(title) } }),
                      isModified: modified, onReset: onReset, accessory: accessory, content: content)
+            .environment(\.sectionNotes, model.sectionNotes[title] ?? [])
+            .environment(\.showEvidence, { model.showClipping.toggle() })
     }
 
     /// Band rows a targeted drag will move, tinted by their share (no motion: it follows the pointer).

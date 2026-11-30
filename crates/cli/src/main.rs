@@ -67,6 +67,37 @@ enum Cmd {
         #[arg(long)]
         command: String,
     },
+    /// Run a photo-analysis command (JSON) on a catalog, e.g.
+    /// `pe analysis Lib.pecat --command '{"command":"similarGroups"}'`.
+    Analysis {
+        catalog: PathBuf,
+        #[arg(long)]
+        command: String,
+    },
+    /// Ask Claude to describe an edit as slider changes (needs ANTHROPIC_API_KEY), e.g.
+    /// `pe assist Lib.pecat 7 --prompt "warmer, lift the shadows"`. Prints the proposal; --apply commits it.
+    Assist {
+        catalog: PathBuf,
+        id: i64,
+        /// What to change; leave out with --coach.
+        #[arg(long, default_value = "")]
+        prompt: String,
+        /// Ask the edit coach what would improve the photo instead.
+        #[arg(long)]
+        coach: bool,
+        #[arg(long, default_value = pe_assist::DEFAULT_MODEL)]
+        model: String,
+        #[arg(long)]
+        apply: bool,
+    },
+    /// Turn a description into smart-collection rules with Claude (needs ANTHROPIC_API_KEY), e.g.
+    /// `pe describe-collection Lib.pecat "beach photos with closed eyes from last summer"`.
+    DescribeCollection {
+        catalog: PathBuf,
+        text: String,
+        #[arg(long, default_value = pe_assist::DEFAULT_MODEL)]
+        model: String,
+    },
     /// List folders in a catalog with image counts.
     Folders { catalog: PathBuf },
     /// List develop presets; import preset files (.pepreset or .xmp) or export one.
@@ -315,6 +346,87 @@ fn main() -> Result<()> {
             println!(
                 "{}",
                 serde_json::to_string_pretty(&cat.library_execute(&cmd)?)?
+            );
+            Ok(())
+        }
+        Cmd::Assist {
+            catalog,
+            id,
+            prompt,
+            coach,
+            model,
+            apply,
+        } => {
+            let mut cat = pe_catalog::Catalog::open(&catalog)?;
+            let img = cat.image(id)?.context("no such photo")?;
+            let frame = pe_raw::decode_file(std::path::Path::new(&img.path))?;
+            let settings = cat.render_settings(id)?;
+            let as_shot = pe_pipeline::wb::temperature_of(&frame.xyz_to_cam, frame.wb);
+            let req = pe_assist::Request {
+                prompt: prompt.clone(),
+                settings,
+                as_shot_temperature: as_shot.map(|t| t.0),
+                as_shot_tint: as_shot.map(|t| t.1),
+                model,
+            };
+            let jpeg = pe_assist::preview_jpeg(&frame, &req.settings);
+            let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
+            let p = if coach {
+                let c = pe_assist::coach(&key, &req, jpeg.as_deref())
+                    .map_err(|e| anyhow::anyhow!("{} ({})", e, e.kind()))?;
+                println!("{}", serde_json::to_string_pretty(&c.observations)?);
+                c.proposal
+            } else {
+                if prompt.trim().is_empty() {
+                    bail!("give --prompt, or --coach");
+                }
+                pe_assist::describe_edit(&key, &req, jpeg.as_deref())
+                    .map_err(|e| anyhow::anyhow!("{} ({})", e, e.kind()))?
+            };
+            println!("{}", serde_json::to_string_pretty(&p)?);
+            if apply && !p.changes.is_empty() {
+                let new = pe_assist::apply(&req, &p.changes);
+                cat.develop_execute(
+                    &[id],
+                    &pe_catalog::DevelopCommand::Set {
+                        settings: new,
+                        label: Some(if coach {
+                            "Edit coach".to_string()
+                        } else {
+                            format!("Assist: {}", prompt.trim())
+                        }),
+                    },
+                )?;
+            }
+            Ok(())
+        }
+        Cmd::DescribeCollection {
+            catalog,
+            text,
+            model,
+        } => {
+            let cat = pe_catalog::Catalog::open(&catalog)?;
+            let vocab: pe_assist::Vocabulary =
+                serde_json::from_value(serde_json::to_value(cat.rule_vocabulary()?)?)?;
+            let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
+            let a =
+                pe_assist::describe_collection(&key, &text, &vocab, &pe_assist::today(), &model)
+                    .map_err(|e| anyhow::anyhow!("{} ({})", e, e.kind()))?;
+            let (rules, count) = cat.check_rules(&a.rules)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "name": a.name, "rules": rules, "count": count, "costUsd": a.cost_usd
+                }))?
+            );
+            Ok(())
+        }
+        Cmd::Analysis { catalog, command } => {
+            let mut cat = pe_catalog::Catalog::open(&catalog)?;
+            let cmd: pe_catalog::AnalysisCommand = serde_json::from_str(&command)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&cat.analysis_execute(&cmd)?)?
             );
             Ok(())
         }

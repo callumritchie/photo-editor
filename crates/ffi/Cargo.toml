@@ -11,6 +11,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 pe-catalog.workspace = true
+pe-assist.workspace = true
 pe-develop.workspace = true
 pe-export.workspace = true
 pe-gpu.workspace = true
