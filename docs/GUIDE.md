@@ -132,6 +132,7 @@ AI in Fixtone suggests; you decide. Its output is always slider values, masks, f
 
 In Develop:
 - **Describe an edit** (⌘K): type what you want ("warmer, lift the shadows"). Claude's suggestions appear on the sliders themselves as amber markers with a ✓ to accept or reject each; sections with suggestions open, and the photo previews the accepted ones. **Apply** (↩) makes one history step; **Discard** (Esc) leaves everything as it was.
+- **Follow-ups:** each photo keeps a thread of what you asked. Type a follow-up ("a bit less", "keep the floor neutral") and Claude refines the same suggestion, knowing what came before; the photo is sent once, so follow-ups cost less. Chips under the field offer starting points from the photo (clipped highlights, a dark exposure, faces) and, once there's an answer, Claude's own next steps. **Subtler** and **Stronger** (and the **Amount** slider, 0–150%) scale the suggestion on this Mac without a request. ↩ sends what you typed; with the field empty, ↩ applies. The thread stays after Apply; Discard or **New** starts again.
 - **What would improve this?**: up to three observations, each shown under the section it affects (the eye button shows clipping on the photo), with suggested values on the sliders.
 - **Auto (my style)**: suggestions learnt from photos you've edited (on this Mac; needs at least 20), with how many similar photos it's based on and how confident it is.
 - **Match Exposure and Colour** (Photo menu, two or more selected): makes the others look like a reference, over faces or the whole photo. Only Exposure and White Balance change; photos of different scenes are flagged and left unticked.
@@ -205,6 +206,7 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_START_MODE=survey` (+ `PE_SURVEY_COUNT`), `PE_AI_FILTER=eyesClosed\|…`, `PE_FIND_SIMILAR` | Start in Survey, with a culling filter, or with Find Similar Shots open. |
 | `PE_ASSIST_FIXTURE=<json>` (+ `PE_START_ASSIST`, `PE_ASSIST_APPLY`) | Show a saved Claude answer (`crates/assist/tests/fixtures/`), without a request, and optionally apply it. |
 | `PE_COMPARE=original\|split` (+ `PE_SPLIT_X=0.3`) | Open the loupe with Original or Split on, and the divider at that fraction. |
+| `PE_ASSIST_FIXTURE2=<json>` + `PE_ASSIST_FOLLOWUP=<text>` (+ `PE_ASSIST_AMOUNT=0.5`) | After `PE_ASSIST_FIXTURE`, answer a follow-up from a second saved answer, and set Amount. |
 | `PE_START_STYLE`, `PE_SHOW_SETTINGS`, `PE_NEW_SMART`, `PE_SHOW_MATCH=<n>` | Run Auto (my style), or open Settings › AI, a new smart collection or Match for the first n photos. |
 | `PE_DOWNLOAD_MODELS`, `PE_OBJECT_POINTS=x,y;…` | Download the on-device models; simulate clicks for Select Object. |
 | `PE_REDUCE_TRANSPARENCY`, `PE_INCREASE_CONTRAST` | Stand in for those system accessibility settings, to check the solid-panel and strong-edge fallbacks. |

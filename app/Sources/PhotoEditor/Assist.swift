@@ -21,11 +21,26 @@ struct AssistProposal: Decodable {
     let explanation: String
     let model: String
     let costUsd: Double
+    /// Refinements Claude suggests asking next (chips under the Ask field).
+    let followUps: [String]?
 }
 
 extension AssistProposal {
     init(changes: [AssistChange], explanation: String, model: String, costUsd: Double, local: Bool) {
         self.changes = changes; self.explanation = explanation; self.model = model; self.costUsd = costUsd
+        followUps = nil
+    }
+}
+
+/// One request in this photo's thread and the proposal it ended with (sent back as history, so a
+/// follow-up like "a bit less" knows what it refers to).
+struct AssistTurn: Hashable {
+    let prompt: String
+    let explanation: String
+    let changes: [AssistChange]
+
+    var json: [String: Any] {
+        ["prompt": prompt, "explanation": explanation, "changes": changes.map { ["key": $0.key, "to": $0.to] }]
     }
 }
 
@@ -77,6 +92,12 @@ struct AssistState {
     var off: Set<String> = []
     /// Bumped per request, so a cancelled request's late answer is ignored.
     var generation = 0
+    /// This photo's thread: kept after Apply (so you can keep refining), cleared by Discard or New.
+    var turns: [AssistTurn] = []
+    /// A follow-up is on its way; the current suggestions stay on screen meanwhile.
+    var refining = false
+    /// Subtler / Stronger and the Amount slider: scales every suggested change, 0...1.5. No request.
+    var amount = 1.0
 
     var accepted: [AssistChange] { proposal?.changes.filter { !off.contains($0.key) } ?? [] }
 }
@@ -101,7 +122,8 @@ extension DevelopModel {
     private func requestJSON(_ prompt: String) -> String? {
         let req: [String: Any] = ["prompt": prompt, "settings": settings.jsonObject,
                                   "asShotTemperature": asShotTemperature, "asShotTint": asShotTint,
-                                  "model": ClaudeModel.selected.rawValue]
+                                  "model": ClaudeModel.selected.rawValue,
+                                  "history": assist.turns.map(\.json)]
         guard let data = try? JSONSerialization.data(withJSONObject: req) else { return nil }
         return String(data: data, encoding: .utf8)
     }
@@ -150,6 +172,7 @@ extension DevelopModel {
                 ClaudeSpend.record(dollars: c.proposal.costUsd)
                 assist.proposal = c.proposal
                 assist.observations = c.observations
+                assist.turns.append(AssistTurn(prompt: assist.prompt, explanation: c.proposal.explanation, changes: c.proposal.changes))
                 if c.observations.isEmpty && c.proposal.changes.isEmpty {
                     assist.phase = .failed("Nothing stands out. Exposure, white balance and clipping all look right for this photo.")
                 } else {
@@ -191,6 +214,7 @@ extension DevelopModel {
             assist.proposal = AssistProposal(changes: changes,
                                              explanation: "Your style, based on \(p.basedOn) similar photos you edited (\(p.confidence) confidence).",
                                              model: "on device", costUsd: 0, local: true)
+            assist.turns.append(AssistTurn(prompt: assist.prompt, explanation: assist.proposal?.explanation ?? "", changes: changes))
             assist.phase = .result
             updateAssistPreview()
         }
@@ -204,12 +228,15 @@ extension DevelopModel {
         }
     }
 
+    /// Ask Claude. With a thread on this photo it is a follow-up: the earlier turns go with it, and while
+    /// it is on its way the current suggestions stay on screen.
     func ask(_ text: String) {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return }
-        discardAssist()
-        assist.prompt = prompt
+        let followUp = !assist.turns.isEmpty
+        if !followUp { discardAssist() }
         guard let key = ClaudeKey.current else {
+            discardAssist()
             assist.phase = .failed("Add a Claude API key in Settings › AI to use Ask. Everything else in Fixtone works without one.")
             return
         }
@@ -217,7 +244,8 @@ extension DevelopModel {
         let jpeg = previewJPEG()
         assist.generation += 1
         let g = assist.generation
-        assist.phase = .thinking
+        assist.prompt = prompt
+        if followUp && assist.phase == .result { assist.refining = true } else { assist.phase = .thinking }
         Task {
             let raw: String = await Task.detached(priority: .userInitiated) {
                 let p: UnsafeMutablePointer<CChar>? = jpeg.map { d in
@@ -228,12 +256,20 @@ extension DevelopModel {
                 return String(cString: p)
             }.value
             guard g == assist.generation else { return }
+            assist.refining = false
             let data = Data(raw.utf8)
             if let fail = try? JSONDecoder().decode(AssistFailure.self, from: data) {
                 assist.phase = .failed(Self.message(kind: fail.kind, detail: fail.error))
             } else if let p = try? JSONDecoder().decode(AssistProposal.self, from: data) {
                 ClaudeSpend.record(dollars: p.costUsd)
+                // A follow-up answer is the whole proposal again (from the photo's settings), so it replaces
+                // the last one; ticks you turned off stay off only for values that didn't change.
+                let previous = Dictionary((assist.proposal?.changes ?? []).map { ($0.key, $0.to) }, uniquingKeysWith: { $1 })
+                assist.off = assist.off.filter { k in p.changes.contains { $0.key == k && previous[k] == $0.to } }
+                assist.amount = 1
                 assist.proposal = p
+                assist.observations = []
+                assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: p.changes))
                 assist.phase = p.changes.isEmpty ? .failed(p.explanation.isEmpty ? "Nothing to change: this already matches." : p.explanation) : .result
                 updateAssistPreview()
             } else {
@@ -254,11 +290,31 @@ extension DevelopModel {
         }
     }
 
+    /// A suggested value after Subtler / Stronger / Amount, kept inside the slider's range.
+    func scaledTarget(_ c: AssistChange) -> Double {
+        let v = c.from + (c.to - c.from) * assist.amount
+        let schema = DevelopSchema.shared
+        let spec = c.key == "temperature" ? schema.temperature : c.key == "tint" ? schema.tint : schema.params.first { $0.key == c.key }
+        guard let spec else { return v }
+        return min(max(v, spec.min), spec.max)
+    }
+
+    /// Subtler / Stronger (steps of 25%) and the Amount slider. Instant; no request.
+    func setAssistAmount(_ a: Double) {
+        let v = min(max(a, 0), 1.5)
+        guard v != assist.amount else { return }
+        assist.amount = v
+        updateAssistPreview()
+    }
+
+    /// Start a new thread on this photo (keeps nothing).
+    func newAssistThread() { discardAssist() }
+
     /// Settings with the accepted suggestions applied (temperature/tint make white balance custom).
     private func proposedSettings() -> DevelopSettings? {
         let accepted = assist.accepted
         guard !accepted.isEmpty, let req = requestJSON(assist.prompt),
-              let cj = try? JSONSerialization.data(withJSONObject: accepted.map { ["key": $0.key, "to": $0.to] }),
+              let cj = try? JSONSerialization.data(withJSONObject: accepted.map { ["key": $0.key, "to": scaledTarget($0)] }),
               let changes = String(data: cj, encoding: .utf8),
               let p = pe_assist_apply_json(req, changes) else { return nil }
         defer { pe_string_free(p) }
@@ -276,7 +332,8 @@ extension DevelopModel {
         guard let new = proposedSettings() else { return }
         let label = "Assist: \(assist.prompt)"
         assistPreview = nil
-        assist = AssistState(generation: assist.generation + 1)
+        // The thread stays, so "now a touch warmer" still knows what came before.
+        assist = AssistState(generation: assist.generation + 1, turns: assist.turns)
         // Sliders move to their new values together (220 ms ease-out); the photo re-renders as they go.
         withAnimation(FX.M.gated(FX.M.easeOut, reduce: reduceMotion)) { settings = new }
         commit(label: label)
@@ -291,7 +348,7 @@ extension DevelopModel {
         guard assist.phase == .result, let p = assist.proposal else { return [:] }
         var out: [String: SliderProposal] = [:]
         for c in p.changes {
-            out[c.key] = SliderProposal(to: c.to, on: !assist.off.contains(c.key)) { [weak self] in self?.toggleSuggestion(c.key) }
+            out[c.key] = SliderProposal(to: scaledTarget(c), on: !assist.off.contains(c.key)) { [weak self] in self?.toggleSuggestion(c.key) }
         }
         return out
     }
@@ -312,12 +369,55 @@ extension DevelopModel {
         guard let p = try? JSONDecoder().decode(AssistProposal.self, from: data) else { return }
         assist.prompt = env["PE_START_ASSIST"] ?? "warmer, lift the shadows"
         assist.proposal = p
+        assist.turns = [AssistTurn(prompt: assist.prompt, explanation: p.explanation, changes: p.changes)]
         assist.phase = .result
         updateAssistPreview()
+        // PE_ASSIST_FIXTURE2=<proposal.json> + PE_ASSIST_FOLLOWUP="a bit less": a follow-up answered from a
+        // second saved answer, two seconds later. PE_ASSIST_AMOUNT=0.5 sets Amount.
+        if let a = Double(env["PE_ASSIST_AMOUNT"] ?? "") { setAssistAmount(a) }
+        if let p2 = env["PE_ASSIST_FIXTURE2"].flatMap({ FileManager.default.contents(atPath: $0) }),
+           let next = try? JSONDecoder().decode(AssistProposal.self, from: p2) {
+            let prompt = env["PE_ASSIST_FOLLOWUP"] ?? "a bit less"
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                assist.prompt = prompt
+                assist.refining = true
+                try? await Task.sleep(for: .seconds(1))
+                assist.refining = false
+                assist.proposal = next
+                assist.turns.append(AssistTurn(prompt: prompt, explanation: next.explanation, changes: next.changes))
+                if let a = Double(env["PE_ASSIST_AMOUNT"] ?? "") { assist.amount = 1; setAssistAmount(a) }
+                updateAssistPreview()
+            }
+        }
         // PE_ASSIST_APPLY=1: press Apply a moment later (smoke tests of the commit).
         if env["PE_ASSIST_APPLY"] != nil {
             Task { try? await Task.sleep(for: .seconds(2)); applyAssist(reduceMotion: false) }
         }
+    }
+
+    /// Starting points under the Ask field, from what this photo already tells us (no request, no cost).
+    var promptChips: [String] {
+        var out: [String] = []
+        if let a = analysis {
+            var clipped = 0, n = 0, luma = 0.0
+            let px = a.width * a.height, stride = max(1, px / 4000)
+            var i = 0
+            while i < px {
+                let o = i * 4
+                let r = Int(a.srgb[o]), g = Int(a.srgb[o + 1]), b = Int(a.srgb[o + 2])
+                if max(r, g, b) >= 254 { clipped += 1 }
+                luma += 0.2126 * Double(r) + 0.7152 * Double(g) + 0.0722 * Double(b)
+                n += 1
+                i += stride
+            }
+            if n > 0 && Double(clipped) / Double(n) > 0.01 { out.append("Recover the highlights") }
+            if n > 0 && luma / Double(n) < 80 { out.append("Brighten, keep the mood") }
+        }
+        if (item.analysis?.faces ?? 0) > 0 { out.append("Warm up the skin tones") }
+        if settings.string("treatment") == "monochrome" { out.append("More contrast, deeper blacks") }
+        if out.count < 2 { out.append("Warmer, lift the shadows") }
+        return Array(out.prefix(2))
     }
 
     /// Panel sections holding suggestions (opened when suggestions arrive).
@@ -329,25 +429,30 @@ extension DevelopModel {
 // MARK: - Views
 
 /// The Ask field at the top of the inspector. ⌘K focuses it; there is no panel to open or close.
+/// Above it, this photo's thread; under it, starting chips (idle) or refinements (while suggestions show).
+/// ↩ sends what you typed; with nothing typed while suggestions show, ↩ applies them.
 struct AskField: View {
     @ObservedObject var model: DevelopModel
     @FocusState.Binding var focused: Bool
     @State private var text = ""
+    @State private var expanded = false
 
-    private var thinking: Bool { model.assist.phase == .thinking }
-    private var active: Bool { thinking || model.assist.phase == .result }
+    private var thinking: Bool { model.assist.phase == .thinking || model.assist.refining }
+    private var result: Bool { model.assist.phase == .result }
+    private var active: Bool { thinking || result }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if !model.assist.turns.isEmpty { thread }
             HStack(spacing: 8) {
                 Image(systemName: "sparkle").font(.system(size: 12)).foregroundStyle(FX.C.textSecondary)
-                TextField("Describe an edit…", text: $text)
+                TextField(placeholder, text: $text)
                     .textFieldStyle(.plain)
                     .font(FX.T.body)
                     .focused($focused)
-                    .onSubmit { if model.assist.phase == .result { model.applyAssist(reduceMotion: false) } else { model.ask(text) } }
+                    .onSubmit(submit)
                     .onExitCommand { model.discardAssist(); focused = false }
-                    .accessibilityLabel("Describe an edit for Claude")
+                    .accessibilityLabel(model.assist.turns.isEmpty ? "Describe an edit for Claude" : "Ask Claude a follow-up")
                 Text("⌘K").font(FX.T.micro).foregroundStyle(FX.C.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -357,9 +462,9 @@ struct AskField: View {
             if thinking {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.mini)
-                    Text("Reading the photo…").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                    Text(model.assist.refining ? "Refining…" : "Reading the photo…").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     Spacer()
-                    Button("Cancel") { model.discardAssist() }.buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                    Button("Cancel") { cancel() }.buttonStyle(FXButtonStyle(kind: .ghost, small: true))
                 }
                 .padding(.horizontal, 4)
             } else if case .failed(let message) = model.assist.phase {
@@ -371,22 +476,176 @@ struct AskField: View {
                 }
                 .padding(.horizontal, 4)
             } else if model.assist.phase == .idle {
-                HStack(spacing: 4) {
-                    Button("What would improve this?") { model.coach() }
+                ChipFlow {
+                    PromptChip("What would improve this?") { model.coach() }
                         .help("Ask the edit coach (Claude) for up to three observations and suggested changes")
-                    Button("Auto (my style)") { model.autoMyStyle() }
+                    PromptChip("Auto (my style)") { model.autoMyStyle() }
                         .help("Suggest settings learnt from photos you've edited (on this Mac)")
+                    ForEach(model.promptChips, id: \.self) { c in PromptChip(c) { send(c) } }
                 }
-                .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
-            } else if model.assist.phase == .result, model.assist.observations.isEmpty, let p = model.assist.proposal {
-                Text(p.explanation).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+            } else if result {
+                refinements
             }
         }
         .onChange(of: model.assist.phase, initial: true) { _, phase in
-            // Show what was asked while its answer is on screen; clear when it's applied or discarded.
-            if phase == .idle { text = "" } else if text.isEmpty, model.assist.prompt != "What would improve this?",
-                                                    model.assist.prompt != "Auto (my style)" { text = model.assist.prompt }
+            // What you asked moves into the thread once it is answered; the field is free for a follow-up.
+            if phase != .thinking { text = "" }
+        }
+    }
+
+    private var placeholder: String {
+        if result { return "Refine: \u{201C}a bit less\u{201D}, \u{201C}keep the sky\u{201D}…" }
+        return model.assist.turns.isEmpty ? "Describe an edit…" : "Ask a follow-up…"
+    }
+
+    private func submit() {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        if t.isEmpty { if result { model.applyAssist(reduceMotion: false) }; return }
+        send(t)
+    }
+
+    private func send(_ t: String) {
+        text = t
+        model.ask(t)
+    }
+
+    private func cancel() {
+        if model.assist.refining {
+            model.assist.refining = false
+            model.assist.generation += 1
+        } else {
+            model.discardAssist()
+        }
+    }
+
+    /// The last two turns; older ones fold away.
+    private var thread: some View {
+        let turns = model.assist.turns
+        let hidden = expanded ? 0 : max(0, turns.count - 2)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("This photo · \(turns.count) request\(turns.count == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                Spacer()
+                Button("New") { model.newAssistThread(); expanded = false }
+                    .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                    .help("Start again: the next request won't refer to these")
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if hidden > 0 {
+                        Button("Show \(hidden) earlier") { expanded = true }.buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+                    }
+                    ForEach(Array(turns.enumerated().dropFirst(hidden)), id: \.offset) { i, t in
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(t.prompt)
+                                .font(FX.T.caption).foregroundStyle(FX.C.textPrimary)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12).fill(FX.C.glassControl))
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !t.explanation.isEmpty {
+                                Text(t.explanation)
+                                    .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .opacity(i == turns.count - 1 ? 1 : 0.7)
+                    }
+                }
+            }
+            .frame(maxHeight: 180)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    /// Subtler / Stronger and Amount (local, instant) and Claude's follow-ups (a request each).
+    private var refinements: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ChipFlow {
+                PromptChip("Subtler", local: true) { model.setAssistAmount(model.assist.amount - 0.25) }
+                    .help("Scale the suggestions down. No request.")
+                PromptChip("Stronger", local: true) { model.setAssistAmount(model.assist.amount + 0.25) }
+                    .help("Scale the suggestions up. No request.")
+                ForEach(model.assist.proposal?.followUps ?? [], id: \.self) { c in PromptChip(c) { send(c) } }
+            }
+            HStack(spacing: 10) {
+                Text("Amount").font(FX.T.caption).foregroundStyle(FX.C.textSecondary).frame(width: 52, alignment: .leading)
+                Slider(value: Binding(get: { model.assist.amount }, set: { model.setAssistAmount(($0 * 20).rounded() / 20) }), in: 0...1.5)
+                    .controlSize(.mini)
+                    .accessibilityLabel("Amount of the suggestions")
+                    .accessibilityValue("\(Int((model.assist.amount * 100).rounded())) percent")
+                Text("\(Int((model.assist.amount * 100).rounded()))%")
+                    .font(FX.T.value)
+                    .foregroundStyle(model.assist.amount == 1 ? FX.C.textTertiary : FX.C.textPrimary)
+                    .frame(width: 40, alignment: .trailing)
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+}
+
+/// A prompt suggestion. Local ones (Subtler, Stronger) are outlined: they change nothing on Claude's side.
+struct PromptChip: View {
+    let title: String
+    var local = false
+    let action: () -> Void
+    init(_ title: String, local: Bool = false, action: @escaping () -> Void) {
+        self.title = title; self.local = local; self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).lineLimit(1).truncationMode(.tail)
+        }
+        .buttonStyle(PromptChipStyle(local: local))
+        .help(title)
+    }
+}
+
+private struct PromptChipStyle: ButtonStyle {
+    let local: Bool
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(FX.T.label)
+            .foregroundStyle(FX.C.textPrimary)
+            .padding(.horizontal, 10).frame(minHeight: 24)
+            .background(Capsule().fill(local ? (hovering ? FX.C.glassControl : .clear) : (hovering ? FX.C.surface4 : FX.C.glassControl)))
+            .overlay(Capsule().strokeBorder(local ? FX.C.borderDefault : .clear))
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(FX.M.press, value: configuration.isPressed)
+            .onHover { hovering = $0 }
+    }
+}
+
+/// Chips that wrap onto as many lines as they need.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 280
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if x > 0 && x + s.width > width { x = 0; y += row + spacing; row = 0 }
+            x += min(s.width, width) + spacing
+            row = max(row, s.height)
+        }
+        return CGSize(width: width, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            if x > bounds.minX && x + s.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(s.width, bounds.width), height: s.height))
+            x += min(s.width, bounds.width) + spacing
+            row = max(row, s.height)
         }
     }
 }
