@@ -210,7 +210,7 @@ extension DevelopModel {
         discardAssist()
         assist.prompt = prompt
         guard let key = ClaudeKey.current else {
-            assist.phase = .failed("Add a Claude API key in Settings › AI to use Ask. Everything else in Fixer works without one.")
+            assist.phase = .failed("Add a Claude API key in Settings › AI to use Ask. Everything else in Fixtone works without one.")
             return
         }
         guard let req = requestJSON(prompt) else { return }
@@ -421,7 +421,7 @@ struct AssistBar: View {
             }
         }
         .padding(FX.S.s3)
-        .background(Color.black.opacity(0.18))
+        .background(FX.C.barSunken)
         .overlay(alignment: .top) { Rectangle().fill(FX.C.borderSubtle).frame(height: 1) }
     }
 }

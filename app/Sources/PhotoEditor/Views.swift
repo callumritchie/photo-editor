@@ -71,8 +71,11 @@ struct PhotoEditorApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var state = AppState()
 
+    /// Moves the models folder and the API key over from the old name before anything reads them.
+    init() { BrandMigration.run() }
+
     var body: some Scene {
-        WindowGroup("Fixer") {
+        WindowGroup("Fixtone") {
             Group {
                 if ProcessInfo.processInfo.environment["PE_GALLERY"] != nil { GalleryView() }
                 // PE_SHOW_SETTINGS=1: the Settings window's content in the main window (UI snapshots).

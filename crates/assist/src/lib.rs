@@ -203,7 +203,7 @@ pub fn current(req: &Request, key: &str) -> Option<f32> {
     }
 }
 
-const SYSTEM: &str = "You are the edit assistant in Fixer, a non-destructive raw photo editor. \
+const SYSTEM: &str = "You are the edit assistant in Fixtone, a non-destructive raw photo editor. \
 The photographer describes a change to the photo in their own words; you answer with new values for \
 the editor's sliders. You never generate, paint or retouch pixels: you only move sliders.\n\n\
 Rules:\n\
@@ -409,7 +409,7 @@ pub struct CoachResult {
     pub proposal: Proposal,
 }
 
-const COACH_SYSTEM: &str = "You are the edit coach in Fixer, a non-destructive raw photo editor. Look at the photo and its measured statistics and say what would most improve it, then suggest slider values that do it. You never generate or retouch pixels: you only move sliders.
+const COACH_SYSTEM: &str = "You are the edit coach in Fixtone, a non-destructive raw photo editor. Look at the photo and its measured statistics and say what would most improve it, then suggest slider values that do it. You never generate or retouch pixels: you only move sliders.
 
 Rules:
 - At most three observations, most important first. Each is one plain sentence of at most 90 characters, in British English, grounded in what you see or in the statistics (quote a number when you use one).
@@ -600,7 +600,7 @@ subject | text | contains notContains | scene labels such as dog, beach, sky\n\
 photoText | text | contains notContains | text recognised in the photo";
 
 const RULES_SYSTEM: &str = "You turn a photographer's description of a set of photos into rules for a smart \
-collection in Fixer, a photo library. Use only the fields and operators listed. Prefer the library's own \
+collection in Fixtone, a photo library. Use only the fields and operators listed. Prefer the library's own \
 names (keywords, cameras, lenses, collections) when the description refers to them. Dates are relative to \
 today. Match \"all\" unless the description says \"or\". Give a short, natural collection name in British \
 English. If the description can't be expressed with these fields, return no rules and name it \"Not possible\".";

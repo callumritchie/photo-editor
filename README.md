@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.png">
-    <img src="docs/images/wordmark-light.png" alt="Fixer" width="232">
+    <img src="docs/images/wordmark-light.png" alt="Fixtone" width="158">
   </picture>
 </p>
 
@@ -14,9 +14,9 @@
   <img src="https://img.shields.io/badge/core-Rust-orange" alt="Rust core">
 </p>
 
-![Fixer's Develop view: a raw photo of a boat on a canal, with the floating inspector showing the histogram and the Tone section](docs/images/develop.png)
+![Fixtone's Develop view: a raw photo of a boat on a canal, with the floating inspector showing the histogram and the Tone section](docs/images/develop.png)
 
-Fixer is an experimental, non-destructive raw photo editor and photo library for macOS, with a Rust core and a SwiftUI shell.
+Fixtone is an experimental, non-destructive raw photo editor and photo library for macOS, with a Rust core and a SwiftUI shell.
 Your originals stay where they are; every edit is stored as instructions in the library. It's a personal, non-commercial
 project, built in the open for learning, and not affiliated with any camera or software vendor.
 
