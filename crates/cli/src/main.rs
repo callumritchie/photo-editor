@@ -369,6 +369,7 @@ fn main() -> Result<()> {
                 as_shot_tint: as_shot.map(|t| t.1),
                 model,
                 history: vec![],
+                selection: None,
             };
             let jpeg = pe_assist::preview_jpeg(&frame, &req.settings);
             let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
