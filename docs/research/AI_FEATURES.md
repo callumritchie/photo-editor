@@ -4,7 +4,7 @@ Status: research, November 2026. No code yet. Each shortlisted feature gets its 
 
 ## The boundary: an editor, not a pixel generator
 
-Fixer is a non-destructive raw developer and library. AI features must stay inside that model.
+Fixtone is a non-destructive raw developer and library. AI features must stay inside that model.
 
 - **In scope:** the AI outputs **parameters, masks, metadata or rankings**. The user sees them as slider values, mask overlays, flags, ratings, keywords or groups, and can edit or undo them like any other edit.
 - **Out of scope (pixel-editor territory):** the AI **synthesises pixels that weren't captured**. That covers generative remove, fill or expand; sky replacement; face or body reshaping; relighting by generation; background swaps; compositing; and "prompt to edit" features that regenerate the image.
@@ -25,7 +25,7 @@ Most sources below are vendor blogs or trade press. Vendor claims about accuracy
 | Imagen Intelligent Studio | A personal "AI Profile" learned from the photographer's own past edits; plain-language find-and-edit; manual raw editing | Cloud-based. [13][14] |
 | Luminar Neo | Generative erase, face and body AI | Mostly out of scope. [8] |
 
-**Gap:** no mainstream editor offers a language interface whose output is **reviewable slider changes** rather than regenerated pixels. Fixer's `DevelopCommand` JSON executor (the same path that `pe develop` uses) already provides the target format.
+**Gap:** no mainstream editor offers a language interface whose output is **reviewable slider changes** rather than regenerated pixels. Fixtone's `DevelopCommand` JSON executor (the same path that `pe develop` uses) already provides the target format.
 
 ## Candidate features (ranked by value against effort)
 

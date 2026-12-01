@@ -194,8 +194,8 @@ final class OnPhotoNSView: NSView {
 
     private var cursor: NSCursor? {
         switch tool {
-        case .whiteBalance: return .fixerEyedropper
-        case .targeted: return .fixerTarget
+        case .whiteBalance: return .fxEyedropper
+        case .targeted: return .fxTarget
         case .none: return nil
         }
     }

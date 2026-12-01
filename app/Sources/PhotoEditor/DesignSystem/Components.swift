@@ -666,23 +666,50 @@ struct HiddenWindowTitle: NSViewRepresentable {
 
 // MARK: - Brand
 
-/// The Fixer mark: a safelight, lit above the line and latent below it.
-struct FixerMark: View {
+/// The Fixtone mark (R2): a safelight, lit above the line, with a three-step tone ramp below it
+/// (shadows, mid-tones, highlights). Below 24 pt it draws the small form (R7), lit over latent grey,
+/// because the slices merge. Geometry is in 64-unit space, matching docs/design/brand/fixtone-mark.svg.
+///
+/// `developed: false → true` plays the first-run "develop-in": the lit half is there with the mark,
+/// then the tone slices come up shadows-first, like a print in the developer. Opacity only, under
+/// 350 ms, on the empty library only; with Reduce Motion the slices simply fade in together.
+struct BrandMark: View {
     var size: CGFloat = 48
+    var developed: Bool = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let tones: [(x0: CGFloat, x1: CGFloat, color: Color)] =
+        [(0, 22, FX.C.toneShadow), (24, 40, FX.C.toneMid), (42, 64, FX.C.toneLight)]
+    /// Non-uniform stagger: the eye reads the first step, then the ramp as one gesture.
+    private static let delays: [Double] = [0.08, 0.12, 0.15]
+
     var body: some View {
-        Canvas { ctx, s in
-            let r = s.width * 26 / 64, cx = s.width / 2, gap = s.width * 2 / 64
-            var top = Path(); top.addArc(center: CGPoint(x: cx, y: s.height / 2 - gap), radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false); top.closeSubpath()
-            var bottom = Path(); bottom.addArc(center: CGPoint(x: cx, y: s.height / 2 + gap), radius: r, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false); bottom.closeSubpath()
-            ctx.fill(top, with: .color(FX.C.accent))
-            ctx.fill(bottom, with: .color(Color(hex: 0x5A5A62)))
+        let u = size / 64, small = size < 24
+        ZStack(alignment: .topLeading) {
+            Rectangle().fill(FX.C.accent)
+                .frame(width: size, height: (small ? 27 : 28.5) * u)
+            if small {
+                Rectangle().fill(FX.C.latent)
+                    .frame(width: size, height: 31 * u).offset(y: 33 * u)
+            } else {
+                ForEach(Self.tones.indices, id: \.self) { i in
+                    let t = Self.tones[i]
+                    Rectangle().fill(t.color)
+                        .frame(width: (t.x1 - t.x0) * u, height: 32 * u)
+                        .offset(x: t.x0 * u, y: 32 * u)
+                        .opacity(developed ? 1 : 0)
+                        .animation(reduceMotion ? FX.M.enter : FX.M.enter.delay(Self.delays[i]), value: developed)
+                }
+            }
         }
-        .frame(width: size, height: size)
-        .accessibilityLabel("Fixer")
+        .frame(width: size, height: size, alignment: .topLeading)
+        .clipShape(Circle().inset(by: 5 * u))
+        .accessibilityElement()
+        .accessibilityLabel("Fixtone")
     }
 }
 
-/// First run / empty library: one headline, what Fixer does with your files, one primary action.
+/// First run / empty library: one headline, what Fixtone does with your files, one primary action.
 struct EmptyLibraryView: View {
     let onImport: () -> Void
     @State private var shown = false
@@ -695,10 +722,10 @@ struct EmptyLibraryView: View {
 
     var body: some View {
         VStack(spacing: FX.S.s4) {
-            FixerMark(size: 48).modifier(enter(0, scale: true))
+            BrandMark(size: 48, developed: shown).modifier(enter(0, scale: true))
             Text("Import your first photos").font(FX.T.display).foregroundStyle(FX.C.textPrimary)
                 .modifier(enter(0.05))
-            Text("Fixer keeps your originals where they are and stores every edit as instructions, so nothing you do here changes the files on disk.")
+            Text("Fixtone keeps your originals where they are and stores every edit as instructions, so nothing you do here changes the files on disk.")
                 .font(FX.T.body).foregroundStyle(FX.C.textSecondary).multilineTextAlignment(.center)
                 .modifier(enter(0.09))
             VStack(spacing: FX.S.s2) {

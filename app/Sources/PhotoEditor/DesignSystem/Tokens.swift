@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Fixer design tokens (Floating direction). Names mirror docs/design/tokens.json one to one;
+/// Fixtone design tokens (Floating direction). Names mirror docs/design/tokens.json one to one;
 /// change a value there and here together. Views take colours, type, spacing and motion from
 /// here only — no raw `Color(...)` or `Color.white.opacity` in view code.
 enum FX {
@@ -31,6 +31,11 @@ enum FX {
         static let accentHover = Color(hex: 0xFF9E4D)
         static let accentPressed = Color(hex: 0xE87416)
         static let accentSubtle = Color(hex: 0xFF8A2B).opacity(0x29 / 255)
+        /// Brand mark only (BrandMark): the small form's unlit half and the three-step tone ramp. Never text.
+        static let latent = Color(hex: 0x5A5A62)
+        static let toneShadow = Color(hex: 0x3A3A40)
+        static let toneMid = Color(hex: 0x8E8E96)
+        static let toneLight = Color(hex: 0xC4C4CA)
         /// A value Assist suggests (a light tint of the accent, not a second accent).
         static let suggestion = Color(hex: 0xFFB27A)
 
@@ -49,6 +54,8 @@ enum FX {
         /// Not a design token: an invisible fill that makes an empty area receive clicks and drags.
         static let hitTarget = Color.white.opacity(0.001)
         static let scrim = Color.black.opacity(0xA6 / 255)
+        /// The sticky bar at the foot of the inspector (Assist's Apply/Discard): a shelf below the glass.
+        static let barSunken = Color.black.opacity(0x2E / 255)
         /// Clipping overlay on the photo (data colours, never interface colours). They differ in
         /// lightness as well as hue, so they stay apart without colour vision.
         static let clipHigh = Color(hex: 0xFF3B6B)

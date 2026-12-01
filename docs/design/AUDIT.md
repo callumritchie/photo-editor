@@ -96,7 +96,7 @@ All 19 findings are addressed. The after snapshots are in `after/`. The componen
 | 16 | Generic empty state | Branded first run; "No photos match" for filtered-empty |
 | 17 | Toasts | One Toast, single slot at the top centre |
 | 18 | No motion | Motion pass (see commit ac5cb28); keyboard actions never animate |
-| 19 | No brand | Fixer name, Safelight mark, AppIcon.icns |
+| 19 | No brand | Fixtone name, Safelight mark, AppIcon.icns |
 
 Also fixed:
 - missing-file warnings in the grid and Develop;
