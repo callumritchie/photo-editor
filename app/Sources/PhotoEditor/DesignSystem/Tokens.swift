@@ -54,6 +54,8 @@ enum FX {
         /// Not a design token: an invisible fill that makes an empty area receive clicks and drags.
         static let hitTarget = Color.white.opacity(0.001)
         static let scrim = Color.black.opacity(0xA6 / 255)
+        /// The sticky bar at the foot of the inspector (Assist's Apply/Discard): a shelf below the glass.
+        static let barSunken = Color.black.opacity(0x2E / 255)
         /// Clipping overlay on the photo (data colours, never interface colours). They differ in
         /// lightness as well as hue, so they stay apart without colour vision.
         static let clipHigh = Color(hex: 0xFF3B6B)

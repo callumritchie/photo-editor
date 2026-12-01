@@ -421,7 +421,7 @@ struct AssistBar: View {
             }
         }
         .padding(FX.S.s3)
-        .background(Color.black.opacity(0.18))
+        .background(FX.C.barSunken)
         .overlay(alignment: .top) { Rectangle().fill(FX.C.borderSubtle).frame(height: 1) }
     }
 }
