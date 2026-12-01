@@ -72,6 +72,28 @@ pub struct Request {
     pub as_shot_tint: Option<f32>,
     #[serde(default = "default_model")]
     pub model: String,
+    /// Earlier requests in this photo's thread, oldest first. A follow-up is sent as a conversation so
+    /// "a bit less" knows what it refers to; the image and slider table are sent once, at the start.
+    #[serde(default)]
+    pub history: Vec<Turn>,
+}
+
+/// An earlier request in the thread and the proposal it ended with.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Turn {
+    pub prompt: String,
+    #[serde(default)]
+    pub explanation: String,
+    /// Absolute slider values, as proposed.
+    #[serde(default)]
+    pub changes: Vec<TurnChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TurnChange {
+    pub key: String,
+    pub to: f32,
 }
 
 fn default_model() -> String {
@@ -109,6 +131,25 @@ pub struct Proposal {
     pub explanation: String,
     pub model: String,
     pub cost_usd: f64,
+    /// Up to three refinements Claude suggests asking next (shown as chips).
+    pub follow_ups: Vec<String>,
+}
+
+/// At most three short, distinct follow-ups.
+pub fn clean_follow_ups(raw: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for f in raw {
+        let t = f.trim().trim_end_matches('.').trim().to_string();
+        if t.is_empty() || t.chars().count() > 48 || out.iter().any(|o| o.eq_ignore_ascii_case(&t))
+        {
+            continue;
+        }
+        out.push(t);
+        if out.len() == 3 {
+            break;
+        }
+    }
+    out
 }
 
 /// List price per million tokens (input, output) for the models offered in Settings.
@@ -179,9 +220,10 @@ pub fn schema(allowed: &[ParamSpec]) -> Value {
                     "additionalProperties": false
                 }
             },
-            "explanation": {"type": "string"}
+            "explanation": {"type": "string"},
+            "followUps": {"type": "array", "items": {"type": "string"}}
         },
-        "required": ["changes", "explanation"],
+        "required": ["changes", "explanation", "followUps"],
         "additionalProperties": false
     })
 }
@@ -215,7 +257,12 @@ Leave other sliders alone.\n\
 - If the request isn't something these sliders can do (removing objects, replacing the sky, changing \
 the content), return no changes and say why in the explanation.\n\
 - The explanation is one short sentence (at most 120 characters) in British English, saying what you changed \
-and why, for example \"Warmed by 400 K and lifted the shadows; held the highlights so the sky doesn't brighten.\"";
+and why, for example \"Warmed by 400 K and lifted the shadows; held the highlights so the sky doesn't brighten.\"\n\
+- Offer up to three follow-ups: short refinements the photographer might ask next for this photo, each under 40 \
+characters and phrased as a request (\"Keep the floor neutral\", \"Deeper reds\"). Don't offer \"subtler\" or \"stronger\": \
+the app has those.\n\
+- In a conversation, every answer is the complete proposal measured from the current values in the slider table, \
+not a change on top of your previous answer: repeat earlier changes you still want.";
 
 fn slider_table(allowed: &[ParamSpec], req: &Request) -> String {
     let mut s = String::from("key | label | section | min | max | default | current\n");
@@ -243,19 +290,46 @@ pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
             }
         }));
     }
-    content.push(json!({
-        "type": "text",
-        "text": format!(
-            "Sliders (current values are this photo's):\n{}\nRequest: {}",
-            slider_table(&allowed, req),
-            req.prompt.trim()
-        )
-    }));
+    let table = format!(
+        "Sliders (current values are this photo's):\n{}",
+        slider_table(&allowed, req)
+    );
+    let first = req
+        .history
+        .first()
+        .map_or(req.prompt.trim(), |t| t.prompt.trim());
+    content.push(json!({"type": "text", "text": format!("{table}\nRequest: {first}")}));
+    let mut messages = Vec::new();
+    if req.history.is_empty() {
+        messages.push(json!({"role": "user", "content": content}));
+    } else {
+        // The image and table are the long, stable prefix: cache them for the follow-ups.
+        if let Some(last) = content.last_mut() {
+            last["cache_control"] = json!({"type": "ephemeral"});
+        }
+        messages.push(json!({"role": "user", "content": content}));
+        for (i, t) in req.history.iter().enumerate() {
+            let answer = json!({
+                "changes": t.changes.iter().map(|c| json!({"key": c.key, "value": c.to})).collect::<Vec<_>>(),
+                "explanation": t.explanation,
+                "followUps": []
+            });
+            messages.push(json!({"role": "assistant", "content": [{"type": "text", "text": answer.to_string()}]}));
+            let next = match req.history.get(i + 1) {
+                Some(n) => format!("Request: {}", n.prompt.trim()),
+                None => format!(
+                    "Follow-up: {}\nAnswer with the complete proposal from the current values in the table.",
+                    req.prompt.trim()
+                ),
+            };
+            messages.push(json!({"role": "user", "content": [{"type": "text", "text": next}]}));
+        }
+    }
     json!({
         "model": req.model,
         "max_tokens": 16000,
         "system": [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-        "messages": [{"role": "user", "content": content}],
+        "messages": messages,
         "output_config": {
             "effort": "low",
             "format": {"type": "json_schema", "schema": schema(&allowed)}
@@ -268,6 +342,8 @@ pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
 struct Answer {
     changes: Vec<RawChange>,
     explanation: String,
+    #[serde(default, rename = "followUps")]
+    follow_ups: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -330,6 +406,7 @@ pub fn parse(req: &Request, resp: &Value) -> Result<Proposal, AssistError> {
         explanation: a.explanation.trim().to_string(),
         cost_usd: cost(&model, &usage),
         model,
+        follow_ups: clean_follow_ups(a.follow_ups),
     })
 }
 
@@ -508,6 +585,7 @@ pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistErr
             explanation,
             cost_usd: cost(&model, &usage),
             model,
+            follow_ups: vec![],
         },
     })
 }
@@ -826,7 +904,72 @@ mod tests {
             as_shot_temperature: Some(5200.0),
             as_shot_tint: Some(4.0),
             model: DEFAULT_MODEL.into(),
+            history: vec![],
         }
+    }
+
+    #[test]
+    fn follow_ups_are_a_conversation_with_the_image_once() {
+        let mut r = req("a bit less");
+        r.history = vec![
+            Turn {
+                prompt: "warmer".into(),
+                explanation: "Warmed by 400 K.".into(),
+                changes: vec![TurnChange {
+                    key: "temperature".into(),
+                    to: 5600.0,
+                }],
+            },
+            Turn {
+                prompt: "lift the shadows too".into(),
+                explanation: "Kept the warmth, lifted the shadows.".into(),
+                changes: vec![
+                    TurnChange {
+                        key: "temperature".into(),
+                        to: 5600.0,
+                    },
+                    TurnChange {
+                        key: "shadows".into(),
+                        to: 30.0,
+                    },
+                ],
+            },
+        ];
+        let b = body(&r, Some(&[0xff, 0xd8, 0xff]));
+        let m = b["messages"].as_array().unwrap();
+        let roles: Vec<&str> = m.iter().map(|x| x["role"].as_str().unwrap()).collect();
+        assert_eq!(roles, ["user", "assistant", "user", "assistant", "user"]);
+        let images = b.to_string().matches("\"type\":\"image\"").count();
+        assert_eq!(images, 1, "the image is sent once");
+        assert_eq!(m[0]["content"][1]["cache_control"]["type"], "ephemeral");
+        assert!(m[0]["content"][1]["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("Request: warmer"));
+        assert!(m[1]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("\"value\":5600"));
+        assert_eq!(m[2]["content"][0]["text"], "Request: lift the shadows too");
+        assert!(m[4]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("Follow-up: a bit less"));
+    }
+
+    #[test]
+    fn follow_ups_are_parsed_and_capped() {
+        let r = req("warmer");
+        let answer = json!({"changes": [], "explanation": "ok",
+            "followUps": ["Keep the floor neutral.", "", "keep the floor neutral",
+                          "This one is far too long to fit on a chip in the inspector", "Deeper reds", "Softer", "Fifth"]});
+        let resp = json!({"model": "claude-opus-5-5", "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": answer.to_string()}], "usage": {}});
+        let p = parse(&r, &resp).unwrap();
+        assert_eq!(
+            p.follow_ups,
+            ["Keep the floor neutral", "Deeper reds", "Softer"]
+        );
     }
 
     #[test]
