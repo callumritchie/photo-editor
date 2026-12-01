@@ -3,7 +3,7 @@
 // produces an ordinary raster mask component, so the rest of the mask engine is unchanged.
 //
 // Models are downloaded on demand from Apple's Core ML conversions on Hugging Face (Apache-2.0), pinned
-// to a commit, compiled once and kept in ~/Library/Application Support/Fixer/Models. They run on the CPU
+// to a commit, compiled once and kept in ~/Library/Application Support/Fixtone/Models. They run on the CPU
 // and GPU: on the Neural Engine this SAM conversion took minutes to prepare and returned unusable scores
 // (measured 2026-11-30), while CPU+GPU encodes in about 5 s and decodes a click in about 0.4 s.
 
@@ -48,7 +48,7 @@ final class ModelStore: ObservableObject {
 
     nonisolated static var root: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Fixer/Models", isDirectory: true)
+            .appendingPathComponent("\(BrandMigration.newName)/Models", isDirectory: true)
     }
 
     nonisolated static func compiled(_ info: ModelInfo, _ package: String) -> URL {

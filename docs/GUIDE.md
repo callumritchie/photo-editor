@@ -1,4 +1,4 @@
-# Fixer guide
+# Fixtone guide
 
 The full reference for the Mac app and the `pe` command-line tool. For an overview, see the [README](../README.md).
 
@@ -10,7 +10,7 @@ open app/build/PhotoEditor.app    # library defaults to ~/Pictures/PhotoEditor L
 open --env PE_CATALOG=/path/Test.pecat app/build/PhotoEditor.app   # use another library
 ```
 
-Fixer has two modes, switched with the control at the top of the window or the keys **G** (Library) and **D** (Develop).
+Fixtone has two modes, switched with the control at the top of the window or the keys **G** (Library) and **D** (Develop).
 The title at the top left always shows where you are: the source and photo count in Library, and the photo and its position in Develop.
 
 ## Import
@@ -82,9 +82,9 @@ In the Presets section of the inspector:
 - **Preview and apply:** hover a preset to preview it on the photo, and click to apply it at an **Amount** from 0 to 200 %. The applied preset turns amber with a ✓, and its values land in the sliders and curves for fine-tuning.
 - **Manage** from its menu: edit (rename, folder, change groups, update from the current photo), move to a folder, duplicate, export and delete.
 - **Folders:** presets can sit in folders, which open and close in the list (the folder holding the applied preset stays open). Imported Adobe-style presets keep their group as the folder, and `.pepreset` files carry theirs.
-- **Import…** reads `.pepreset` files and Adobe-style `.xmp` presets. These are mapped onto Fixer's controls, so the look is similar rather than identical.
+- **Import…** reads `.pepreset` files and Adobe-style `.xmp` presets. These are mapped onto Fixtone's controls, so the look is similar rather than identical.
   - Carried over: tone, presence, colour mixer, black & white, colour grading, calibration, the point, region and red/green/blue curves, detail, effects, white balance and the lens-profile switch. Split toning becomes colour grading (shadow and highlight wheels).
-  - A standard profile (Adobe Standard, Adobe Color and similar) counts as Fixer's own rendering. Creative profiles, defringe, automatic fringe removal and a few others have no equivalent.
+  - A standard profile (Adobe Standard, Adobe Color and similar) counts as Fixtone's own rendering. Creative profiles, defringe, automatic fringe removal and a few others have no equivalent.
   - If anything was approximated, left out or could not be read, a summary lists each preset in plain words; otherwise a short toast confirms the import.
 - **Apply to many:** from the grid's right-click menu, or to every photo as it is imported (Import sheet).
 
@@ -121,7 +121,7 @@ In the Masks section of the inspector, which opens by itself when you select a m
 
 ## Assist (AI)
 
-AI in Fixer suggests; you decide. Its output is always slider values, masks, flags or groups you can see and undo, never new pixels.
+AI in Fixtone suggests; you decide. Its output is always slider values, masks, flags or groups you can see and undo, never new pixels.
 
 - **On this Mac (free):** background photo analysis (Apple Vision: faces and eyes, focus, aesthetic score, scene labels, text in the photo, horizon, a similarity fingerprint), culling help, Survey, similar shots, Match, masks, Straighten/Upright/crop suggestions and Auto (my style). Analysis pauses while you edit; the toolbar pill shows its progress (click it to pause). Turn it off or redo it in Settings › AI.
 - **With Claude (your own API key, pay as you go):** Describe an edit, the edit coach, and smart collections described in words. Add the key in **Settings › AI** (⌘,); it's kept in your Keychain. Each request shows its cost (about $0.02–0.05 on Opus 5.5; choose Sonnet or Haiku there to pay less), and the month's spend is shown in Settings. Only a 1024 px preview and the develop settings are sent, and only when you ask.
