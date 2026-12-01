@@ -5,8 +5,8 @@ import Foundation
 import Security
 
 enum ClaudeKey {
-    private static let service = "Fixer"
-    private static let account = "anthropic-api-key"
+    private static let service = BrandMigration.newName
+    static let account = "anthropic-api-key"
 
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

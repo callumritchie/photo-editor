@@ -20,7 +20,7 @@ extension NSCursor {
     }
 
     /// White-balance picker: an eyedropper whose tip (bottom left) is the sampled point.
-    static let fixerEyedropper: NSCursor = onPhoto(24, hotSpot: NSPoint(x: 3, y: 21)) { ctx in
+    static let fxEyedropper: NSCursor = onPhoto(24, hotSpot: NSPoint(x: 3, y: 21)) { ctx in
         ctx.move(to: CGPoint(x: 3, y: 21))
         ctx.addLine(to: CGPoint(x: 4, y: 17))
         ctx.addLine(to: CGPoint(x: 14, y: 7))
@@ -33,7 +33,7 @@ extension NSCursor {
     }
 
     /// Targeted adjustment: a ring with up and down arrows ("drag vertically"); the centre is the point.
-    static let fixerTarget: NSCursor = onPhoto(28, hotSpot: NSPoint(x: 14, y: 14)) { ctx in
+    static let fxTarget: NSCursor = onPhoto(28, hotSpot: NSPoint(x: 14, y: 14)) { ctx in
         ctx.strokeEllipse(in: CGRect(x: 9, y: 9, width: 10, height: 10))
         ctx.fillEllipse(in: CGRect(x: 12.75, y: 12.75, width: 2.5, height: 2.5))
         for (tip, base) in [(CGFloat(2), CGFloat(6)), (CGFloat(26), CGFloat(22))] {

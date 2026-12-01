@@ -17,7 +17,7 @@ struct GalleryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: FX.S.s6) {
                 HStack {
-                    Text("Fixer components").font(FX.T.display).foregroundStyle(FX.C.textPrimary)
+                    Text("Fixtone components").font(FX.T.display).foregroundStyle(FX.C.textPrimary)
                     Spacer()
                     Picker("Data", selection: $worst) {
                         Text("Demo").tag(false)

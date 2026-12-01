@@ -67,14 +67,14 @@ struct AISettingsView: View {
                     Text("\(ClaudeSpend.requests.formatted()) request\(ClaudeSpend.requests == 1 ? "" : "s"). Set a monthly limit in the Anthropic Console.")
                         .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 }
-                Text("When you use Ask or the edit coach, Fixer sends a 1024 px preview of the photo and its develop settings to Claude. It never sends file names, locations, faces or the rest of your catalogue. Nothing is sent until you ask.")
+                Text("When you use Ask or the edit coach, Fixtone sends a 1024 px preview of the photo and its develop settings to Claude. It never sends file names, locations, faces or the rest of your catalogue. Nothing is sent until you ask.")
                     .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("Claude") }
 
             Section {
                 ForEach(ModelStore.all) { m in ModelRow(info: m, store: models) }
-                Text("Models run on this Mac and are kept in ~/Library/Application Support/Fixer/Models. They come from Apple's Core ML conversions, pinned to a fixed version.")
+                Text("Models run on this Mac and are kept in ~/Library/Application Support/Fixtone/Models. They come from Apple's Core ML conversions, pinned to a fixed version.")
                     .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("On-device models") }
