@@ -2,7 +2,7 @@
 
 This is the brief for the three Stage 0 prototype boards (A: Assist core, B: Library, C: Develop and masks).
 
-The style is the Fixer Design System: dark Floating, glass over the flat `#161618` canvas, sentence-case labels, and the one-accent rule (safelight amber `#FF8A2B`). Token names below are the ones in `DesignSystem/Tokens.swift` (`FX.C`, `FX.M`, …).
+The style is the Fixtone Design System: dark Floating, glass over the flat `#161618` canvas, sentence-case labels, and the one-accent rule (safelight amber `#FF8A2B`). Token names below are the ones in `DesignSystem/Tokens.swift` (`FX.C`, `FX.M`, …).
 
 **Boundary:** AI output is always parameters, masks, metadata or rankings that the user can see, edit and undo. AI never produces new pixels.
 

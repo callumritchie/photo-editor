@@ -1,4 +1,4 @@
-# Fixer design rules
+# Fixtone design rules
 
 Read this before building or changing any UI in the Mac app. Every value named here lives in
 `app/Sources/PhotoEditor/DesignSystem/Tokens.swift` (mirrored in `docs/design/tokens.json`).
@@ -6,7 +6,7 @@ Read this before building or changing any UI in the Mac app. Every value named h
 
 ## Color
 
-- **Fixer's interface is dark only.** Keep `.preferredColorScheme(.dark)` on the window. Never add a light theme or light chrome surfaces.
+- **Fixtone's interface is dark only.** Keep `.preferredColorScheme(.dark)` on the window. Never add a light theme or light chrome surfaces.
   Why: "i like the darker mode".
   <!-- 2026-11-27: "some combination of a b and D - i like the darker mode"; earlier picked "Dark pro + one accent" -->
 
@@ -43,9 +43,18 @@ Read this before building or changing any UI in the Mac app. Every value named h
 
 ## Copy
 
-- **The product is called "Fixer"**, in Title Case in copy and in `CFBundleName`. Never "FIXER", "fixer" or "Photo Editor".
-  Why: the user chose the name.
-  <!-- 2026-11-27: picked "Fixer" from Emulsion / Argent / Albumen / Fixer -->
+- **The product is called "Fixtone"**, in Title Case in copy and in `CFBundleName`. Never "FixTone", "FIXTONE", "fixtone", the old name "Fixer", or "Photo Editor".
+  Why: the user renamed the app; "Fixposure", the first pick, is already a retouching business.
+  <!-- 2026-11-27: picked "Fixer" from Emulsion / Argent / Albumen / Fixer. 2026-12-01: renamed "Fixtone" -->
+
+## Brand
+
+- **The mark is the Safelight (R2): lit amber above the line, a three-step tone ramp below. Draw it with `BrandMark`; below 24 pt it switches to the small form (lit over latent grey).** The wordmark (L1) is "Fixt", the small mark as the o, "ne". Rules, clear space and the reveal are in [docs/design/brand/BRAND.md](docs/design/brand/BRAND.md).
+  Why: the user picked Direction A, mark R2 and logotype L1 from the brand artifact.
+  <!-- 2026-12-01: "yes, r2. l1, direction A" -->
+- **Brand motion happens once: the develop-in on the empty library.** The mark never animates anywhere else, including launch and mode switches.
+  Why: first-run is the only delight budget; everything else is used too often to animate.
+  <!-- 2026-12-01: plan approved -->
 
 ## On-photo tools
 

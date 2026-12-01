@@ -43,7 +43,7 @@ struct PresetImportSheet: View {
         VStack(alignment: .leading, spacing: FX.S.s3) {
             VStack(alignment: .leading, spacing: FX.S.s1) {
                 Text(result.title).font(FX.T.title).foregroundStyle(FX.C.textPrimary)
-                Text("Fixer renders in its own way, so imported presets look similar rather than identical.")
+                Text("Fixtone renders in its own way, so imported presets look similar rather than identical.")
                     .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -82,6 +82,6 @@ open -n -W --env PE_CATALOG="$LIB" --env PE_WINDOW_SIZE=1280x800 --env PE_START_
 swift scripts/make-gif.swift "$OUT/develop-drag.gif" 900 0.09 "$WORK"/frames/frame_*.png
 
 echo "wordmarks:"
-swift scripts/render-icon.swift docs/design/brand/fixer-wordmark-on-dark.svg "$OUT/wordmark-dark.png" 696 192 >/dev/null
-swift scripts/render-icon.swift docs/design/brand/fixer-wordmark-on-light.svg "$OUT/wordmark-light.png" 696 192 >/dev/null
+swift scripts/render-icon.swift docs/design/brand/fixtone-wordmark-on-dark.svg "$OUT/wordmark-dark.png" 474 192 >/dev/null
+swift scripts/render-icon.swift docs/design/brand/fixtone-wordmark-on-light.svg "$OUT/wordmark-light.png" 474 192 >/dev/null
 echo "  $OUT/wordmark-dark.png, $OUT/wordmark-light.png"
