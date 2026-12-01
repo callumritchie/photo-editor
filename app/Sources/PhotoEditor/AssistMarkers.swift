@@ -65,6 +65,10 @@ struct AssistMarkersOverlay: View {
     @ObservedObject var live: MarkerState
     @ObservedObject var compare: CompareState
     let clippingOn: Bool
+    /// Fractions of the photo to keep markers off (the selection's label).
+    var avoid: CGRect? = nil
+    /// Keep markers clear of the compare labels along the bottom edge.
+    var bottomBand: CGFloat = 0
     let toggleClipping: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -101,7 +105,12 @@ struct AssistMarkersOverlay: View {
             } }
             for i in pts.indices {
                 pts[i].x = min(max(pts[i].x, 16), size.width - 16)
-                pts[i].y = min(max(pts[i].y, 16), size.height - 16)
+                pts[i].y = min(max(pts[i].y, 16), size.height - 16 - bottomBand)
+                if let a = avoid {
+                    // Where the selection's label is drawn (above the box, or at the top edge).
+                    let r = CGRect(x: a.minX * size.width, y: max(0, a.minY * size.height - 24), width: 120, height: 20).insetBy(dx: -14, dy: -14)
+                    if r.contains(pts[i]) { pts[i].y = r.maxY + 2 }
+                }
             }
         }
         return pts

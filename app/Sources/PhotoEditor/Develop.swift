@@ -416,7 +416,10 @@ struct DevelopPanel: View {
             }
             LiveHistogram(live: model.onPhoto, image: model.image, exif: exif, clipping: $model.showClipping)
             if !model.cropping { onPhotoBar.padding(.bottom, 4) }
+            // The sliders scroll and give way last-in-line, so nothing above them (or Apply below) is pushed
+            // past the window; the Assist area keeps within its own share (AskField).
             sectionsScroll.environment(\.sliderProposals, model.sliderProposals)
+                .layoutPriority(-1)
             if model.assist.phase == .result { AssistBar(model: model) }
         }
         // Suggestions open the sections they touch (instantly: sections never animate open).
@@ -432,6 +435,7 @@ struct DevelopPanel: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if !model.cropping { AlsoChangesList(model: model) }
                     header
                     if model.cropping { cropTool } else { sections }
                 }
