@@ -507,6 +507,11 @@ struct LoupeImage: View {
                                 // On-photo tools; with no tool it only tracks hover and lets clicks through.
                                 OnPhotoOverlay(model: model, image: shown)
                             }
+                            if model.compare == .split && !model.maskEditing && !model.cropping, let before = model.beforeImage {
+                                let labels = model.compareLabels
+                                CompareSplitOverlay(live: model.compareLive, before: before,
+                                                    beforeLabel: labels.before, afterLabel: labels.after)
+                            }
                             if model.cropping && model.image != nil {
                                 CropOverlay(
                                     rect: Binding(get: { model.settings.crop },
@@ -516,6 +521,7 @@ struct LoupeImage: View {
                                     onCommit: { model.commit(label: "Crop") })
                             }
                         }
+                        .overlay(alignment: .top) { if model.compare == .original { OriginalPill() } }
                         .padding(16).padding(.bottom, 36)
                 } else {
                     ProgressView()
@@ -528,6 +534,7 @@ struct LoupeImage: View {
                 Spacer(minLength: 8)
                 if currentRating > 0 { RatingView(rating: currentRating) }
                 if model.zoomed { Text("1:1").font(FX.T.micro).foregroundStyle(FX.C.accent) }
+                if model.image != nil && !model.cropping && !model.maskEditing { CompareControl(model: model) }
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
                         .font(FX.T.value).foregroundStyle(FX.C.textTertiary)
@@ -562,6 +569,9 @@ struct LoupeImage: View {
         .onKeyPress("t") { toolKey { model.setTool(.targeted) } }
         .onKeyPress("j") { toolKey { model.showClipping.toggle() } }
         .onKeyPress("z") { model.setZoom(!model.zoomed); return .handled }
+        // Compare: \ shows the original, Y splits before and after.
+        .onKeyPress("\\") { toolKey { model.toggleOriginal() } }
+        .onKeyPress("y") { toolKey { model.toggleSplit() } }
         .onKeyPress(.leftArrow) { state.move(by: -1); return .handled }
         .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
         .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
@@ -587,6 +597,7 @@ struct LoupeImage: View {
                 fallback = await Task.detached { Core.quickImage(path: path, orientation: o, longEdge: 2560) }.value ?? fallback
             }
             await model.load()
+            model.applyCompareEnvIfRequested()
             model.perfDragIfRequested()
             model.loadAssistFixtureIfRequested()
             if ProcessInfo.processInfo.environment["PE_START_STYLE"] != nil { model.autoMyStyle() }

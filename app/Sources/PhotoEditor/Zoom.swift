@@ -80,6 +80,7 @@ extension DevelopModel {
     func setZoom(_ on: Bool, at: CGPoint? = nil) {
         if let at { zoomCenter = at }
         zoomed = on
+        if on && compare == .split { compare = .off }  // the halves would not line up at 1:1
         if on {
             zoomImage = nil
             requestZoomRender()

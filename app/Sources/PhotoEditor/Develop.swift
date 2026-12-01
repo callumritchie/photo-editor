@@ -8,7 +8,10 @@ final class DevelopModel: ObservableObject {
     let core: Core
     private let onCommitted: (Int64) -> Void
 
-    @Published var settings = DevelopSettings()
+    @Published var settings = DevelopSettings() {
+        // Showing the original is a look, not a mode: any edit goes back to the photo you're editing.
+        didSet { if compare == .original, settings != oldValue { compare = .off } }
+    }
     @Published private(set) var state: DevelopState?
     @Published private(set) var image: NSImage?
     @Published private(set) var loading = true
@@ -56,7 +59,7 @@ final class DevelopModel: ObservableObject {
         guard zoomed, let preview else { return }
         if zoomRendering { zoomPending = true; return }
         zoomRendering = true
-        let s = settings
+        let s = compare == .original ? DevelopSettings() : settings
         let vp = viewport
         let centre = zoomCenter
         Task {
@@ -108,9 +111,22 @@ final class DevelopModel: ObservableObject {
     /// Settings shown instead of the photo's own while hovering a preset.
     private var presetPreview: DevelopSettings?
     /// Describe-an-edit request and suggestions (Assist.swift).
-    @Published var assist = AssistState()
+    @Published var assist = AssistState() {
+        didSet { if (assist.phase == .result) != (oldValue.phase == .result) { syncAssistCompare(showing: assist.phase == .result) } }
+    }
     /// The photo previewed with the accepted suggestions while they are showing.
     var assistPreview: DevelopSettings? { didSet { requestRender() } }
+
+    // Compare (Compare.swift).
+    @Published var compare: CompareMode = .off {
+        didSet { if compare != oldValue { requestRender(); if zoomed { requestZoomRender() } } }
+    }
+    let compareLive = CompareState()
+    /// Left of the divider in Split; rendered only when its settings change.
+    @Published private(set) var beforeImage: NSImage?
+    private var beforeRendered: DevelopSettings?
+    /// The compare mode to return to when suggestions are applied or discarded.
+    var compareBeforeAssist: CompareMode?
     /// The preset applied by the latest history step made here (marked in the list); cleared by any other edit.
     @Published private(set) var appliedPreset: Int64?
     /// A just-applied preset is not previewed again until the pointer leaves its row: a preview on top of
@@ -225,16 +241,21 @@ final class DevelopModel: ObservableObject {
         guard let preview else { return }
         if rendering { pending = true; return }
         rendering = true
-        var s = assistPreview ?? presetPreview ?? settings
+        var s = compare == .original ? DevelopSettings() : (assistPreview ?? presetPreview ?? settings)
         if cropping { s.crop = .full }
         let overlayIndex = (maskEditing && showOverlay) ? selectedMask : nil
+        // The before image renders only when its own settings change (not on every slider tick).
+        let before: DevelopSettings? = compare == .split && !cropping && !maskEditing ? beforeSettings : nil
+        let renderBefore = before.map { $0 != beforeRendered || beforeImage == nil } ?? false
         Task {
             let t0 = Date()
-            let (img, overlay) = await Task.detached(priority: .userInitiated) {
-                (preview.render(s), overlayIndex.flatMap { preview.maskOverlay(s, index: $0) })
+            let (img, overlay, beforeImg) = await Task.detached(priority: .userInitiated) {
+                (preview.render(s), overlayIndex.flatMap { preview.maskOverlay(s, index: $0) },
+                 renderBefore ? before.flatMap { preview.render($0) } : nil)
             }.value
             lastRenderMs = Int(Date().timeIntervalSince(t0) * 1000)
             if let img { image = img; if !zoomed { requestAnalysis() } }
+            if let beforeImg { beforeImage = beforeImg; beforeRendered = before }
             maskOverlay = overlay
             if zoomed { requestZoomRender() }
             rendering = false
