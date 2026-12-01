@@ -114,6 +114,7 @@ final class DevelopModel: ObservableObject {
     @Published var assist = AssistState() {
         didSet {
             if (assist.phase == .result) != (oldValue.phase == .result) { syncAssistCompare(showing: assist.phase == .result) }
+            if assist.phase == .result && oldValue.phase != .result { selectionLive.popoverOpen = false }
             if assist.generation != oldValue.generation { markerLive.open = nil; markerLive.hovered = nil; markerLive.visible = true }
         }
     }
@@ -127,6 +128,9 @@ final class DevelopModel: ObservableObject {
     let compareLive = CompareState()
     /// Markers on the photo for Assist answers (AssistMarkers.swift).
     let markerLive = MarkerState()
+    /// Part of the photo selected to ask about (AssistSelection.swift).
+    @Published var selection: AssistSelection?
+    let selectionLive = SelectionLive()
     /// Left of the divider in Split; rendered only when its settings change.
     @Published private(set) var beforeImage: NSImage?
     private var beforeRendered: DevelopSettings?
