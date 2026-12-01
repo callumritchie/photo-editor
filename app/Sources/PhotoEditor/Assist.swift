@@ -118,6 +118,15 @@ final class MarkerState: ObservableObject {
 }
 
 private struct MarkerLiveKey: EnvironmentKey { static let defaultValue: MarkerState? = nil }
+private struct InspectorHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 800 }
+
+extension EnvironmentValues {
+    /// The inspector panel's height, so the Ask area can keep within its share of it.
+    var inspectorHeight: CGFloat {
+        get { self[InspectorHeightKey.self] }
+        set { self[InspectorHeightKey.self] = newValue }
+    }
+}
 
 private struct SectionNotesKey: EnvironmentKey { static let defaultValue: [SectionNote] = [] }
 private struct ShowEvidenceKey: EnvironmentKey { static let defaultValue: () -> Void = {} }
@@ -485,7 +494,16 @@ extension DevelopModel {
         guard let p = try? JSONDecoder().decode(AssistProposal.self, from: data) else { return }
         assist.prompt = env["PE_START_ASSIST"] ?? "warmer, lift the shadows"
         assist.proposal = p
-        assist.turns = [AssistTurn(prompt: assist.prompt, explanation: p.explanation, changes: p.changes)]
+        assist.turns = [AssistTurn(prompt: assist.prompt, explanation: p.explanation, changes: p.changes, selection: selection?.label)]
+        // PE_ASSIST_TURNS=n: n earlier requests in the thread (worst-case snapshots).
+        if let n = Int(env["PE_ASSIST_TURNS"] ?? ""), n > 1 {
+            let earlier = (1..<n).map { i in
+                AssistTurn(prompt: i % 2 == 0 ? "Less" : "Can you make the pig on the left look like it was lit by a low warm window light from outside the frame",
+                           explanation: i % 2 == 0 ? "Eased everything back by about a quarter." : "Warmed the left side through Temperature and lifted its shadows; a real directional light needs a mask, so select the pig and ask again.",
+                           changes: [])
+            }
+            assist.turns = earlier + assist.turns
+        }
         assist.phase = .result
         updateAssistPreview()
         // PE_ASSIST_FIXTURE2=<proposal.json> + PE_ASSIST_FOLLOWUP="a bit less": a follow-up answered from a
@@ -552,6 +570,9 @@ struct AskField: View {
     @FocusState.Binding var focused: Bool
     @State private var text = ""
     @State private var expanded = false
+    /// The thread's natural height, so it takes only what it needs up to 180 pt and then scrolls.
+    @State private var threadHeight: CGFloat = 0
+    @Environment(\.inspectorHeight) private var inspectorHeight
 
     private var thinking: Bool { model.assist.phase == .thinking || model.assist.refining }
     private var result: Bool { model.assist.phase == .result }
@@ -603,6 +624,9 @@ struct AskField: View {
                 refinements
             }
         }
+        // At most about a third of the inspector: the thread gives way first, so Apply and the sliders
+        // always stay on the panel however long the conversation gets.
+        .frame(maxHeight: max(180, inspectorHeight * 0.4), alignment: .top)
         .onChange(of: model.assist.phase, initial: true) { _, phase in
             // What you asked moves into the thread once it is answered; the field is free for a follow-up.
             if phase != .thinking { text = "" }
@@ -668,37 +692,47 @@ struct AskField: View {
                         .opacity(i == turns.count - 1 ? 1 : 0.7)
                     }
                 }
+                .background(GeometryReader { g in Color.clear.preference(key: ThreadHeightKey.self, value: g.size.height) })
             }
-            .frame(maxHeight: 180)
-            .fixedSize(horizontal: false, vertical: true)
+            // Never taller than 180 pt, so a long thread can't push the inspector past the window.
+            // Shrinks first (to 44 pt) when the inspector is short; the sliders keep their room.
+            .frame(minHeight: min(max(threadHeight, 1), 44), maxHeight: min(max(threadHeight, 1), 180))
+            .defaultScrollAnchor(.bottom)
+            .onPreferenceChange(ThreadHeightKey.self) { threadHeight = $0 }
         }
         .padding(.horizontal, 4)
     }
 
-    /// Subtler / Stronger and Amount (local, instant) and Claude's follow-ups (a request each).
+    /// Subtler / Stronger and Amount (local, instant) on one row; Claude's follow-ups (a request each) under.
     private var refinements: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ChipFlow {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
                 PromptChip("Subtler", local: true) { model.setAssistAmount(model.assist.amount - 0.25) }
                     .help("Scale the suggestions down. No request.")
                 PromptChip("Stronger", local: true) { model.setAssistAmount(model.assist.amount + 0.25) }
                     .help("Scale the suggestions up. No request.")
-                ForEach(model.assist.proposal?.followUps ?? [], id: \.self) { c in PromptChip(c) { send(c) } }
-            }
-            HStack(spacing: 10) {
-                Text("Amount").font(FX.T.caption).foregroundStyle(FX.C.textSecondary).frame(width: 52, alignment: .leading)
                 Slider(value: Binding(get: { model.assist.amount }, set: { model.setAssistAmount(($0 * 20).rounded() / 20) }), in: 0...1.5)
                     .controlSize(.mini)
+                    .help("Amount of the suggestions (0–150%)")
                     .accessibilityLabel("Amount of the suggestions")
                     .accessibilityValue("\(Int((model.assist.amount * 100).rounded())) percent")
                 Text("\(Int((model.assist.amount * 100).rounded()))%")
                     .font(FX.T.value)
                     .foregroundStyle(model.assist.amount == 1 ? FX.C.textTertiary : FX.C.textPrimary)
-                    .frame(width: 40, alignment: .trailing)
+                    .frame(width: 38, alignment: .trailing)
             }
-            .padding(.horizontal, 4)
+            if let f = model.assist.proposal?.followUps, !f.isEmpty {
+                ChipFlow {
+                    ForEach(f, id: \.self) { c in PromptChip(c) { send(c) } }
+                }
+            }
         }
     }
+}
+
+private struct ThreadHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// A prompt suggestion. Local ones (Subtler, Stronger) are outlined: they change nothing on Claude's side.
@@ -766,6 +800,37 @@ struct ChipFlow: Layout {
     }
 }
 
+/// Suggestions with no slider in view (a mask on the selection, a mask around it, a crop), each with its
+/// own tick. At the top of the scrolling sections, so a long list never pushes Apply off the panel.
+struct AlsoChangesList: View {
+    @ObservedObject var model: DevelopModel
+
+    var body: some View {
+        let extras = model.extraSuggestions
+        if model.assist.phase == .result && !extras.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Also changes").font(FX.T.section).foregroundStyle(FX.C.textPrimary)
+                ForEach(extras) { x in
+                    let isOn = !model.assist.off.contains(x.id)
+                    HStack(alignment: .top, spacing: 8) {
+                        // Two lines at most (a mask can list fifteen changes); the full list on hover.
+                        Text(x.text).font(FX.T.caption).foregroundStyle(isOn ? FX.C.textPrimary : FX.C.textTertiary)
+                            .lineLimit(2).truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .help(x.text)
+                        Toggle(isOn: Binding(get: { isOn }, set: { _ in model.toggleSuggestion(x.id) })) { EmptyView() }
+                            .toggleStyle(.checkbox).labelsHidden()
+                            .accessibilityLabel("Use: \(x.text)")
+                    }
+                }
+            }
+            .padding(.horizontal, FX.S.s3 + 2).padding(.vertical, FX.S.s3)
+            .background(RoundedRectangle(cornerRadius: FX.R.sm).fill(FX.C.accentSubtle.opacity(0.5)))
+            .padding(.horizontal, FX.S.s2).padding(.top, FX.S.s2)
+        }
+    }
+}
+
 /// The sticky bar at the bottom of the inspector while suggestions are showing.
 struct AssistBar: View {
     @ObservedObject var model: DevelopModel
@@ -776,23 +841,7 @@ struct AssistBar: View {
         let total = (model.assist.proposal?.changes.count ?? 0) + extras.count
         let on = model.assist.accepted.count + extras.filter { !model.assist.off.contains($0.id) }.count
         VStack(spacing: 8) {
-            if !extras.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Also changes").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
-                    ForEach(extras) { x in
-                        let isOn = !model.assist.off.contains(x.id)
-                        HStack(alignment: .top, spacing: 8) {
-                            Text(x.text).font(FX.T.caption).foregroundStyle(isOn ? FX.C.textPrimary : FX.C.textTertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Toggle(isOn: Binding(get: { isOn }, set: { _ in model.toggleSuggestion(x.id) })) { EmptyView() }
-                                .toggleStyle(.checkbox).labelsHidden()
-                                .accessibilityLabel("Use: \(x.text)")
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+
             HStack {
                 Text("\(on) of \(total) suggestion\(total == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 Spacer()

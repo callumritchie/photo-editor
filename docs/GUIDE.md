@@ -211,6 +211,7 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_ASSIST_FIXTURE2=<json>` + `PE_ASSIST_FOLLOWUP=<text>` (+ `PE_ASSIST_AMOUNT=0.5`) | After `PE_ASSIST_FIXTURE`, answer a follow-up from a second saved answer, and set Amount. |
 | `PE_MARKER_OPEN=n` | With `PE_ASSIST_FIXTURE`, open marker n's note. |
 | `PE_ASSIST_SELECT=l,t,r,b` (+ `PE_ASSIST_SELECT_PLAIN=1`) | Start with that part of the photo selected (fractions of the shown photo), snapped to the object unless plain. |
+| `PE_ASSIST_TURNS=n` | With `PE_ASSIST_FIXTURE`, start with n earlier requests in the thread (worst-case checks; fixtures `worst-r6.json`, `worst-focus-r6.json`). |
 | `PE_START_STYLE`, `PE_SHOW_SETTINGS`, `PE_NEW_SMART`, `PE_SHOW_MATCH=<n>` | Run Auto (my style), or open Settings › AI, a new smart collection or Match for the first n photos. |
 | `PE_DOWNLOAD_MODELS`, `PE_OBJECT_POINTS=x,y;…` | Download the on-device models; simulate clicks for Select Object. |
 | `PE_REDUCE_TRANSPARENCY`, `PE_INCREASE_CONTRAST` | Stand in for those system accessibility settings, to check the solid-panel and strong-edge fallbacks. |

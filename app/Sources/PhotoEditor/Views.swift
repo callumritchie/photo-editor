@@ -448,6 +448,7 @@ func labelColor(_ l: String) -> Color {
 
 struct LoupeView: View {
     @EnvironmentObject var state: AppState
+    @State private var height: CGFloat = 800
 
     var body: some View {
         if let model = state.developSession() {
@@ -459,6 +460,7 @@ struct LoupeView: View {
                     .padding(.trailing, FX.S.inspectorWidth + inset * 2)
                     .padding(.bottom, FX.S.dockHeight + inset * 2)
                 DevelopPanel(model: model)
+                    .environment(\.inspectorHeight, height - FX.S.panelInset * 2)
                     .frame(width: FX.S.inspectorWidth)
                     .fxPanel()
                     .padding(inset)
@@ -469,6 +471,9 @@ struct LoupeView: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .id(model.item.id)
+            .background(GeometryReader { g in
+                Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { _, h in height = h }
+            })
         }
     }
 }
@@ -530,7 +535,8 @@ struct LoupeImage: View {
                             if model.compare != .original && !model.maskEditing && !model.cropping && model.image != nil {
                                 AssistSelectionOverlay(model: model, live: model.selectionLive)
                                 AssistMarkersOverlay(markers: model.assistMarkers, live: model.markerLive, compare: model.compareLive,
-                                                     clippingOn: model.showClipping) { model.showClipping.toggle() }
+                                                     clippingOn: model.showClipping, avoid: model.selection?.viewBox,
+                                                     bottomBand: model.compare == .split ? 30 : 0) { model.showClipping.toggle() }
                             }
                             if model.cropping && model.image != nil {
                                 CropOverlay(
