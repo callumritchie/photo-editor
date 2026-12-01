@@ -12,7 +12,7 @@
 //! follows the API reference current in November 2026.
 
 use base64::Engine;
-use pe_develop::{params, temperature_spec, tint_spec, Group, ParamSpec};
+use pe_develop::{mask_params, params, temperature_spec, tint_spec, Group, ParamSpec};
 use pe_pipeline::settings::{Treatment, WhiteBalance};
 use pe_pipeline::Settings;
 use serde::{Deserialize, Serialize};
@@ -76,6 +76,53 @@ pub struct Request {
     /// "a bit less" knows what it refers to; the image and slider table are sent once, at the start.
     #[serde(default)]
     pub history: Vec<Turn>,
+    /// Part of the photo the photographer selected to ask about (Assist v2): Claude may then also
+    /// propose a mask on it, a mask on everything else, and a crop.
+    #[serde(default)]
+    pub selection: Option<Selection>,
+}
+
+/// A rectangle in fractions of the preview as sent (the displayed, cropped frame), from the top-left.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+}
+
+impl Rect {
+    fn width(&self) -> f32 {
+        self.right - self.left
+    }
+    fn height(&self) -> f32 {
+        self.bottom - self.top
+    }
+    fn centre(&self) -> (f32, f32) {
+        (
+            (self.left + self.right) / 2.0,
+            (self.top + self.bottom) / 2.0,
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Selection {
+    /// The selection's bounds (it may be an object's outline inside them).
+    #[serde(rename = "box")]
+    pub bounds: Rect,
+    /// What it is ("Object", "Face", "Box"), for the prompt.
+    #[serde(default)]
+    pub label: String,
+}
+
+/// A suggested local adjustment for a mask on the selection (or on the rest of the photo).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalChange {
+    pub key: String,
+    pub label: String,
+    pub to: f32,
 }
 
 /// An earlier request in the thread and the proposal it ended with.
@@ -135,6 +182,11 @@ pub struct Proposal {
     pub follow_ups: Vec<String>,
     /// Up to three places on the photo where the change shows most (numbered markers).
     pub notes: Vec<Note>,
+    /// With a selection: a new mask on it, a mask on everything else, and a crop (fractions of the
+    /// preview as sent; the app composes it with the photo's crop).
+    pub local: Vec<LocalChange>,
+    pub inverse: Vec<LocalChange>,
+    pub crop: Option<Rect>,
 }
 
 /// A place on the photo, in fractions of the preview as sent (the displayed, cropped frame), from the
@@ -251,6 +303,44 @@ pub fn allowed(settings: &Settings) -> Vec<ParamSpec> {
     v
 }
 
+/// JSON schema for the answer, with the selection fields when there is a selection.
+fn schema_for(allowed: &[ParamSpec], selection: bool) -> Value {
+    let mut s = schema(allowed);
+    if selection {
+        let local: Vec<String> = mask_params().into_iter().map(|p| p.key).collect();
+        let list = json!({"type": "array", "items": {"type": "object",
+            "properties": {"key": {"type": "string", "enum": local}, "value": {"type": "number"}},
+            "required": ["key", "value"], "additionalProperties": false}});
+        s["properties"]["local"] = list.clone();
+        s["properties"]["inverse"] = list;
+        s["properties"]["crop"] = json!({"type": "object", "properties": {
+            "use": {"type": "boolean"}, "left": {"type": "number"}, "top": {"type": "number"},
+            "right": {"type": "number"}, "bottom": {"type": "number"}},
+            "required": ["use", "left", "top", "right", "bottom"], "additionalProperties": false});
+        if let Some(r) = s["required"].as_array_mut() {
+            r.extend(["local", "inverse", "crop"].map(Value::from));
+        }
+    }
+    s
+}
+
+const SELECTION_RULES: &str = "The photographer selected part of the photo (outlined in amber in the preview) \
+and the request is about it. Sliders in the table change the whole photo; for the selection use local (a new mask \
+on it) and for everything else use inverse (a mask on the rest). Prefer local and inverse to the global sliders \
+for this request, and leave global sliders alone unless the request is about the whole photo. To reframe, set \
+crop.use to true and give the new crop as fractions of the preview from its top-left; keep the preview's shape \
+(a crop with equal width and height fractions) unless another aspect is asked for. Otherwise crop.use is false.";
+
+fn local_table() -> String {
+    let mut t = String::from(
+        "Local sliders for local and inverse (0 is no change): key | label | min | max\n",
+    );
+    for p in mask_params() {
+        t += &format!("{} | {} | {} | {}\n", p.key, p.label, p.min, p.max);
+    }
+    t
+}
+
 /// JSON schema for the answer. Ranges can't go in the schema (unsupported), so they are in the
 /// prompt and enforced in [`check`].
 pub fn schema(allowed: &[ParamSpec]) -> Value {
@@ -357,7 +447,17 @@ pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
         .history
         .first()
         .map_or(req.prompt.trim(), |t| t.prompt.trim());
-    content.push(json!({"type": "text", "text": format!("{table}\nRequest: {first}")}));
+    let selection = req.selection.as_ref().map_or(String::new(), |s| {
+        let b = &s.bounds;
+        format!(
+            "\n{}\n{}Selection: {}, inside the box left {:.2}, top {:.2}, right {:.2}, bottom {:.2}.\n",
+            SELECTION_RULES,
+            local_table(),
+            if s.label.is_empty() { "an area" } else { &s.label },
+            b.left, b.top, b.right, b.bottom
+        )
+    });
+    content.push(json!({"type": "text", "text": format!("{table}{selection}\nRequest: {first}")}));
     let mut messages = Vec::new();
     if req.history.is_empty() {
         messages.push(json!({"role": "user", "content": content}));
@@ -372,7 +472,10 @@ pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
                 "changes": t.changes.iter().map(|c| json!({"key": c.key, "value": c.to})).collect::<Vec<_>>(),
                 "explanation": t.explanation,
                 "followUps": [],
-                "notes": []
+                "notes": [],
+                "local": [],
+                "inverse": [],
+                "crop": {"use": false, "left": 0, "top": 0, "right": 1, "bottom": 1}
             });
             messages.push(json!({"role": "assistant", "content": [{"type": "text", "text": answer.to_string()}]}));
             let next = match req.history.get(i + 1) {
@@ -392,7 +495,7 @@ pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
         "messages": messages,
         "output_config": {
             "effort": "low",
-            "format": {"type": "json_schema", "schema": schema(&allowed)}
+            "format": {"type": "json_schema", "schema": schema_for(&allowed, req.selection.is_some())}
         },
         "fallbacks": "default"
     })
@@ -406,6 +509,94 @@ struct Answer {
     follow_ups: Vec<String>,
     #[serde(default)]
     notes: Vec<Note>,
+    #[serde(default)]
+    local: Vec<RawChange>,
+    #[serde(default)]
+    inverse: Vec<RawChange>,
+    #[serde(default)]
+    crop: Option<RawCrop>,
+}
+
+#[derive(Deserialize)]
+struct RawCrop {
+    #[serde(rename = "use")]
+    on: bool,
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+}
+
+/// Local changes: known mask keys only, clamped, no-ops dropped, last value wins, in panel order.
+pub fn check_local(changes: &[(String, f32)]) -> Vec<LocalChange> {
+    let mut out = Vec::new();
+    for p in mask_params() {
+        let Some(&(_, v)) = changes.iter().rev().find(|(k, _)| *k == p.key) else {
+            continue;
+        };
+        let step = if p.step > 0.0 { p.step } else { 0.01 };
+        if !v.is_finite() || v.abs() < step / 2.0 {
+            continue;
+        }
+        out.push(LocalChange {
+            key: p.key.clone(),
+            label: p.label.clone(),
+            to: v.clamp(p.min, p.max),
+        });
+    }
+    out
+}
+
+/// A crop inside the preview, at least a fifth of it each way. Unless the request names a shape it keeps
+/// the preview's (equal width and height fractions); asked to centre, it is centred on the selection.
+pub fn check_crop(req: &Request, left: f32, top: f32, right: f32, bottom: f32) -> Option<Rect> {
+    if ![left, top, right, bottom].iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let p = req.prompt.to_lowercase();
+    let names_shape = [
+        "square",
+        "1:1",
+        "4:5",
+        "5:4",
+        "3:2",
+        "2:3",
+        "16:9",
+        "9:16",
+        "portrait",
+        "landscape",
+        "aspect",
+        "panoram",
+    ]
+    .iter()
+    .any(|w| p.contains(w));
+    let centre = ["centre", "center", "middle"].iter().any(|w| p.contains(w));
+    let r = Rect {
+        left: left.min(right).clamp(0.0, 1.0),
+        top: top.min(bottom).clamp(0.0, 1.0),
+        right: right.max(left).clamp(0.0, 1.0),
+        bottom: bottom.max(top).clamp(0.0, 1.0),
+    };
+    let (mut cx, mut cy) = r.centre();
+    if centre {
+        if let Some(s) = &req.selection {
+            (cx, cy) = s.bounds.centre();
+        }
+    }
+    let (mut w, mut h) = (r.width().max(0.2), r.height().max(0.2));
+    if !names_shape {
+        let side = w.max(h).min(1.0);
+        (w, h) = (side, side);
+    }
+    // Centred where asked, then moved (not shrunk) back inside the photo.
+    let l = (cx - w / 2.0).clamp(0.0, 1.0 - w);
+    let t = (cy - h / 2.0).clamp(0.0, 1.0 - h);
+    (w < 0.98 || h < 0.98).then_some(Rect {
+        left: l,
+        top: t,
+        right: l + w,
+        bottom: t + h,
+    })
 }
 
 #[derive(Deserialize)]
@@ -470,6 +661,30 @@ pub fn parse(req: &Request, resp: &Value) -> Result<Proposal, AssistError> {
         model,
         follow_ups: clean_follow_ups(a.follow_ups),
         notes: clean_notes(a.notes),
+        local: if req.selection.is_some() {
+            check_local(
+                &a.local
+                    .into_iter()
+                    .map(|c| (c.key, c.value))
+                    .collect::<Vec<_>>(),
+            )
+        } else {
+            vec![]
+        },
+        inverse: if req.selection.is_some() {
+            check_local(
+                &a.inverse
+                    .into_iter()
+                    .map(|c| (c.key, c.value))
+                    .collect::<Vec<_>>(),
+            )
+        } else {
+            vec![]
+        },
+        crop: a
+            .crop
+            .filter(|c| c.on && req.selection.is_some())
+            .and_then(|c| check_crop(req, c.left, c.top, c.right, c.bottom)),
     })
 }
 
@@ -679,6 +894,9 @@ pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistErr
             model,
             follow_ups: vec![],
             notes: vec![],
+            local: vec![],
+            inverse: vec![],
+            crop: None,
         },
     })
 }
@@ -1013,7 +1231,114 @@ mod tests {
             as_shot_tint: Some(4.0),
             model: DEFAULT_MODEL.into(),
             history: vec![],
+            selection: None,
         }
+    }
+
+    fn selected(prompt: &str) -> Request {
+        let mut r = req(prompt);
+        r.selection = Some(Selection {
+            bounds: Rect {
+                left: 0.2,
+                top: 0.2,
+                right: 0.6,
+                bottom: 0.7,
+            },
+            label: "Object".into(),
+        });
+        r
+    }
+
+    #[test]
+    fn a_selection_adds_local_fields_and_rules() {
+        let b = body(&selected("make this the focus"), None);
+        let schema = &b["output_config"]["format"]["schema"];
+        assert!(schema["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "local"));
+        assert!(
+            schema["properties"]["local"]["items"]["properties"]["key"]["enum"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == "clarity")
+        );
+        let text = b["messages"][0]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("Selection: Object, inside the box left 0.20"));
+        assert!(text.ends_with("Request: make this the focus"));
+        let plain = body(&req("warmer"), None);
+        assert!(plain["output_config"]["format"]["schema"]["properties"]
+            .get("local")
+            .is_none());
+    }
+
+    #[test]
+    fn local_changes_and_crop_are_checked() {
+        let r = selected("make this the focus");
+        let answer = json!({"changes": [], "explanation": "ok", "followUps": [], "notes": [],
+            "local": [{"key": "exposure", "value": 9.0}, {"key": "clarity", "value": 12}, {"key": "bogus", "value": 3}, {"key": "contrast", "value": 0}],
+            "inverse": [{"key": "exposure", "value": -0.4}],
+            "crop": {"use": false, "left": 0, "top": 0, "right": 1, "bottom": 1}});
+        let resp = json!({"model": "claude-opus-5-5", "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": answer.to_string()}], "usage": {}});
+        let p = parse(&r, &resp).unwrap();
+        let keys: Vec<(&str, f32)> = p.local.iter().map(|c| (c.key.as_str(), c.to)).collect();
+        assert_eq!(
+            keys,
+            [("exposure", 4.0), ("clarity", 12.0)],
+            "clamped, unknown and zero dropped"
+        );
+        assert_eq!(p.inverse.len(), 1);
+        assert_eq!(p.crop, None);
+        assert!(
+            parse(&req("x"), &resp).unwrap().local.is_empty(),
+            "ignored without a selection"
+        );
+    }
+
+    #[test]
+    fn crops_keep_the_shape_and_centre_on_the_selection() {
+        let r = selected("centre the crop on this");
+        let c = check_crop(&r, 0.0, 0.1, 0.6, 0.6).unwrap();
+        assert!(
+            (c.width() - 0.6).abs() < 1e-5 && (c.height() - 0.6).abs() < 1e-5,
+            "equal fractions keep the shape"
+        );
+        let (cx, cy) = c.centre();
+        assert!(
+            (cx - 0.4).abs() < 1e-5 && (cy - 0.45).abs() < 1e-5,
+            "centred on the selection: {c:?}"
+        );
+        let r2 = Request {
+            selection: Some(Selection {
+                bounds: Rect {
+                    left: 0.85,
+                    top: 0.4,
+                    right: 0.99,
+                    bottom: 0.6,
+                },
+                label: String::new(),
+            }),
+            ..r.clone()
+        };
+        let c2 = check_crop(&r2, 0.0, 0.0, 0.5, 0.5).unwrap();
+        assert!(
+            (c2.right - 1.0).abs() < 1e-5 && (c2.width() - 0.5).abs() < 1e-5,
+            "moved inside, not shrunk: {c2:?}"
+        );
+        let wide = Request {
+            prompt: "crop to 16:9 around this".into(),
+            ..r.clone()
+        };
+        let c3 = check_crop(&wide, 0.1, 0.2, 0.9, 0.65).unwrap();
+        assert!((c3.height() - 0.45).abs() < 1e-5, "a named shape is kept");
+        assert_eq!(
+            check_crop(&r, 0.0, 0.0, 1.0, 1.0),
+            None,
+            "the whole photo is no crop"
+        );
     }
 
     #[test]
