@@ -495,12 +495,27 @@ struct LoupeImage: View {
                                 MaskCanvas(model: model)
                             }
                             if !model.maskEditing && !model.cropping && model.image != nil {
-                                // Click to zoom to 1:1 at that point.
+                                // Drag a box to ask Assist about part of the photo (⌥ keeps the box as drawn);
+                                // a click narrows a selection, or zooms to 1:1 at that point.
                                 GeometryReader { g in
+                                    let frac = { (p: CGPoint) in CGPoint(x: p.x / g.size.width, y: p.y / g.size.height) }
                                     Color.clear.contentShape(Rectangle())
-                                        .onTapGesture { p in
-                                            model.setZoom(true, at: CGPoint(x: p.x / g.size.width, y: p.y / g.size.height))
-                                        }
+                                        .gesture(DragGesture(minimumDistance: 0)
+                                            .onChanged { v in
+                                                if hypot(v.translation.width, v.translation.height) > 4 {
+                                                    model.selectionDragChanged(start: frac(v.startLocation), current: frac(v.location))
+                                                }
+                                            }
+                                            .onEnded { v in
+                                                let flags = NSEvent.modifierFlags
+                                                if hypot(v.translation.width, v.translation.height) <= 4 {
+                                                    if !model.selectionClick(at: frac(v.location), add: flags.contains(.shift), subtract: flags.contains(.option)) {
+                                                        model.setZoom(true, at: frac(v.location))
+                                                    }
+                                                } else {
+                                                    model.selectionDragEnded(start: frac(v.startLocation), end: frac(v.location), plain: flags.contains(.option))
+                                                }
+                                            })
                                 }
                             }
                             if !model.maskEditing && !model.cropping, let shown = model.image {
@@ -513,6 +528,7 @@ struct LoupeImage: View {
                                                     beforeLabel: labels.before, afterLabel: labels.after)
                             }
                             if model.compare != .original && !model.maskEditing && !model.cropping && model.image != nil {
+                                AssistSelectionOverlay(model: model, live: model.selectionLive)
                                 AssistMarkersOverlay(markers: model.assistMarkers, live: model.markerLive, compare: model.compareLive,
                                                      clippingOn: model.showClipping) { model.showClipping.toggle() }
                             }
@@ -556,6 +572,10 @@ struct LoupeImage: View {
         .focusEffectDisabled()
         .onAppear { focused = true }
         .onKeyPress(.escape) {
+            // Assist peels one layer at a time: the open note, the popover, then the selection.
+            if model.markerLive.open != nil { model.markerLive.open = nil; return .handled }
+            if model.selectionLive.popoverOpen { model.selectionLive.popoverOpen = false; return .handled }
+            if model.selection != nil && model.assist.phase != .result { model.clearSelection(); return .handled }
             if model.tool != .none { model.setTool(model.tool) }  // puts the tool away
             else if model.zoomed { model.setZoom(false) }
             else if model.cropping { model.cropping = false }
@@ -576,6 +596,15 @@ struct LoupeImage: View {
         // Compare: \ shows the original, Y splits before and after.
         .onKeyPress("\\") { toolKey { model.toggleOriginal() } }
         .onKeyPress("y") { toolKey { model.toggleSplit() } }
+        // [ and ] narrow or widen the selection (Whole · Part · Detail).
+        .onKeyPress("[") {
+            guard let sel = model.selection, !sel.plain else { return .ignored }
+            model.setSelectionLevel(sel.level + 1); return .handled
+        }
+        .onKeyPress("]") {
+            guard let sel = model.selection, !sel.plain else { return .ignored }
+            model.setSelectionLevel(sel.level - 1); return .handled
+        }
         // M shows or hides Assist's markers on the photo (only while there are some).
         .onKeyPress("m") {
             guard !model.assistMarkers.isEmpty else { return .ignored }
@@ -609,6 +638,7 @@ struct LoupeImage: View {
             }
             await model.load()
             model.applyCompareEnvIfRequested()
+            model.applySelectionEnvIfRequested()
             model.perfDragIfRequested()
             model.loadAssistFixtureIfRequested()
             if ProcessInfo.processInfo.environment["PE_START_STYLE"] != nil { model.autoMyStyle() }

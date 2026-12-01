@@ -1,0 +1,50 @@
+{
+  "changes": [],
+  "explanation": "Lifted the standing pig and its clarity, and held the rest back so the eye lands on it first.",
+  "model": "claude-opus-5-5",
+  "costUsd": 0.027,
+  "followUps": [
+    "Crop around it",
+    "Also warm it",
+    "Less darkening around it"
+  ],
+  "notes": [
+    {
+      "text": "Lifted by about a third of a stop, with more clarity in the clay.",
+      "point": {
+        "x": 0.62,
+        "y": 0.45
+      }
+    }
+  ],
+  "local": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": 0.35
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "to": 12
+    }
+  ],
+  "inverse": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": -0.4
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": -10
+    }
+  ],
+  "crop": {
+    "left": 0.3,
+    "top": 0.28,
+    "right": 1.0,
+    "bottom": 0.98
+  }
+}

@@ -25,6 +25,22 @@ struct AssistProposal: Decodable {
     let followUps: [String]?
     /// Places on the photo where the change shows most (numbered markers).
     let notes: [AssistNote]?
+    /// With a selection: a mask on it, a mask on the rest, and a crop (fractions of the shown photo).
+    let local: [LocalSuggestion]?
+    let inverse: [LocalSuggestion]?
+    let crop: SuggestedCrop?
+
+    /// Anything to show at all.
+    var isEmpty: Bool { changes.isEmpty && (local ?? []).isEmpty && (inverse ?? []).isEmpty && crop == nil }
+}
+
+struct LocalSuggestion: Decodable, Hashable { let key: String; let label: String; let to: Double }
+struct SuggestedCrop: Decodable, Hashable { let left: Double; let top: Double; let right: Double; let bottom: Double }
+
+/// A suggestion with no slider in view ("Also changes"), with its own tick.
+struct ExtraSuggestion: Identifiable {
+    let id: String
+    let text: String
 }
 
 /// Fractions of the shown (cropped) photo from its top-left.
@@ -36,6 +52,7 @@ extension AssistProposal {
         self.changes = changes; self.explanation = explanation; self.model = model; self.costUsd = costUsd
         followUps = nil
         notes = nil
+        self.local = nil; inverse = nil; crop = nil
     }
 }
 
@@ -45,6 +62,8 @@ struct AssistTurn: Hashable {
     let prompt: String
     let explanation: String
     let changes: [AssistChange]
+    /// What it was about, when it was asked about a selection ("Object", "Eyes").
+    var selection: String? = nil
 
     var json: [String: Any] {
         ["prompt": prompt, "explanation": explanation, "changes": changes.map { ["key": $0.key, "to": $0.to] }]
@@ -162,7 +181,8 @@ extension DevelopModel {
         let req: [String: Any] = ["prompt": prompt, "settings": settings.jsonObject,
                                   "asShotTemperature": asShotTemperature, "asShotTint": asShotTint,
                                   "model": ClaudeModel.selected.rawValue,
-                                  "history": assist.turns.map(\.json)]
+                                  "history": assist.turns.map(\.json),
+                                  "selection": selectionRequest ?? NSNull()]
         guard let data = try? JSONSerialization.data(withJSONObject: req) else { return nil }
         return String(data: data, encoding: .utf8)
     }
@@ -177,6 +197,12 @@ extension DevelopModel {
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        // The selection, outlined in amber on the copy Claude sees (never on yours).
+        if let b = selection?.viewBox {
+            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 0.54, blue: 0.17, alpha: 1))
+            ctx.setLineWidth(2)
+            ctx.stroke(CGRect(x: b.minX * Double(w), y: (1 - b.maxY) * Double(h), width: b.width * Double(w), height: b.height * Double(h)))
+        }
         guard let small = ctx.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: small).representation(using: .jpeg, properties: [.compressionFactor: 0.85])
     }
@@ -326,8 +352,8 @@ extension DevelopModel {
                 assist.amount = 1
                 assist.proposal = p
                 assist.observations = []
-                assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: p.changes))
-                assist.phase = p.changes.isEmpty ? .failed(p.explanation.isEmpty ? "Nothing to change: this already matches." : p.explanation) : .result
+                assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: p.changes, selection: selection?.label))
+                assist.phase = p.isEmpty ? .failed(p.explanation.isEmpty ? "Nothing to change: this already matches." : p.explanation) : .result
                 updateAssistPreview()
             } else {
                 assist.phase = .failed("Claude's answer couldn't be read. Try again.")
@@ -368,17 +394,43 @@ extension DevelopModel {
     func newAssistThread() { discardAssist() }
 
     /// Settings with the accepted suggestions applied (temperature/tint make white balance custom).
-    private func proposedSettings() -> DevelopSettings? {
+    /// The masks it adds go on the end; a crop is shown as a ghost on the photo and only set on Apply.
+    private func proposedSettings(rasterId: String? = nil, withCrop: Bool = false) -> DevelopSettings? {
         let accepted = assist.accepted
-        guard !accepted.isEmpty, let req = requestJSON(assist.prompt),
+        let masks = selectionMasks(rasterId: rasterId)
+        let crop = withCrop ? proposedCrop : nil
+        guard !accepted.isEmpty || !masks.isEmpty || crop != nil, let req = requestJSON(assist.prompt),
               let cj = try? JSONSerialization.data(withJSONObject: accepted.map { ["key": $0.key, "to": scaledTarget($0)] }),
               let changes = String(data: cj, encoding: .utf8),
               let p = pe_assist_apply_json(req, changes) else { return nil }
         defer { pe_string_free(p) }
-        return try? JSONDecoder().decode(DevelopSettings.self, from: Data(String(cString: p).utf8))
+        guard var out = try? JSONDecoder().decode(DevelopSettings.self, from: Data(String(cString: p).utf8)) else { return nil }
+        if !masks.isEmpty { out.masks = out.masks + masks }
+        if let crop { out.crop = crop }
+        return out
     }
 
-    private func updateAssistPreview() { assistPreview = assist.phase == .result ? proposedSettings() : nil }
+    /// Suggestions with no slider in view, for "Also changes".
+    var extraSuggestions: [ExtraSuggestion] {
+        guard let p = assist.proposal, let sel = selection else { return [] }
+        let a = assist.amount
+        func list(_ l: [LocalSuggestion]) -> String {
+            l.map { c in
+                let v = c.to * a
+                let n = c.key == "exposure" ? String(format: "%+.2f", v) : String(format: "%+.0f", v)
+                return "\(c.label) \(n.replacingOccurrences(of: "-", with: "\u{2212}"))"
+            }.joined(separator: ", ")
+        }
+        var out: [ExtraSuggestion] = []
+        if let l = p.local, !l.isEmpty { out.append(.init(id: "mask", text: "New mask “\(sel.label)”: \(list(l))")) }
+        if let l = p.inverse, !l.isEmpty { out.append(.init(id: "maskInverse", text: "New mask around it: \(list(l))")) }
+        if let c = p.crop {
+            out.append(.init(id: "crop", text: "Crop to \(Int(((c.right - c.left) * (c.bottom - c.top) * 100).rounded()))% of the frame, around the selection"))
+        }
+        return out
+    }
+
+    func updateAssistPreview() { assistPreview = assist.phase == .result ? proposedSettings() : nil }
 
     func toggleSuggestion(_ key: String) {
         if assist.off.contains(key) { assist.off.remove(key) } else { assist.off.insert(key) }
@@ -386,7 +438,10 @@ extension DevelopModel {
     }
 
     func applyAssist(reduceMotion: Bool) {
-        guard let new = proposedSettings() else { return }
+        // The selection's mask image is saved now (it was only in memory while you decided).
+        let rasterId = selectionMasks().isEmpty ? nil : savedSelectionRasterId()
+        guard let new = proposedSettings(rasterId: rasterId, withCrop: true) else { return }
+        clearSelection()
         let label = "Assist: \(assist.prompt)"
         assistPreview = nil
         // The thread stays, so "now a touch warmer" still knows what came before.
@@ -717,9 +772,27 @@ struct AssistBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let total = model.assist.proposal?.changes.count ?? 0
-        let on = model.assist.accepted.count
+        let extras = model.extraSuggestions
+        let total = (model.assist.proposal?.changes.count ?? 0) + extras.count
+        let on = model.assist.accepted.count + extras.filter { !model.assist.off.contains($0.id) }.count
         VStack(spacing: 8) {
+            if !extras.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Also changes").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                    ForEach(extras) { x in
+                        let isOn = !model.assist.off.contains(x.id)
+                        HStack(alignment: .top, spacing: 8) {
+                            Text(x.text).font(FX.T.caption).foregroundStyle(isOn ? FX.C.textPrimary : FX.C.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Toggle(isOn: Binding(get: { isOn }, set: { _ in model.toggleSuggestion(x.id) })) { EmptyView() }
+                                .toggleStyle(.checkbox).labelsHidden()
+                                .accessibilityLabel("Use: \(x.text)")
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HStack {
                 Text("\(on) of \(total) suggestion\(total == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                 Spacer()
@@ -732,7 +805,7 @@ struct AssistBar: View {
                 }
             }
             HStack(spacing: 8) {
-                Button("Discard") { model.discardAssist() }
+                Button("Discard") { model.discardAssist(); model.clearSelection() }
                     .buttonStyle(FXButtonStyle(kind: .neutral, small: true)).frame(maxWidth: .infinity)
                     .keyboardShortcut(.cancelAction)
                 Button("Apply \(on)") { model.applyAssist(reduceMotion: reduceMotion) }
