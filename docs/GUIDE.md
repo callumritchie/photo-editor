@@ -58,6 +58,10 @@ Suspected duplicates are skipped. Imports are crash-safe and resumable. Progress
   - Geometry: perspective, and lens corrections. Automatic profiles for calibrated lenses (distortion, colour fringing and fall-off, from the Lensfun database), plus manual distortion, fringing and fall-off. DNGs get their built-in lens corrections.
 
   An edited section shows an amber dot and its own reset button.
+
+**Compare:** the Original · Split control under the photo.
+- **Original** (`\`) shows the photo with no edits at all, uncropped, labelled "Original, unedited". Any edit switches it off.
+- **Split** (`Y`) puts the original on the left of a divider and your edit on the right, with the same crop so the halves line up. Drag the line or its handle; the arrow keys move it in VoiceOver. While Assist suggestions are showing, Split turns on by itself and compares the photo now with the suggestion; Apply or Discard puts it back how it was. Split is off at 1:1.
 - **Filmstrip:** the floating dock along the bottom. Click a photo to switch to it; arrow keys move through it.
 
 **Sliders:**
@@ -200,6 +204,7 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_NO_ANALYSIS`, `PE_PERF_ANALYSIS` | Don't start background analysis; or keep analysing during a scripted drag (worst-case performance). |
 | `PE_START_MODE=survey` (+ `PE_SURVEY_COUNT`), `PE_AI_FILTER=eyesClosed\|…`, `PE_FIND_SIMILAR` | Start in Survey, with a culling filter, or with Find Similar Shots open. |
 | `PE_ASSIST_FIXTURE=<json>` (+ `PE_START_ASSIST`, `PE_ASSIST_APPLY`) | Show a saved Claude answer (`crates/assist/tests/fixtures/`), without a request, and optionally apply it. |
+| `PE_COMPARE=original\|split` (+ `PE_SPLIT_X=0.3`) | Open the loupe with Original or Split on, and the divider at that fraction. |
 | `PE_START_STYLE`, `PE_SHOW_SETTINGS`, `PE_NEW_SMART`, `PE_SHOW_MATCH=<n>` | Run Auto (my style), or open Settings › AI, a new smart collection or Match for the first n photos. |
 | `PE_DOWNLOAD_MODELS`, `PE_OBJECT_POINTS=x,y;…` | Download the on-device models; simulate clicks for Select Object. |
 | `PE_REDUCE_TRANSPARENCY`, `PE_INCREASE_CONTRAST` | Stand in for those system accessibility settings, to check the solid-panel and strong-edge fallbacks. |
