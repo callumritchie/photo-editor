@@ -133,6 +133,56 @@ pub struct Proposal {
     pub cost_usd: f64,
     /// Up to three refinements Claude suggests asking next (shown as chips).
     pub follow_ups: Vec<String>,
+    /// Up to three places on the photo where the change shows most (numbered markers).
+    pub notes: Vec<Note>,
+}
+
+/// A place on the photo, in fractions of the preview as sent (the displayed, cropped frame), from the
+/// top-left.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Point {
+    /// Claude's point if it is on the photo (it answers -1, -1 for "not about one place").
+    fn checked(p: Option<Point>) -> Option<Point> {
+        p.filter(|p| {
+            p.x.is_finite()
+                && p.y.is_finite()
+                && (0.0..=1.0).contains(&p.x)
+                && (0.0..=1.0).contains(&p.y)
+        })
+    }
+}
+
+/// A short note pinned to a place on the photo.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Note {
+    pub text: String,
+    #[serde(default)]
+    pub point: Option<Point>,
+}
+
+/// Notes with a place on the photo, at most three.
+fn clean_notes(raw: Vec<Note>) -> Vec<Note> {
+    raw.into_iter()
+        .filter_map(|n| {
+            let text = n.text.trim().to_string();
+            let point = Point::checked(n.point)?;
+            (!text.is_empty()).then_some(Note {
+                text,
+                point: Some(point),
+            })
+        })
+        .take(3)
+        .collect()
+}
+
+fn point_schema() -> Value {
+    json!({"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
+           "required": ["x", "y"], "additionalProperties": false})
 }
 
 /// At most three short, distinct follow-ups.
@@ -221,9 +271,15 @@ pub fn schema(allowed: &[ParamSpec]) -> Value {
                 }
             },
             "explanation": {"type": "string"},
-            "followUps": {"type": "array", "items": {"type": "string"}}
+            "followUps": {"type": "array", "items": {"type": "string"}},
+            "notes": {"type": "array", "items": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}, "point": point_schema()},
+                "required": ["text", "point"],
+                "additionalProperties": false
+            }}
         },
-        "required": ["changes", "explanation", "followUps"],
+        "required": ["changes", "explanation", "followUps", "notes"],
         "additionalProperties": false
     })
 }
@@ -261,6 +317,9 @@ and why, for example \"Warmed by 400 K and lifted the shadows; held the highligh
 - Offer up to three follow-ups: short refinements the photographer might ask next for this photo, each under 40 \
 characters and phrased as a request (\"Keep the floor neutral\", \"Deeper reds\"). Don't offer \"subtler\" or \"stronger\": \
 the app has those.\n\
+- Notes: up to three places where the change shows most, each one short sentence (at most 80 characters) with a \
+point: x and y as fractions of the image from its top-left corner, 0 to 1. Return none when the change is even \
+across the photo.\n\
 - In a conversation, every answer is the complete proposal measured from the current values in the slider table, \
 not a change on top of your previous answer: repeat earlier changes you still want.";
 
@@ -312,7 +371,8 @@ pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
             let answer = json!({
                 "changes": t.changes.iter().map(|c| json!({"key": c.key, "value": c.to})).collect::<Vec<_>>(),
                 "explanation": t.explanation,
-                "followUps": []
+                "followUps": [],
+                "notes": []
             });
             messages.push(json!({"role": "assistant", "content": [{"type": "text", "text": answer.to_string()}]}));
             let next = match req.history.get(i + 1) {
@@ -344,6 +404,8 @@ struct Answer {
     explanation: String,
     #[serde(default, rename = "followUps")]
     follow_ups: Vec<String>,
+    #[serde(default)]
+    notes: Vec<Note>,
 }
 
 #[derive(Deserialize)]
@@ -407,6 +469,7 @@ pub fn parse(req: &Request, resp: &Value) -> Result<Proposal, AssistError> {
         cost_usd: cost(&model, &usage),
         model,
         follow_ups: clean_follow_ups(a.follow_ups),
+        notes: clean_notes(a.notes),
     })
 }
 
@@ -429,6 +492,9 @@ pub struct PreviewStats {
     /// Share of pixels with a channel at 255 / at 0, in percent.
     pub highlight_clip_pct: f32,
     pub shadow_clip_pct: f32,
+    /// The middle of the densest patch of highlight / shadow clipping (where its marker goes).
+    pub highlight_clip_point: Option<Point>,
+    pub shadow_clip_point: Option<Point>,
     /// Mean luma, 0-255.
     pub mean_luma: f32,
     /// Mean of (R - B) and (G - (R + B) / 2) over mid-tones, -255..255: a rough warm/cool and
@@ -441,16 +507,25 @@ pub fn stats_from_jpeg(jpeg: &[u8]) -> Option<PreviewStats> {
     let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
         .ok()?
         .to_rgb8();
-    let n = (img.width() * img.height()) as f32;
+    let (w, h) = (img.width(), img.height());
+    let n = (w * h) as f32;
     let (mut hi, mut lo, mut sum, mut warm, mut green, mut mids) =
         (0f32, 0f32, 0f32, 0f32, 0f32, 0f32);
-    for p in img.pixels() {
+    // Clipped pixels per cell of an 8 x 8 grid (count, sum of x, sum of y), to place the markers.
+    let mut hi_cells = [(0f32, 0f32, 0f32); 64];
+    let mut lo_cells = [(0f32, 0f32, 0f32); 64];
+    for (x, y, p) in img.enumerate_pixels() {
         let [r, g, b] = p.0.map(f32::from);
+        let cell = (y * 8 / h) as usize * 8 + (x * 8 / w) as usize;
         if r >= 254.0 || g >= 254.0 || b >= 254.0 {
             hi += 1.0;
+            let c = &mut hi_cells[cell];
+            *c = (c.0 + 1.0, c.1 + x as f32, c.2 + y as f32);
         }
         if r <= 1.0 && g <= 1.0 && b <= 1.0 {
             lo += 1.0;
+            let c = &mut lo_cells[cell];
+            *c = (c.0 + 1.0, c.1 + x as f32, c.2 + y as f32);
         }
         let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         sum += y;
@@ -463,9 +538,20 @@ pub fn stats_from_jpeg(jpeg: &[u8]) -> Option<PreviewStats> {
     Some(PreviewStats {
         highlight_clip_pct: hi / n * 100.0,
         shadow_clip_pct: lo / n * 100.0,
+        highlight_clip_point: densest(&hi_cells, w, h),
+        shadow_clip_point: densest(&lo_cells, w, h),
         mean_luma: sum / n,
         warm_lean: if mids > 0.0 { warm / mids } else { 0.0 },
         green_lean: if mids > 0.0 { green / mids } else { 0.0 },
+    })
+}
+
+/// The centroid of the grid cell with the most clipped pixels.
+fn densest(cells: &[(f32, f32, f32); 64], w: u32, h: u32) -> Option<Point> {
+    let c = cells.iter().max_by(|a, b| a.0.total_cmp(&b.0))?;
+    (c.0 > 0.0).then(|| Point {
+        x: (c.1 / c.0 + 0.5) / w as f32,
+        y: (c.2 / c.0 + 0.5) / h as f32,
     })
 }
 
@@ -477,6 +563,9 @@ pub struct Observation {
     pub section: String,
     /// What the eye button shows on the photo: "highlightClipping", "shadowClipping" or "none".
     pub evidence: String,
+    /// Where on the photo it is (a numbered marker); none when it isn't about one place.
+    #[serde(default)]
+    pub point: Option<Point>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -491,6 +580,7 @@ const COACH_SYSTEM: &str = "You are the edit coach in Fixtone, a non-destructive
 Rules:
 - At most three observations, most important first. Each is one plain sentence of at most 90 characters, in British English, grounded in what you see or in the statistics (quote a number when you use one).
 - Tie each observation to the panel section whose sliders address it, and give its evidence: highlightClipping or shadowClipping when clipping is the point, otherwise none.
+- Give each observation a point: where on the photo it is, as x and y fractions of the image from its top-left corner (0 to 1). Use -1, -1 when it is about the whole photo.
 - Suggest absolute slider values inside their ranges; change only what your observations call for, with the restraint of a careful photographer.
 - If nothing stands out, return no observations and no changes.";
 
@@ -522,8 +612,9 @@ pub fn coach_body(req: &Request, jpeg: Option<&[u8]>) -> Value {
             "observations": {"type": "array", "items": {"type": "object", "properties": {
                 "text": {"type": "string"},
                 "section": {"type": "string", "enum": sections},
-                "evidence": {"type": "string", "enum": ["highlightClipping", "shadowClipping", "none"]}
-            }, "required": ["text", "section", "evidence"], "additionalProperties": false}},
+                "evidence": {"type": "string", "enum": ["highlightClipping", "shadowClipping", "none"]},
+                "point": point_schema()
+            }, "required": ["text", "section", "evidence", "point"], "additionalProperties": false}},
             "changes": {"type": "array", "items": {"type": "object", "properties": {
                 "key": {"type": "string", "enum": keys},
                 "value": {"type": "number"}
@@ -571,6 +662,7 @@ pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistErr
         .take(3)
         .map(|mut o| {
             o.text = o.text.trim().to_string();
+            o.point = Point::checked(o.point);
             o
         })
         .collect();
@@ -586,6 +678,7 @@ pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistErr
             cost_usd: cost(&model, &usage),
             model,
             follow_ups: vec![],
+            notes: vec![],
         },
     })
 }
@@ -621,7 +714,22 @@ fn post(key: &str, body: &Value) -> Result<Value, AssistError> {
 /// Ask the coach. Blocking; call it off the main thread. `req.prompt` is ignored.
 pub fn coach(key: &str, req: &Request, jpeg: Option<&[u8]>) -> Result<CoachResult, AssistError> {
     let v = post(key, &coach_body(req, jpeg))?;
-    parse_coach(req, &v)
+    let mut c = parse_coach(req, &v)?;
+    if let Some(st) = jpeg.and_then(stats_from_jpeg) {
+        place_clipping(&mut c.observations, &st);
+    }
+    Ok(c)
+}
+
+/// A clipping observation's marker goes where the clipping measurably is, not where Claude guessed.
+pub fn place_clipping(observations: &mut [Observation], st: &PreviewStats) {
+    for o in observations {
+        match o.evidence.as_str() {
+            "highlightClipping" => o.point = st.highlight_clip_point.or(o.point),
+            "shadowClipping" => o.point = st.shadow_clip_point.or(o.point),
+            _ => {}
+        }
+    }
 }
 
 // ---- natural-language smart collections -------------------------------------------------------------
@@ -1095,6 +1203,7 @@ mod tests {
             b["output_config"]["format"]["schema"]["required"],
             json!(["observations", "changes"])
         );
+        assert_eq!(c.observations[1].point, None, "no point given");
         // A white JPEG is 100% highlight-clipped.
         let white = image::RgbImage::from_pixel(8, 8, image::Rgb([255, 255, 255]));
         let mut j = std::io::Cursor::new(Vec::new());
@@ -1103,6 +1212,49 @@ mod tests {
             .unwrap();
         let st = stats_from_jpeg(&j.into_inner()).unwrap();
         assert!(st.highlight_clip_pct > 99.0);
+    }
+
+    #[test]
+    fn notes_keep_only_points_on_the_photo() {
+        let r = req("warmer");
+        let answer = json!({"changes": [], "explanation": "ok", "followUps": [], "notes": [
+            {"text": " The floor darkens. ", "point": {"x": 0.8, "y": 0.75}},
+            {"text": "Everywhere", "point": {"x": -1, "y": -1}},
+            {"text": "", "point": {"x": 0.2, "y": 0.2}},
+            {"text": "b", "point": {"x": 0.1, "y": 0.1}}, {"text": "c", "point": {"x": 0.1, "y": 0.2}},
+            {"text": "d", "point": {"x": 0.3, "y": 0.3}}]});
+        let resp = json!({"model": "claude-opus-5-5", "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": answer.to_string()}], "usage": {}});
+        let p = parse(&r, &resp).unwrap();
+        assert_eq!(p.notes.len(), 3);
+        assert_eq!(p.notes[0].text, "The floor darkens.");
+        assert_eq!(p.notes[0].point, Some(Point { x: 0.8, y: 0.75 }));
+    }
+
+    #[test]
+    fn clipping_markers_go_where_the_clipping_is() {
+        // Black photo with a white patch in the bottom-right corner.
+        let mut img = image::RgbImage::from_pixel(64, 64, image::Rgb([40, 40, 40]));
+        for y in 48..60 {
+            for x in 50..62 {
+                img.put_pixel(x, y, image::Rgb([255, 255, 255]));
+            }
+        }
+        let mut j = std::io::Cursor::new(Vec::new());
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, 100)
+            .encode_image(&img)
+            .unwrap();
+        let st = stats_from_jpeg(&j.into_inner()).unwrap();
+        let p = st.highlight_clip_point.unwrap();
+        assert!(p.x > 0.75 && p.y > 0.7, "{p:?}");
+        let mut obs = vec![Observation {
+            text: "clips".into(),
+            section: "Tone".into(),
+            evidence: "highlightClipping".into(),
+            point: Some(Point { x: 0.1, y: 0.1 }),
+        }];
+        place_clipping(&mut obs, &st);
+        assert_eq!(obs[0].point, st.highlight_clip_point);
     }
 
     #[test]

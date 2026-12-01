@@ -287,6 +287,7 @@ struct PanelSection<Content: View>: View {
     /// Edit coach lines for this section (Assist), shown under the header.
     @Environment(\.sectionNotes) private var notes
     @Environment(\.showEvidence) private var showEvidence
+    @Environment(\.markerLive) private var markerLive
     @State private var hovering = false
 
     var body: some View {
@@ -324,15 +325,19 @@ struct PanelSection<Content: View>: View {
             }
             .padding(.horizontal, 6)
             ForEach(notes) { note in
-                HStack(alignment: .top, spacing: 6) {
-                    Text(note.text).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    if note.showsClipping {
-                        FXIconButton(systemImage: "eye", label: "Show on the photo", small: true, action: showEvidence)
+                if let live = markerLive, note.number != nil {
+                    LinkedSectionNote(note: note, live: live, showEvidence: showEvidence)
+                } else {
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(note.text).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if note.showsClipping {
+                            FXIconButton(systemImage: "eye", label: "Show on the photo", small: true, action: showEvidence)
+                        }
                     }
+                    .padding(.horizontal, 6).padding(.bottom, 6)
                 }
-                .padding(.horizontal, 6).padding(.bottom, 6)
             }
             if isExpanded {
                 VStack(alignment: .leading, spacing: 4) { content() }

@@ -512,6 +512,10 @@ struct LoupeImage: View {
                                 CompareSplitOverlay(live: model.compareLive, before: before,
                                                     beforeLabel: labels.before, afterLabel: labels.after)
                             }
+                            if model.compare != .original && !model.maskEditing && !model.cropping && model.image != nil {
+                                AssistMarkersOverlay(markers: model.assistMarkers, live: model.markerLive, compare: model.compareLive,
+                                                     clippingOn: model.showClipping) { model.showClipping.toggle() }
+                            }
                             if model.cropping && model.image != nil {
                                 CropOverlay(
                                     rect: Binding(get: { model.settings.crop },
@@ -572,6 +576,13 @@ struct LoupeImage: View {
         // Compare: \ shows the original, Y splits before and after.
         .onKeyPress("\\") { toolKey { model.toggleOriginal() } }
         .onKeyPress("y") { toolKey { model.toggleSplit() } }
+        // M shows or hides Assist's markers on the photo (only while there are some).
+        .onKeyPress("m") {
+            guard !model.assistMarkers.isEmpty else { return .ignored }
+            model.markerLive.visible.toggle()
+            if !model.markerLive.visible { model.markerLive.open = nil }
+            return .handled
+        }
         .onKeyPress(.leftArrow) { state.move(by: -1); return .handled }
         .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
         .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }

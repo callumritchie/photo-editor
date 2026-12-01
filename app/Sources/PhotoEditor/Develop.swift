@@ -112,7 +112,10 @@ final class DevelopModel: ObservableObject {
     private var presetPreview: DevelopSettings?
     /// Describe-an-edit request and suggestions (Assist.swift).
     @Published var assist = AssistState() {
-        didSet { if (assist.phase == .result) != (oldValue.phase == .result) { syncAssistCompare(showing: assist.phase == .result) } }
+        didSet {
+            if (assist.phase == .result) != (oldValue.phase == .result) { syncAssistCompare(showing: assist.phase == .result) }
+            if assist.generation != oldValue.generation { markerLive.open = nil; markerLive.hovered = nil; markerLive.visible = true }
+        }
     }
     /// The photo previewed with the accepted suggestions while they are showing.
     var assistPreview: DevelopSettings? { didSet { requestRender() } }
@@ -122,6 +125,8 @@ final class DevelopModel: ObservableObject {
         didSet { if compare != oldValue { requestRender(); if zoomed { requestZoomRender() } } }
     }
     let compareLive = CompareState()
+    /// Markers on the photo for Assist answers (AssistMarkers.swift).
+    let markerLive = MarkerState()
     /// Left of the divider in Split; rendered only when its settings change.
     @Published private(set) var beforeImage: NSImage?
     private var beforeRendered: DevelopSettings?
@@ -989,6 +994,7 @@ struct DevelopPanel: View {
                      isModified: modified, onReset: onReset, accessory: accessory, content: content)
             .environment(\.sectionNotes, model.sectionNotes[title] ?? [])
             .environment(\.showEvidence, { model.showClipping.toggle() })
+            .environment(\.markerLive, model.markerLive)
     }
 
     /// Band rows a targeted drag will move, tinted by their share (no motion: it follows the pointer).

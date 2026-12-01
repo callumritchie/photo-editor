@@ -1,1 +1,70 @@
-{"observations":[{"text":"The overcast light leaves the scene dim and flat at mean luma 86; lift and add contrast.","section":"Tone","evidence":"none"},{"text":"Highlights on the wet floor tiles clip on 2.1% of the photo.","section":"Tone","evidence":"highlightClipping"},{"text":"The clay's hand-modelled surface would benefit from a touch more texture.","section":"Presence","evidence":"none"}],"proposal":{"changes":[{"key":"exposure","label":"Exposure","section":"Tone","from":0.0,"to":0.3},{"key":"contrast","label":"Contrast","section":"Tone","from":0.0,"to":15.0},{"key":"highlights","label":"Highlights","section":"Tone","from":0.0,"to":-30.0},{"key":"texture","label":"Texture","section":"Presence","from":0.0,"to":15.0},{"key":"clarity","label":"Clarity","section":"Presence","from":0.0,"to":10.0}],"explanation":"The overcast light leaves the scene dim and flat.","model":"claude-opus-5-5","costUsd":0.027095}}
+{
+  "observations": [
+    {
+      "text": "The overcast light leaves the scene dim and flat at mean luma 86; lift and add contrast.",
+      "section": "Tone",
+      "evidence": "none",
+      "point": null
+    },
+    {
+      "text": "Highlights on the wet floor tiles clip on 2.1% of the photo.",
+      "section": "Tone",
+      "evidence": "highlightClipping",
+      "point": {
+        "x": 0.86,
+        "y": 0.86
+      }
+    },
+    {
+      "text": "The clay's hand-modelled surface would benefit from a touch more texture.",
+      "section": "Presence",
+      "evidence": "none",
+      "point": {
+        "x": 0.45,
+        "y": 0.42
+      }
+    }
+  ],
+  "proposal": {
+    "changes": [
+      {
+        "key": "exposure",
+        "label": "Exposure",
+        "section": "Tone",
+        "from": 0.0,
+        "to": 0.3
+      },
+      {
+        "key": "contrast",
+        "label": "Contrast",
+        "section": "Tone",
+        "from": 0.0,
+        "to": 15.0
+      },
+      {
+        "key": "highlights",
+        "label": "Highlights",
+        "section": "Tone",
+        "from": 0.0,
+        "to": -30.0
+      },
+      {
+        "key": "texture",
+        "label": "Texture",
+        "section": "Presence",
+        "from": 0.0,
+        "to": 15.0
+      },
+      {
+        "key": "clarity",
+        "label": "Clarity",
+        "section": "Presence",
+        "from": 0.0,
+        "to": 10.0
+      }
+    ],
+    "explanation": "The overcast light leaves the scene dim and flat.",
+    "model": "claude-opus-5-5",
+    "costUsd": 0.027095
+  }
+}

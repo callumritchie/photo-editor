@@ -23,12 +23,19 @@ struct AssistProposal: Decodable {
     let costUsd: Double
     /// Refinements Claude suggests asking next (chips under the Ask field).
     let followUps: [String]?
+    /// Places on the photo where the change shows most (numbered markers).
+    let notes: [AssistNote]?
 }
+
+/// Fractions of the shown (cropped) photo from its top-left.
+struct NotePoint: Codable, Hashable { let x: Double; let y: Double }
+struct AssistNote: Decodable, Hashable { let text: String; let point: NotePoint? }
 
 extension AssistProposal {
     init(changes: [AssistChange], explanation: String, model: String, costUsd: Double, local: Bool) {
         self.changes = changes; self.explanation = explanation; self.model = model; self.costUsd = costUsd
         followUps = nil
+        notes = nil
     }
 }
 
@@ -52,6 +59,8 @@ struct CoachObservation: Decodable, Hashable {
     let section: String
     /// "highlightClipping", "shadowClipping" or "none".
     let evidence: String
+    /// Where on the photo it is; nil when it is about the whole photo.
+    let point: NotePoint?
 }
 
 private struct CoachResult: Decodable {
@@ -63,8 +72,33 @@ private struct CoachResult: Decodable {
 struct SectionNote: Identifiable, Hashable {
     let text: String
     let showsClipping: Bool
+    /// Its marker's number on the photo, when it has one.
+    var number: Int? = nil
     var id: String { text }
 }
+
+/// A numbered marker on the photo for a coach observation or a note in Claude's answer.
+struct AssistMarker: Identifiable, Hashable {
+    let number: Int
+    let text: String
+    let section: String?
+    let point: CGPoint
+    let clipping: Bool
+    /// Changes with each answer, so markers enter again for a new one.
+    let key: String
+    var id: String { key }
+}
+
+/// Hover, open and shown state of the markers. Apart from `DevelopModel`, so hovering a marker does not
+/// re-evaluate the whole inspector; the marker overlay and the section notes observe it.
+@MainActor
+final class MarkerState: ObservableObject {
+    @Published var hovered: Int?
+    @Published var open: Int?
+    @Published var visible = true
+}
+
+private struct MarkerLiveKey: EnvironmentKey { static let defaultValue: MarkerState? = nil }
 
 private struct SectionNotesKey: EnvironmentKey { static let defaultValue: [SectionNote] = [] }
 private struct ShowEvidenceKey: EnvironmentKey { static let defaultValue: () -> Void = {} }
@@ -78,6 +112,11 @@ extension EnvironmentValues {
     var showEvidence: () -> Void {
         get { self[ShowEvidenceKey.self] }
         set { self[ShowEvidenceKey.self] = newValue }
+    }
+    /// Links section notes with their markers on the photo.
+    var markerLive: MarkerState? {
+        get { self[MarkerLiveKey.self] }
+        set { self[MarkerLiveKey.self] = newValue }
     }
 }
 
@@ -223,9 +262,27 @@ extension DevelopModel {
     /// Coach lines per panel section.
     var sectionNotes: [String: [SectionNote]] {
         guard assist.phase == .result else { return [:] }
+        let numbers = Dictionary(assistMarkers.map { ($0.text, $0.number) }, uniquingKeysWith: { a, _ in a })
         return Dictionary(grouping: assist.observations, by: \.section).mapValues { obs in
-            obs.map { SectionNote(text: $0.text, showsClipping: $0.evidence != "none") }
+            obs.map { SectionNote(text: $0.text, showsClipping: $0.evidence != "none", number: numbers[$0.text]) }
         }
+    }
+
+    /// Numbered markers: the coach's observations that are about one place, else the notes in the answer.
+    var assistMarkers: [AssistMarker] {
+        guard assist.phase == .result else { return [] }
+        let g = assist.generation
+        if !assist.observations.isEmpty {
+            return assist.observations.compactMap { o -> (CoachObservation, NotePoint)? in o.point.map { (o, $0) } }
+                .enumerated().map { i, e in
+                    AssistMarker(number: i + 1, text: e.0.text, section: e.0.section, point: CGPoint(x: e.1.x, y: e.1.y),
+                                 clipping: e.0.evidence != "none", key: "\(g)-\(i)")
+                }
+        }
+        return (assist.proposal?.notes ?? []).compactMap { n -> (AssistNote, NotePoint)? in n.point.map { (n, $0) } }
+            .prefix(3).enumerated().map { i, e in
+                AssistMarker(number: i + 1, text: e.0.text, section: nil, point: CGPoint(x: e.1.x, y: e.1.y), clipping: false, key: "\(g)-\(i)")
+            }
     }
 
     /// Ask Claude. With a thread on this photo it is a follow-up: the earlier turns go with it, and while
@@ -358,6 +415,10 @@ extension DevelopModel {
     func loadAssistFixtureIfRequested() {
         let env = ProcessInfo.processInfo.environment
         guard let path = env["PE_ASSIST_FIXTURE"], let data = FileManager.default.contents(atPath: path) else { return }
+        // PE_MARKER_OPEN=n: open marker n's note (snapshots).
+        if let n = Int(env["PE_MARKER_OPEN"] ?? "") {
+            Task { try? await Task.sleep(for: .milliseconds(500)); markerLive.open = n }
+        }
         if let c = try? JSONDecoder().decode(CoachResult.self, from: data) {
             assist.prompt = "What would improve this?"
             assist.proposal = c.proposal

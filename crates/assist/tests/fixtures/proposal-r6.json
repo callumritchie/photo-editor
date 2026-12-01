@@ -43,5 +43,21 @@
     "Keep the floor tiles neutral",
     "Deeper reds on the clay",
     "Softer contrast"
+  ],
+  "notes": [
+    {
+      "text": "The bright floor tiles calm down, so they stop pulling the eye.",
+      "point": {
+        "x": 0.84,
+        "y": 0.82
+      }
+    },
+    {
+      "text": "The clay warms; the grey wall stays neutral.",
+      "point": {
+        "x": 0.42,
+        "y": 0.45
+      }
+    }
   ]
 }
