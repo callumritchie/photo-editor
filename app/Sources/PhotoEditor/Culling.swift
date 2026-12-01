@@ -83,7 +83,7 @@ struct AnalysisPill: View {
         let f = p.total > 0 ? Double(p.done) / Double(p.total) : 0
         let finished = p.done >= p.total
         return ZStack {
-            Circle().stroke(finished ? FX.C.success : Color.white.opacity(0.18), lineWidth: 2)
+            Circle().stroke(finished ? FX.C.success : FX.C.sliderTrack, lineWidth: 2)
             if !finished {
                 Circle().trim(from: 0, to: f).stroke(FX.C.textPrimary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
@@ -294,7 +294,7 @@ private struct SurveyTile: View {
                                 GeometryReader { g in
                                     ForEach(Array(faces.enumerated()), id: \.offset) { i, r in
                                         RoundedRectangle(cornerRadius: 3)
-                                            .strokeBorder(closed[safe: i] == true ? FX.C.warning : Color.white.opacity(0.85), lineWidth: 1.5)
+                                            .strokeBorder(closed[safe: i] == true ? FX.C.warning : FX.C.onPhotoLineSoft, lineWidth: 1.5)
                                             .frame(width: r.width * g.size.width, height: r.height * g.size.height)
                                             .position(x: r.midX * g.size.width, y: r.midY * g.size.height)
                                     }
