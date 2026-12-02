@@ -105,7 +105,7 @@ function renderReview(){
   const nAnn=id=>annotations.filter(a=>a.sample===id).length;
   const list=samples.map((x,i)=>`<a href="#" data-i="${i}" class="${i===cur?"on":""}"><span class="dot" style="background:${suiteColour[x.suite]}"></span>${esc(x.id)} <span class="muted">${x.passed?"":"✕"}${nAnn(x.id)?" · "+nAnn(x.id):""}</span></a>`).join("");
   let body=`<div class="head"><h2>${esc(s.id)}</h2><span class="chip" style="color:${suiteColour[s.suite]}">${s.suite}</span>${s.tuple?`<span class="chip">${esc(s.tuple)}</span>`:""}${s.photo?`<span class="chip">${esc(s.photo)}</span>`:""}<span class="chip ${s.passed?"pass":"fail"}">${s.passed?"checks pass":"checks fail"}</span></div>`;
-  if(s.images) body+=`<div class="imgs"><figure><img src="/img/${s.id}-before.jpg" alt="Before"><figcaption>Before (default settings)</figcaption></figure><figure><img src="/img/${s.id}-after.jpg" alt="After"><figcaption>After (last answer's slider changes${s.selection?"; amber = selection, white = suggested crop, masks not rendered":""})</figcaption></figure></div>`;
+  if(s.images) body+=`<div class="imgs"><figure><img src="/img/${s.id}-before.jpg" alt="Before"><figcaption>Before (default settings)</figcaption></figure><figure><img src="/img/${s.id}-after.jpg" alt="After"><figcaption>After (last answer's slider changes${s.selection?"; amber = selection, white = suggested crop; masks drawn as a soft ellipse in the box, not the object outline":""})</figcaption></figure></div>`;
   const turns=answerTurns(s);
   body+=`<div class="section"><h3>Conversation</h3>`;
   if(s.suite==="coach"){
