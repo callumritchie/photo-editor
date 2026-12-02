@@ -108,6 +108,10 @@ All five were fixed, with unit tests. Also, d07's limit of 25 saturation came fr
 - Only the section names in the slider table changed, so every case was asked again.
 - c02: the coach cited shadow clipping at 0.10% as evidence ("clipping is real" failed). Asked once more, it passed. Watch for this on the held-out set.
 
+## Run 7 (notes became "worth trying next", $0.38): describe 20 of 20, selection 10 of 10
+- The notes rule now asks for up to three further improvements the answer does not make, in place of notes on where the change shows most (the AI assist redesign).
+- New check, `notes are next steps`: no note opens with a past-tense edit verb ("Lifted…") or says what the photo "now" looks like. 30 of 30.
+
 ## Audit (eval-audit, 2026-12-02)
 In order of impact:
 1. **The prompts were tuned on the same cases that score them.** Every fix (F1–F9) was made and confirmed on these 46 cases, so the 46 of 46 is partly fitted. **Fix:** a held-out set of about 15 new cases (generate-synthetic-data, new tuples and phrasings, white-balance casts above all), run before the next prompt change and never used to tune.

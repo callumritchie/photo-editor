@@ -1,5 +1,5 @@
 {
-  "fingerprint": "aeb494a17bf82a6549b20f7f04045db80a6668e88e37fd8ed588dc9a5e72a9e6",
+  "fingerprint": "cb022c6d224294f3339c85f58dbadef834b921ec951b95b61411e3840a31691d",
   "asShot": [
     4974.656,
     -2.5315406
@@ -24,12 +24,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"changes\":[],\"crop\":{\"bottom\":0.98,\"left\":0.2,\"right\":0.9,\"top\":0.02,\"use\":true},\"explanation\":\"Reframed the crop so the selected terracotta figures sit in the centre of the frame, keeping the original shape.\",\"followUps\":[\"Deeper terracotta tones\",\"Add texture to the clay\",\"Cool the concrete wall\"],\"inverse\":[],\"local\":[],\"notes\":[]}",
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0.2,\"right\":0.84,\"top\":0.4,\"use\":true},\"explanation\":\"Reframed the crop around the selected terracotta figures so they sit centrally, keeping the photo's shape.\",\"followUps\":[\"Lift the shadows on the figures\",\"Add texture to the clay\",\"Cool the wet paving slightly\"],\"inverse\":[],\"local\":[],\"notes\":[]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChdF6RkFZrZe3pYKQG8X6",
+    "id": "msg_011ChdUPKEphxYMgee7vGkaj",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -42,7 +42,7 @@
         "ephemeral_5m_input_tokens": 0
       },
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 2893,
+      "cache_read_input_tokens": 2971,
       "inference_geo": "global",
       "input_tokens": 4007,
       "iterations": [
@@ -52,7 +52,7 @@
             "ephemeral_5m_input_tokens": 0
           },
           "cache_creation_input_tokens": 0,
-          "cache_read_input_tokens": 2893,
+          "cache_read_input_tokens": 2971,
           "input_tokens": 4007,
           "model": null,
           "output_tokens": 147,
