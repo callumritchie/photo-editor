@@ -98,7 +98,12 @@ final class DevelopModel: ObservableObject {
     /// Pointer position over the shown image, in fractions of it (nil when outside).
     var hoverPoint: CGPoint? { get { onPhoto.hoverPoint } set { onPhoto.hoverPoint = newValue } }
     var wbHover: (temperature: Double, tint: Double)? { get { onPhoto.wbHover } set { onPhoto.wbHover = newValue } }
-    var analysis: DisplayAnalysis? { get { onPhoto.analysis } set { onPhoto.analysis = newValue } }
+    var analysis: DisplayAnalysis? {
+        get { onPhoto.analysis }
+        set { onPhoto.analysis = newValue; analysisChips = Self.analysisPromptChips(newValue) }
+    }
+    /// Assist's starting chips from the display analysis (see `analysisPromptChips`).
+    private(set) var analysisChips: [String] = []
     var targetDrag: TargetDrag?
     var analysisTask: Task<Void, Never>?
     var hoverSampleTask: Task<Void, Never>?
@@ -129,7 +134,9 @@ final class DevelopModel: ObservableObject {
     /// Markers on the photo for Assist answers (AssistMarkers.swift).
     let markerLive = MarkerState()
     /// Part of the photo selected to ask about (AssistSelection.swift).
-    @Published var selection: AssistSelection?
+    @Published var selection: AssistSelection? { didSet { selectionVersion &+= 1 } }
+    /// Bumped on every selection change, so the selection overlay can skip slider ticks.
+    private(set) var selectionVersion = 0
     let selectionLive = SelectionLive()
     /// Left of the divider in Split; rendered only when its settings change.
     @Published private(set) var beforeImage: NSImage?
@@ -435,7 +442,12 @@ struct DevelopPanel: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !model.cropping { AlsoChangesList(model: model) }
+                    if !model.cropping {
+                        AlsoChangesList(extras: model.assist.phase == .result ? model.extraSuggestions : [], off: model.assist.off) { [weak model] in
+                            model?.toggleSuggestion($0)
+                        }
+                        .equatable()
+                    }
                     header
                     if model.cropping { cropTool } else { sections }
                 }

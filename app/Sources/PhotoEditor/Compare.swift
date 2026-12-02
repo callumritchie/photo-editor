@@ -32,7 +32,9 @@ extension DevelopModel {
     }
 
     /// What the left of the divider shows: the photo now while suggestions are showing, else the original.
-    var beforeSettings: DevelopSettings { assist.phase == .result ? settings : originalAligned }
+    /// "Now" is the committed state, not the working settings: those change on every slider tick, and the
+    /// before image would then re-render every frame of a drag (measured: +5–8 ms per tick).
+    var beforeSettings: DevelopSettings { assist.phase == .result ? (state?.settings ?? settings) : originalAligned }
 
     var compareLabels: (before: String, after: String) {
         assist.phase == .result ? ("Now", "Suggested") : ("Original", "Edited")
@@ -48,6 +50,7 @@ extension DevelopModel {
 
     /// Suggestions arriving switch Split on (now | suggested); Apply or Discard goes back to the mode before.
     func syncAssistCompare(showing: Bool) {
+        if DevFlags.perfOff.contains("split") { return }
         if showing, compareBeforeAssist == nil {
             compareBeforeAssist = compare
             if !zoomed { compare = .split }
@@ -72,13 +75,17 @@ extension DevelopModel {
 // MARK: - Views
 
 /// The before image to the left of the divider, the divider, its handle and the two labels.
-struct CompareSplitOverlay: View {
+struct CompareSplitOverlay: View, Equatable {
     @ObservedObject var live: CompareState
     let before: NSImage
     let beforeLabel: String
     let afterLabel: String
     @State private var grabOffset: CGFloat?
     @State private var hovering = false
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.before === b.before && a.beforeLabel == b.beforeLabel && a.afterLabel == b.afterLabel
+    }
 
     private static let handle: CGFloat = 32
     private static let hit: CGFloat = 44
