@@ -232,3 +232,27 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
 | Survey reflow | **layout animation** |
 | Before/after | **before/after slider** (a clip-path wipe) |
 | Badges | none: they appear without animation |
+
+## Assist v2: select, ask, refine, compare (decided 2026-12-01)
+
+Board: "Assist v2 · All together" (Claude Design artifact, private), with the four studies it combines (A select and ask, B chips and follow-ups, C markers, D compare). The user picked the popover at the selection and took the recommended combined model.
+
+**One model**
+- **One thread and one proposal per photo.** A slider prompt, a selection prompt, the coach and follow-ups all feed it. A follow-up returns the whole proposal again (from the photo's settings), so "Crop around it" after "Make this the focus" keeps the masks and adds the crop. The thread stays after Apply; Discard or New clears it.
+- **The popover starts, the inspector continues.** Asking from the popover closes it; the turn appears in the thread with the selection's name. Follow-ups, Subtler, Stronger and Amount live in the inspector.
+- **One answer, three places:** ghost thumbs on sliders; "Also changes" (a mask on the selection, a mask around it, a crop) at the top of the sections, each with a tick; numbered markers on the photo linked to their lines.
+- **Compare follows the work.** Suggestions arriving turn Split on (now | suggested); Apply or Discard restores the previous mode. Otherwise Split is original | edited; `\` shows the uncropped original.
+- **One drag surface.** A drag selects; a drag starting on the divider moves it; a click without a drag narrows a selection or zooms to 1:1.
+- **Esc peels one layer:** open note → popover → selection → suggestions → compare.
+- **Amount** scales slider deltas and mask amounts, not the crop (on or off).
+- **Keys:** `[` `]` narrow/widen · ⌘K ask · ↩ sends (or applies, with the field empty) · Esc · `\` original · `Y` split · `M` markers. No select mode or S key: dragging selects.
+
+**Selections:** SAM box prompt; its three nested masks are Whole · Part · Detail; a click inside narrows to the part under the pointer, ⇧/⌥-click add and subtract; Face, Eyes and Lips when there are faces; ⌥-drag keeps a plain box (a soft ellipse mask). The mask image stays in memory until Apply saves it.
+
+**Claude's side:** a selection adds `local`, `inverse` and `crop` to the answer schema. Crops keep the preview's shape unless the prompt names one, centre on the selection for centre requests, and are moved (not shrunk) back inside. Clipping notes are placed at the densest measured clipping, not Claude's guess.
+
+**Layout limits (break-ui):** the Ask area keeps to 40% of the inspector and its thread scrolls (newest at the bottom), so Apply and the filmstrip stay on screen with a ten-request thread; "Also changes" rows clamp to two lines with the full text on hover; markers keep clear of the compare labels and the selection label.
+
+**Motion:** markers enter once per answer (0/40/70 ms, 180 ms strong ease-out from 0.9; a fade with Reduce Motion) and reappear instantly with M; popovers and notes grow from their anchor (0.96 → 1, 160 ms); the divider tracks 1:1 and stops hard at the edges; keyboard toggles never animate.
+
+**Performance:** new Assist views take values and are Equatable, so a slider tick that only changes settings skips them; the before image renders from the committed settings. `PE_PERF_OFF` switches pieces off for bisection.
