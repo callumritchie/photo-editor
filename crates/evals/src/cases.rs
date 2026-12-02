@@ -115,6 +115,9 @@ pub struct PhotoCase {
     #[serde(default)]
     pub turns: Vec<String>,
     pub selection: Option<SelectionSpec>,
+    /// The photo shows people (follow-ups may then mention skin, faces or people).
+    #[serde(default)]
+    pub people: bool,
     #[serde(default)]
     pub expect: Expect,
 }

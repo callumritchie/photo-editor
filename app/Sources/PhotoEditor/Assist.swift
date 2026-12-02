@@ -195,7 +195,9 @@ extension DevelopModel {
                                   "asShotTemperature": asShotTemperature, "asShotTint": asShotTint,
                                   "model": ClaudeModel.selected.rawValue,
                                   "history": assist.turns.map(\.json),
-                                  "selection": selectionRequest ?? NSNull()]
+                                  "selection": selectionRequest ?? NSNull(),
+                                  // The preview's shape, so "crop square" is square in pixels (evals F8).
+                                  "previewAspect": image.map { $0.size.width / max($0.size.height, 1) } ?? NSNull()]
         guard let data = try? JSONSerialization.data(withJSONObject: req) else { return nil }
         return String(data: data, encoding: .utf8)
     }
