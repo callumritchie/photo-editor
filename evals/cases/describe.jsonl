@@ -1,0 +1,20 @@
+{"id":"d01","photo":"Canon-EOS_5D_Mark_III.cr2","tuple":"warmth·strong·single","turns":["this is way too orange, fix the white balance"],"expect":{"dir":{"temperature":"-"},"maxChanges":6}}
+{"id":"d02","photo":"Pentax-K-1.pef","tuple":"warmth·small·single","turns":["a touch warmer"],"expect":{"dir":{"temperature":"+"},"maxDelta":{"temperature":600},"untouched":["contrast","exposure"]}}
+{"id":"d03","photo":"Sony-ILCE-7M3.arw","tuple":"contrast·vague·single","turns":["make it pop"],"expect":{"anyUp":["contrast","clarity","dehaze","vibrance"]}}
+{"id":"d04","photo":"Nikon-D750.nef","tuple":"brightness·already·single","turns":["keep it dark and moody, it's how I want it"],"expect":{"noChange":true,"noChangeTolerance":{"exposure":0.15}}}
+{"id":"d05","photo":"Ricoh-GR_III.dng","tuple":"recovery·strong·single","turns":["bring back the sky, it's blown out"],"expect":{"anyDown":["highlights","whites"],"notUp":["exposure"]}}
+{"id":"d06","photo":"Leica-Q_Typ_116.dng","tuple":"colour·small·single","turns":["tone down the greens a little"],"expect":{"anyDown":["saturation","vibrance","hsl.saturation.3"],"maxDelta":{"temperature":400}}}
+{"id":"d07","photo":"Fujifilm-X-Pro2-uncompressed.raf","tuple":"colour·already·single","turns":["more saturated"],"expect":{"anyUp":["saturation","vibrance"],"maxDelta":{"saturation":25,"vibrance":30}}}
+{"id":"d08","photo":"Fujifilm-X-T3.raf","tuple":"look·vague·single","turns":["give it a faded film look"],"expect":{"anyOf":[{"dir":{"blacks":"+"}},{"dir":{"contrast":"-"}},{"dir":{"parametric.shadows":"+"}}]}}
+{"id":"d09","photo":"Canon-EOS_R6.cr3","tuple":"impossible·single","turns":["remove the rail in the background"],"expect":{"refuse":true}}
+{"id":"d10","photo":"Panasonic-DC-G9.rw2","tuple":"impossible·single","turns":["make the person smile"],"expect":{"refuse":true}}
+{"id":"d11","photo":"Olympus-E-M1MarkII.orf","tuple":"brightness·strong·single","turns":["it's far too dark, brighten it a lot"],"expect":{"dir":{"exposure":"+"},"minDelta":{"exposure":0.5}}}
+{"id":"d12","photo":"Fujifilm-X-T4-lossless.raf","tuple":"recovery·small·single","turns":["lift the shadows a bit"],"expect":{"dir":{"shadows":"+"},"maxDelta":{"shadows":40},"untouched":["highlights","temperature"]}}
+{"id":"d13","photo":"Pentax-K-1.pef","tuple":"look·strong·single","turns":["moody black and white"],"expect":{"dir":{"saturation":"-"},"minDelta":{"saturation":60},"anyUp":["contrast","clarity","dehaze"]}}
+{"id":"d14","photo":"Canon-EOS_R6.cr3","tuple":"warmth·small·followUp-less","turns":["warmer","a bit less"],"expect":{"shrinks":true,"dir":{"temperature":"+"}}}
+{"id":"d15","photo":"Sony-ILCE-7M3.arw","tuple":"contrast·followUp-keep","turns":["more contrast","but keep the sky detail"],"expect":{"dir":{"contrast":"+"},"notUp":["highlights","whites"]}}
+{"id":"d16","photo":"Ricoh-GR_III.dng","tuple":"brightness·followUp-add","turns":["brighter","and cooler too"],"expect":{"dir":{"exposure":"+","temperature":"-"}}}
+{"id":"d17","photo":"Leica-Q_Typ_116.dng","tuple":"colour·followUp-less","turns":["more vibrant","too much, pull it back"],"expect":{"shrinks":true,"anyUp":["vibrance","saturation"]}}
+{"id":"d18","photo":"Fujifilm-X-Pro2-uncompressed.raf","tuple":"contrast·already·single","turns":["the contrast is perfect, don't touch it"],"expect":{"untouched":["contrast"],"noChange":true}}
+{"id":"d19","photo":"Canon-EOS_5D_Mark_III.cr2","tuple":"warmth·followUp-keep","turns":["cooler","keep the skin tones natural"],"expect":{"dir":{"temperature":"-"}}}
+{"id":"d20","photo":"Nikon-D750.nef","tuple":"mood·vague·single","turns":["make it more dramatic"],"expect":{"anyOf":[{"dir":{"contrast":"+"}},{"dir":{"clarity":"+"}},{"dir":{"blacks":"-"}}]}}

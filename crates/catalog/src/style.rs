@@ -339,6 +339,113 @@ impl Catalog {
     }
 }
 
+/// How well "Auto (my style)" predicts the photographer's own edits (evals). Leave-one-out: each edited
+/// photo is predicted from the others (`predict_style` already leaves the photo out).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StyleEval {
+    /// Edited photos scored (those the model could predict for).
+    pub photos: usize,
+    /// Mean absolute error per slider: the model, Fixtone's defaults, and the mean of your other edits.
+    pub keys: Vec<StyleKeyError>,
+    /// Predictions by stated confidence, with the model's mean error across keys (normalised by range).
+    pub by_confidence: Vec<(String, usize, f32)>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StyleKeyError {
+    pub key: String,
+    pub model: f32,
+    pub defaults: f32,
+    pub mean_of_others: f32,
+}
+
+impl Catalog {
+    /// Score style predictions against the edits they should reproduce. Writes only the feature cache,
+    /// so run it on a copy of the catalog.
+    pub fn style_eval(&mut self) -> Result<StyleEval> {
+        let ids = self.edited_photos(500)?;
+        let specs: Vec<pe_develop::ParamSpec> = STYLE_KEYS
+            .iter()
+            .filter_map(|k| pe_develop::params().iter().find(|p| p.key == *k).cloned())
+            .collect();
+        let value = |s: &Settings, k: &str| pe_develop::value_of(s, k).unwrap_or(0.0);
+        let actual: Vec<(i64, Vec<f32>)> = ids
+            .iter()
+            .filter_map(|&id| {
+                self.develop_settings(id)
+                    .ok()
+                    .map(|s| (id, STYLE_KEYS.iter().map(|k| value(&s, k)).collect()))
+            })
+            .collect();
+        let defaults: Vec<f32> = STYLE_KEYS
+            .iter()
+            .map(|k| value(&Settings::default(), k))
+            .collect();
+        let n = STYLE_KEYS.len();
+        let (mut model, mut dflt, mut mean) = (vec![0f32; n], vec![0f32; n], vec![0f32; n]);
+        let mut conf: std::collections::BTreeMap<&'static str, (usize, f32)> = Default::default();
+        let mut scored = 0usize;
+        for (id, truth) in &actual {
+            let Ok(p) = self.predict_style(*id, None) else {
+                continue;
+            };
+            if p.based_on == 0 {
+                continue;
+            }
+            scored += 1;
+            let mut err_norm = 0f32;
+            for (i, k) in STYLE_KEYS.iter().enumerate() {
+                let predicted = p
+                    .changes
+                    .iter()
+                    .find(|c| c.key == *k)
+                    .map_or(truth[i], |c| c.to);
+                let others: Vec<f32> = actual
+                    .iter()
+                    .filter(|(o, _)| o != id)
+                    .map(|(_, t)| t[i])
+                    .collect();
+                let m = if others.is_empty() {
+                    defaults[i]
+                } else {
+                    others.iter().sum::<f32>() / others.len() as f32
+                };
+                model[i] += (predicted - truth[i]).abs();
+                dflt[i] += (defaults[i] - truth[i]).abs();
+                mean[i] += (m - truth[i]).abs();
+                let range = specs
+                    .iter()
+                    .find(|s| s.key == *k)
+                    .map_or(1.0, |s| (s.max - s.min).max(1e-6));
+                err_norm += (predicted - truth[i]).abs() / range;
+            }
+            let e = conf.entry(p.confidence).or_default();
+            e.0 += 1;
+            e.1 += err_norm / n as f32;
+        }
+        let d = scored.max(1) as f32;
+        Ok(StyleEval {
+            photos: scored,
+            keys: STYLE_KEYS
+                .iter()
+                .enumerate()
+                .map(|(i, k)| StyleKeyError {
+                    key: k.to_string(),
+                    model: model[i] / d,
+                    defaults: dflt[i] / d,
+                    mean_of_others: mean[i] / d,
+                })
+                .collect(),
+            by_confidence: conf
+                .into_iter()
+                .map(|(c, (n, e))| (c.to_string(), n, e / n.max(1) as f32))
+                .collect(),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -98,6 +98,9 @@ enum Cmd {
         #[arg(long, default_value = pe_assist::DEFAULT_MODEL)]
         model: String,
     },
+    /// Evals for Assist (evals/README.md): run the cases, summarise your Assist log, score my style.
+    #[command(subcommand)]
+    Eval(EvalCmd),
     /// List folders in a catalog with image counts.
     Folders { catalog: PathBuf },
     /// List develop presets; import preset files (.pepreset or .xmp) or export one.
@@ -197,6 +200,197 @@ struct RenderOpts {
     /// Do not rotate/flip according to the camera orientation.
     #[arg(long)]
     no_orient: bool,
+}
+
+#[derive(Subcommand)]
+enum EvalCmd {
+    /// Run eval cases: replays cached answers (free); --live asks Claude for missing or stale ones.
+    Run {
+        /// describe, selection, coach, collections or all.
+        #[arg(long, default_value = "all")]
+        suite: String,
+        /// Call Claude for cases without a current cached answer (needs ANTHROPIC_API_KEY).
+        #[arg(long)]
+        live: bool,
+        #[arg(long, default_value = "claude-sonnet-5-5")]
+        model: String,
+        /// Stop before spending more than this, in US dollars.
+        #[arg(long, default_value_t = 1.0)]
+        max_spend: f64,
+        #[arg(long, default_value = "evals")]
+        dir: PathBuf,
+        #[arg(long, default_value = "fixtures/raw")]
+        raw: PathBuf,
+    },
+    /// Summarise the app's Assist log (default: ~/Library/Application Support/Fixtone/assist-traces.jsonl).
+    Traces { file: Option<PathBuf> },
+    /// Score Auto (my style) by leave-one-out on a copy of a catalog (the catalog is not changed).
+    Style { catalog: PathBuf },
+}
+
+fn eval(cmd: EvalCmd) -> Result<()> {
+    match cmd {
+        EvalCmd::Run {
+            suite,
+            live,
+            model,
+            max_spend,
+            dir,
+            raw,
+        } => {
+            let suites = pe_evals::cases::Suite::parse(&suite)
+                .context("suite: describe, selection, coach, collections or all")?;
+            let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
+            anyhow::ensure!(
+                !live || !key.trim().is_empty(),
+                "--live needs ANTHROPIC_API_KEY"
+            );
+            let cfg = pe_evals::Config {
+                cases_dir: dir.join("cases"),
+                cache_dir: dir.join("cache"),
+                raw_dir: raw,
+                model: model.clone(),
+                live,
+                key,
+                max_spend,
+            };
+            let (calls, est) = pe_evals::plan(&cfg, &suites)?;
+            if live {
+                eprintln!("{calls} uncached request(s), about ${est:.2} with {model} (limit ${max_spend:.2})");
+                anyhow::ensure!(est <= max_spend, "estimated ${est:.2} is over --max-spend ${max_spend:.2}: raise it or run one --suite at a time");
+            }
+            let (results, spent) = pe_evals::run(&cfg, &suites)?;
+            let report = pe_evals::report(&results, spent, &model);
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs();
+            let out = dir.join("runs").join(stamp.to_string());
+            std::fs::create_dir_all(&out)?;
+            std::fs::write(out.join("summary.md"), &report)?;
+            let mut traces = String::new();
+            for r in &results {
+                traces += &serde_json::to_string(&serde_json::json!({
+                    "suite": r.suite.name(), "id": r.id, "tuple": r.tuple, "passed": r.passed(),
+                    "status": format!("{:?}", r.status),
+                    "checks": r.outcomes.iter().map(|o| serde_json::json!({"check": o.check, "pass": o.pass, "detail": o.detail})).collect::<Vec<_>>(),
+                    "answer": r.trace, "spent": r.spent,
+                }))?;
+                traces.push('\n');
+            }
+            std::fs::write(out.join("traces.jsonl"), traces)?;
+            println!("{report}");
+            eprintln!("wrote {}", out.display());
+            Ok(())
+        }
+        EvalCmd::Traces { file } => {
+            let path = file.unwrap_or_else(|| {
+                PathBuf::from(std::env::var("HOME").unwrap_or_default())
+                    .join("Library/Application Support/Fixtone/assist-traces.jsonl")
+            });
+            let text = std::fs::read_to_string(&path)
+                .with_context(|| format!("no log at {}", path.display()))?;
+            let mut kinds: std::collections::BTreeMap<String, (usize, f64)> = Default::default();
+            let mut outcomes: std::collections::BTreeMap<String, usize> = Default::default();
+            let (mut amount_sum, mut amount_n, mut offs) = (0.0, 0usize, 0usize);
+            for line in text.lines() {
+                let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+                    continue;
+                };
+                match v["type"].as_str() {
+                    Some("request") => {
+                        let k = kinds
+                            .entry(v["kind"].as_str().unwrap_or("?").to_string())
+                            .or_default();
+                        k.0 += 1;
+                        k.1 += v["costUsd"].as_f64().unwrap_or(0.0);
+                    }
+                    Some("outcome") => {
+                        *outcomes
+                            .entry(v["outcome"].as_str().unwrap_or("?").to_string())
+                            .or_default() += 1;
+                        if v["outcome"] == "applied" {
+                            amount_sum += v["amount"].as_f64().unwrap_or(1.0);
+                            amount_n += 1;
+                            offs += v["off"].as_array().map_or(0, |a| a.len());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            println!("Assist log: {}", path.display());
+            for (k, (n, c)) in &kinds {
+                println!("  {k:<10} {n:>4} request(s)  ${c:.3}");
+            }
+            for (o, n) in &outcomes {
+                println!("  {o:<10} {n:>4}");
+            }
+            if amount_n > 0 {
+                println!(
+                    "  applied with an average Amount of {:.0}%, {offs} suggestion(s) turned off",
+                    amount_sum / amount_n as f64 * 100.0
+                );
+            }
+            Ok(())
+        }
+        EvalCmd::Style { catalog } => {
+            // predict_style caches features in the catalog, so score a throwaway copy.
+            let copy = std::env::temp_dir().join(format!("pe-style-eval-{}", std::process::id()));
+            copy_dir(&catalog, &copy)?;
+            let result = (|| -> Result<pe_catalog::style::StyleEval> {
+                let mut cat = pe_catalog::Catalog::open(&copy)?;
+                Ok(cat.style_eval()?)
+            })();
+            let _ = std::fs::remove_dir_all(&copy);
+            let e = result?;
+            if e.photos == 0 {
+                println!(
+                    "Nothing to score: Auto (my style) learns from at least {} edited photos, and each one is predicted from the others.",
+                    pe_catalog::style::MIN_EXAMPLES
+                );
+                return Ok(());
+            }
+            println!(
+                "Auto (my style), leave-one-out over {} edited photo(s). Mean absolute error:",
+                e.photos
+            );
+            println!(
+                "  {:<12} {:>8} {:>10} {:>14}",
+                "slider", "model", "defaults", "mean of edits"
+            );
+            for k in &e.keys {
+                let better = if k.model <= k.mean_of_others.min(k.defaults) {
+                    "✓"
+                } else {
+                    " "
+                };
+                println!(
+                    "  {:<12} {:>8.2} {:>10.2} {:>14.2} {better}",
+                    k.key, k.model, k.defaults, k.mean_of_others
+                );
+            }
+            for (c, n, err) in &e.by_confidence {
+                println!(
+                    "  {c:<7} confidence: {n} photo(s), mean error {:.1}% of range",
+                    err * 100.0
+                );
+            }
+            Ok(())
+        }
+    }
+}
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let dest = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            copy_dir(&e.path(), &dest)?;
+        } else {
+            std::fs::copy(e.path(), dest)?;
+        }
+    }
+    Ok(())
 }
 
 fn main() -> Result<()> {
@@ -402,6 +596,7 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        Cmd::Eval(e) => eval(e),
         Cmd::DescribeCollection {
             catalog,
             text,
