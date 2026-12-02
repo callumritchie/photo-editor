@@ -107,6 +107,7 @@ All five were fixed, with unit tests. Also, d07's limit of 25 saturation came fr
 ## Run 6 (inspector section names changed, $0.48): 45 of 46
 - Only the section names in the slider table changed, so every case was asked again.
 - c02: the coach cited shadow clipping at 0.10% as evidence ("clipping is real" failed). Asked once more, it passed. Watch for this on the held-out set.
+- The collections prompt still used an old name for auto collections; after the fix, collections were asked again: 10 of 10 ($0.03).
 
 ## Audit (eval-audit, 2026-12-02)
 In order of impact:

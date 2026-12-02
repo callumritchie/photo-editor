@@ -1098,7 +1098,7 @@ pub struct Vocabulary {
     pub subjects: Vec<String>,
 }
 
-/// Claude's rules for a auto collection: unchecked JSON (the catalog validates it) and a name.
+/// Claude's rules for an auto collection: unchecked JSON (the catalog validates it) and a name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RulesAnswer {
@@ -1136,13 +1136,13 @@ analysed | boolean | is | \n\
 subject | text | contains notContains | scene labels such as dog, beach, sky\n\
 photoText | text | contains notContains | text recognised in the photo";
 
-const RULES_SYSTEM: &str = "You turn a photographer's description of a set of photos into rules for a smart \
+const RULES_SYSTEM: &str = "You turn a photographer's description of a set of photos into rules for an auto \
 collection in Fixtone, a photo library. Use only the fields and operators listed. Prefer the library's own \
 names (keywords, cameras, lenses, collections) when the description refers to them. Dates are relative to \
 today. Match \"all\" unless the description says \"or\". Give a short, natural collection name in British \
 English. If the description can't be expressed with these fields, return no rules and name it \"Not possible\".";
 
-/// Request body for a auto collection described in words (no network).
+/// Request body for an auto collection described in words (no network).
 pub fn rules_body(text: &str, vocab: &Vocabulary, today: &str, model: &str) -> Value {
     let field_names = [
         "rating",

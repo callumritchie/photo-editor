@@ -138,7 +138,7 @@ pub enum RuleError {
 pub trait RuleContext {
     /// Digest of default develop settings (for `edited`).
     fn default_digest(&self) -> String;
-    /// Rules of a auto collection, or `None` for a static one (or unknown id).
+    /// Rules of an auto collection, or `None` for a static one (or unknown id).
     fn smart_rules(&self, collection_id: i64) -> Option<RuleSet>;
 }
 
