@@ -72,15 +72,17 @@ struct AssistMarkersOverlay: View, Equatable {
     /// Keep markers clear of the compare labels along the bottom edge.
     var bottomBand: CGFloat = 0
     let toggleClipping: () -> Void
+    /// Try from a note on the photo (describe answers; nil for the coach, whose notes are already applied).
+    var tryNote: ((Int) -> Void)? = nil
 
     static func == (a: Self, b: Self) -> Bool {
         a.markers == b.markers && a.live === b.live && a.compare === b.compare && a.clippingOn == b.clippingOn
-            && a.avoid == b.avoid && a.bottomBand == b.bottomBand
+            && a.avoid == b.avoid && a.bottomBand == b.bottomBand && (a.tryNote == nil) == (b.tryNote == nil)
     }
 
     var body: some View {
         MarkersContent(markers: markers, live: live, compare: compare, clippingOn: clippingOn, avoid: avoid,
-                       bottomBand: bottomBand, toggleClipping: toggleClipping)
+                       bottomBand: bottomBand, toggleClipping: toggleClipping, tryNote: tryNote)
     }
 }
 
@@ -92,12 +94,16 @@ private struct MarkersContent: View {
     let avoid: CGRect?
     let bottomBand: CGFloat
     let toggleClipping: () -> Void
+    let tryNote: ((Int) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let minGap: CGFloat = 28
 
     var body: some View {
-        if live.visible && !compare.dragging && !markers.isEmpty {
+        // Hidden while the divider moves by fading out, not by leaving the view tree: taking a view out in the
+        // middle of the divider's drag (with a note open) cancelled the drag.
+        let hidden = compare.dragging
+        if live.visible && !markers.isEmpty {
             GeometryReader { g in
                 let pos = layout(g.size)
                 ZStack(alignment: .topLeading) {
@@ -110,6 +116,8 @@ private struct MarkersContent: View {
                     }
                 }
             }
+            .opacity(hidden ? 0 : 1)
+            .allowsHitTesting(!hidden)
         }
     }
 
@@ -151,8 +159,14 @@ private struct MarkersContent: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 6) {
-                if let s = m.section { Text(s).font(FX.T.caption).foregroundStyle(FX.C.textTertiary) }
+                if tryNote != nil {
+                    Text("Not in the preview").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                } else if let s = m.section { Text(s).font(FX.T.caption).foregroundStyle(FX.C.textTertiary) }
                 Spacer(minLength: 0)
+                if let tryNote {
+                    Button("Try this") { tryNote(m.number) }
+                        .buttonStyle(FXButtonStyle(kind: .neutral, small: true))
+                }
                 if m.clipping {
                     Button(clippingOn ? "Hide clipping" : "Show clipping", action: toggleClipping)
                         .buttonStyle(FXButtonStyle(kind: .neutral, small: true))
@@ -188,7 +202,7 @@ private struct MarkerPin: View {
         } label: {
             MarkerBadge(number: marker.number, size: 22, highlighted: on)
                 .shadow(color: FX.C.photoShadow, radius: 4, y: 2)
-                .scaleEffect(on && !reduceMotion ? 1.18 : 1)
+                .scaleEffect(on && !reduceMotion ? 1.12 : 1)
                 .animation(reduceMotion ? nil : FX.M.press, value: on)
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
@@ -222,5 +236,110 @@ private struct GrowIn: ViewModifier {
             .onAppear {
                 withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .timingCurve(0.23, 1, 0.32, 1, duration: 0.16)) { shown = true }
             }
+    }
+}
+
+/// "Worth trying next" in the AI assist tab: one row per pin on the photo, linked both ways (hover one,
+/// the other lights; click a row, its note opens on the photo). Describe answers' suggestions are not
+/// in the preview: Try sends one as your next request. The coach's observations already are, so their
+/// rows have no Try. Show on photo (or M) hides the pins; the rows stay.
+struct WorthTryingSection: View {
+    @ObservedObject var model: DevelopModel
+    @ObservedObject var live: MarkerState
+    @State private var collapsed = false
+
+    private var coach: Bool { !model.assist.observations.isEmpty }
+
+    var body: some View {
+        let hidden = model.hiddenNotes
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Button { collapsed.toggle() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(FX.C.textTertiary)
+                        Text(coach ? "What the coach noticed" : "Worth trying next").font(FX.T.section).foregroundStyle(FX.C.textPrimary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(collapsed ? "Show the suggestions" : "Hide the suggestions")
+                Spacer(minLength: 4)
+                Toggle(isOn: $live.visible) {
+                    Text("Show on photo").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                }
+                .toggleStyle(.switch).controlSize(.mini)
+                .help("Show the numbered pins on the photo (M)")
+            }
+            if !collapsed {
+                ForEach(model.assistMarkers) { m in
+                    Group {
+                        if hidden.contains(m.number) {
+                            hiddenRow(m)
+                        } else {
+                            row(m)
+                        }
+                    }
+                    .id("note-\(m.number)")
+                }
+            }
+        }
+    }
+
+    private func row(_ m: AssistMarker) -> some View {
+        let open = live.open == m.number
+        let lit = open || live.hovered == m.number
+        return HStack(alignment: .top, spacing: 10) {
+            MarkerBadge(number: m.number, size: 20, highlighted: lit)
+            Text(m.text).font(FX.T.label.weight(.regular)).lineSpacing(4)
+                .foregroundStyle(lit ? FX.C.textPrimary : FX.C.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .trailing, spacing: 2) {
+                if !coach {
+                    Button("Try") { model.tryNote(m.number) }
+                        .buttonStyle(FXButtonStyle(kind: .neutral, small: true))
+                        .disabled(model.assist.refining)
+                        .help("Ask for this next. It builds on the suggestions showing; nothing is applied yet.")
+                }
+                ThumbButtons(vote: model.assist.noteVotes[m.number], up: "Good suggestion", down: "Not useful") { [weak model] v in
+                    model?.voteNote(m.number, model?.assist.noteVotes[m.number] == v ? nil : v)
+                }
+            }
+        }
+        .padding(EdgeInsets(top: 10, leading: 8, bottom: 10, trailing: 10))
+        .background(RoundedRectangle(cornerRadius: FX.R.md).fill(lit ? FX.C.accentSubtle : FX.C.glassControl.opacity(0.5)))
+        .overlay(alignment: .leading) {
+            if open { Rectangle().fill(FX.C.accent).frame(width: 2).padding(.vertical, 6) }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: FX.R.md))
+        .onTapGesture {
+            live.visible = true
+            live.open = open ? nil : m.number
+        }
+        .onHover { live.hovered = $0 ? m.number : (live.hovered == m.number ? nil : live.hovered) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Suggestion \(m.number): \(m.text)")
+    }
+
+    private func hiddenRow(_ m: AssistMarker) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Text("\(m.number)").font(.system(size: 11, weight: .bold)).foregroundStyle(FX.C.textOnAccent)
+                    .frame(width: 20, height: 20).background(Circle().fill(FX.C.latent))
+                Text("Hidden. Thanks, noted.").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                Spacer(minLength: 4)
+                Button("Undo") { model.voteNote(m.number, nil) }.buttonStyle(FXButtonStyle(kind: .ghost, small: true))
+            }
+            if model.assist.noteReasons[m.number] == nil {
+                ChipFlow {
+                    ForEach(["Already fine", "Wrong spot", "Not my style"], id: \.self) { r in
+                        PromptChip(r, local: true) { model.noteReason(m.number, r) }
+                    }
+                }
+            }
+        }
+        .padding(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 10))
+        .overlay(RoundedRectangle(cornerRadius: FX.R.md).strokeBorder(FX.C.borderDefault, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
     }
 }

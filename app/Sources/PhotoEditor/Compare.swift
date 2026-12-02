@@ -37,7 +37,9 @@ extension DevelopModel {
     var beforeSettings: DevelopSettings { assist.phase == .result ? (state?.settings ?? settings) : originalAligned }
 
     var compareLabels: (before: String, after: String) {
-        assist.phase == .result ? ("Now", "Suggested") : ("Original", "Edited")
+        assist.phase == .result
+            ? ("Now", "This answer · \(assist.accepted.count) change\(assist.accepted.count == 1 ? "" : "s")")
+            : ("Original", "Edited")
     }
 
     /// `\`: the original, unedited photo (no crop). Off again on any edit.
@@ -233,7 +235,11 @@ enum SplitDragTest {
                 if window == nil { try? await Task.sleep(for: .milliseconds(100)) }
             }
             guard let window, let content = window.contentView else { write("no window\n"); return }
-            try? await Task.sleep(for: .seconds(2))
+            // Gestures only run in the key window, and a launched app isn't always brought to the front.
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            // Settle: markers enter, the before image arrives, an Object selection finishes snapping.
+            try? await Task.sleep(for: .seconds(Double(ProcessInfo.processInfo.environment["PE_TEST_SETTLE"] ?? "") ?? 2))
             // SwiftUI's global space is the window content's, top-left origin; AppKit's is bottom-left.
             let y = content.bounds.height - frame.midY
             let send = { (type: NSEvent.EventType, fx: Double) in

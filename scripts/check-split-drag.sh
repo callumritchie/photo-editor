@@ -11,8 +11,11 @@ WORK=$(mktemp -d)
 LIB=$WORK/check.pecat
 trap 'rm -rf "$WORK"' EXIT
 cargo build --release -q -p pe-cli 2>/dev/null
+# The app may not read ~/Documents without a privacy prompt (each build is a new ad-hoc signature), so the
+# samples are copied to the temp folder first.
+mkdir -p "$WORK/raw" && cp fixtures/raw/* "$WORK/raw/"
 "$PE" new "$LIB" >/dev/null
-"$PE" import "$LIB" fixtures/raw >/dev/null 2>&1
+"$PE" import "$LIB" "$WORK/raw" >/dev/null 2>&1
 IDX=$(sqlite3 "$LIB/catalog.sqlite" "select f.name from images i join files f on f.id = i.file_id
       where i.master_id is null and (i.stack_id is null or i.stack_position = 0) order by i.capture_time" \
       | grep -n -x Pentax-K-1.pef | cut -d: -f1)
@@ -39,5 +42,6 @@ check() { # name, target, then extra env pairs
 check plain     0.200 PE_COMPARE=split
 check answer    0.800 PE_ASSIST_FIXTURE="$FIXTURE"
 check note-open 0.300 PE_ASSIST_FIXTURE="$FIXTURE" PE_MARKER_OPEN=1
-check selection 0.700 PE_ASSIST_FIXTURE="$FIXTURE" PE_ASSIST_SELECT=0.55,0.35,0.85,0.7
+# The Object selection snaps on device for a few seconds first (a drag during it is interrupted).
+check selection 0.700 PE_ASSIST_FIXTURE="$FIXTURE" PE_ASSIST_SELECT=0.55,0.35,0.85,0.7 PE_TEST_SETTLE=6
 exit $fail

@@ -61,6 +61,16 @@ enum AssistTraceLog {
                 "outcome": outcome, "off": off.sorted(), "amount": amount])
     }
 
+    /// Your thumbs on an answer or one of its suggestions (and, for a thumbs-down, why), for the evals.
+    static func feedback(_ trace: String?, target: String, vote: Int?, text: String? = nil, reason: String? = nil) {
+        guard enabled, let trace else { return }
+        var o: [String: Any] = ["type": "feedback", "trace": trace, "ts": ISO8601DateFormatter().string(from: Date()),
+                                "target": target, "vote": vote ?? 0]
+        if let text { o["text"] = text }
+        if let reason { o["reason"] = reason }
+        append(o)
+    }
+
     static func clear() {
         queue.async { try? FileManager.default.removeItem(at: url) }
     }

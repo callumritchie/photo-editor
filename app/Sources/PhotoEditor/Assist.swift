@@ -1,8 +1,7 @@
-// Assist (M11 stage 3): "Describe an edit". The decided design ("On the sliders", DESIGN.md › Assist):
-// the Ask field sits at the top of the inspector; Claude's suggestions show on the sliders themselves
-// as amber ghost thumbs with a ✓ toggle; the photo previews the accepted suggestions; a bar at the
-// bottom holds the count, cost, Discard and Apply. Apply is one history step. Nothing is applied
-// without the photographer choosing it.
+// Assist (M11 stage 3): "Describe an edit". Claude's suggestions show on the sliders themselves as amber
+// ghost thumbs with a ✓ toggle, and the photo previews the accepted ones. The conversation lives in the
+// AI assist tab (AssistPanel.swift); Apply is one history step. Nothing is applied without the
+// photographer choosing it.
 
 import AppKit
 import CPeFFI
@@ -64,6 +63,8 @@ struct AssistTurn: Hashable {
     let changes: [AssistChange]
     /// What it was about, when it was asked about a selection ("Object", "Eyes").
     var selection: String? = nil
+    /// The suggestion it came from, when it was sent with Try (its number at the time).
+    var fromSuggestion: Int? = nil
 
     var json: [String: Any] {
         ["prompt": prompt, "explanation": explanation, "changes": changes.map { ["key": $0.key, "to": $0.to] }]
@@ -169,6 +170,12 @@ struct AssistState {
     var amount = 1.0
     /// The local log entry for the suggestions showing, for their outcome (AssistTrace.swift).
     var traceId: String?
+    /// Requests in the unapplied draft: a follow-up (typed or Try) builds on it, and one Apply commits all.
+    var draftRequests = 0
+    /// Your thumbs on the answer showing (+1 or -1) and on its suggestions, by number; hidden ones and why.
+    var vote: Int?
+    var noteVotes: [Int: Int] = [:]
+    var noteReasons: [Int: String] = [:]
 
     var accepted: [AssistChange] { proposal?.changes.filter { !off.contains($0.key) } ?? [] }
 }
@@ -256,6 +263,7 @@ extension DevelopModel {
                 ClaudeSpend.record(dollars: c.proposal.costUsd)
                 assist.proposal = c.proposal
                 assist.observations = c.observations
+                assist.draftRequests = 1
                 assist.turns.append(AssistTurn(prompt: assist.prompt, explanation: c.proposal.explanation, changes: c.proposal.changes))
                 if c.observations.isEmpty && c.proposal.changes.isEmpty {
                     assist.phase = .failed("Nothing stands out. Exposure, white balance and clipping all look right for this photo.")
@@ -337,7 +345,7 @@ extension DevelopModel {
 
     /// Ask Claude. With a thread on this photo it is a follow-up: the earlier turns go with it, and while
     /// it is on its way the current suggestions stay on screen.
-    func ask(_ text: String) {
+    func ask(_ text: String, fromSuggestion: Int? = nil) {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return }
         let followUp = !assist.turns.isEmpty
@@ -380,17 +388,22 @@ extension DevelopModel {
                 // An empty answer to a follow-up ("keep the skin natural" when nothing more is needed) keeps the
                 // suggestions showing: the reply goes in the thread (evals/FAILURES.md, F2).
                 if followUp && p.isEmpty, assist.phase == .result, let current = assist.proposal, !current.isEmpty {
-                    assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: current.changes, selection: selection?.label))
+                    assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: current.changes,
+                                                   selection: selection?.label, fromSuggestion: fromSuggestion))
+                    assist.draftRequests += 1
                     return
                 }
                 // A follow-up answer is the whole proposal again (from the photo's settings), so it replaces
                 // the last one; ticks you turned off stay off only for values that didn't change.
                 let previous = Dictionary((assist.proposal?.changes ?? []).map { ($0.key, $0.to) }, uniquingKeysWith: { $1 })
+                assist.draftRequests = followUp && assist.phase == .result ? assist.draftRequests + 1 : 1
+                assist.vote = nil; assist.noteVotes = [:]; assist.noteReasons = [:]
                 assist.off = assist.off.filter { k in p.changes.contains { $0.key == k && previous[k] == $0.to } }
                 assist.amount = 1
                 assist.proposal = p
                 assist.observations = []
-                assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: p.changes, selection: selection?.label))
+                assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: p.changes,
+                                               selection: selection?.label, fromSuggestion: fromSuggestion))
                 assist.phase = p.isEmpty ? .failed(p.explanation.isEmpty ? "Nothing to change: this already matches." : p.explanation) : .result
                 updateAssistPreview()
             } else {
@@ -430,6 +443,36 @@ extension DevelopModel {
 
     /// Start a new thread on this photo (keeps nothing).
     func newAssistThread() { discardAssist() }
+
+    /// Try: send a suggestion as the next request. It builds on the draft (nothing is applied first).
+    func tryNote(_ number: Int) {
+        guard let m = assistMarkers.first(where: { $0.number == number }) else { return }
+        markerLive.open = nil
+        ask(m.text, fromSuggestion: number)
+    }
+
+    /// Thumbs on the answer showing (+1, -1; the same again clears it). Kept in the local Assist log.
+    func voteAnswer(_ v: Int) {
+        assist.vote = assist.vote == v ? nil : v
+        AssistTraceLog.feedback(assist.traceId, target: "answer", vote: assist.vote)
+    }
+
+    /// Thumbs on a suggestion. Down hides it (Undo brings it back) and asks, optionally, why.
+    func voteNote(_ number: Int, _ v: Int?) {
+        assist.noteVotes[number] = v
+        if v != -1 { assist.noteReasons[number] = nil }
+        if v == -1, markerLive.open == number { markerLive.open = nil }
+        let text = assistMarkers.first { $0.number == number }?.text
+        AssistTraceLog.feedback(assist.traceId, target: "note \(number)", vote: v, text: text)
+    }
+
+    func noteReason(_ number: Int, _ reason: String) {
+        assist.noteReasons[number] = reason
+        AssistTraceLog.feedback(assist.traceId, target: "note \(number)", vote: -1, reason: reason)
+    }
+
+    /// Suggestions you turned down are left off the photo.
+    var hiddenNotes: Set<Int> { Set(assist.noteVotes.filter { $0.value == -1 }.keys) }
 
     /// Settings with the accepted suggestions applied (temperature/tint make white balance custom).
     /// The masks it adds go on the end; a crop is shown as a ghost on the photo and only set on Apply.
@@ -514,6 +557,13 @@ extension DevelopModel {
         if let n = Int(env["PE_MARKER_OPEN"] ?? "") {
             Task { try? await Task.sleep(for: .milliseconds(500)); markerLive.open = n }
         }
+        // PE_MARKER_HOVER=n: hover suggestion n; PE_NOTE_DOWN=n: thumbs-down on it (snapshots).
+        if let n = Int(env["PE_MARKER_HOVER"] ?? "") {
+            Task { try? await Task.sleep(for: .milliseconds(500)); markerLive.hovered = n }
+        }
+        if let n = Int(env["PE_NOTE_DOWN"] ?? "") {
+            Task { try? await Task.sleep(for: .milliseconds(500)); voteNote(n, -1) }
+        }
         if let c = try? JSONDecoder().decode(CoachResult.self, from: data) {
             assist.prompt = "What would improve this?"
             assist.proposal = c.proposal
@@ -532,6 +582,7 @@ extension DevelopModel {
                                                     answer: raw, latency: 0)
         }
         assist.turns = [AssistTurn(prompt: assist.prompt, explanation: p.explanation, changes: p.changes, selection: selection?.label)]
+        assist.draftRequests = 1
         // PE_ASSIST_TURNS=n: n earlier requests in the thread (worst-case snapshots).
         if let n = Int(env["PE_ASSIST_TURNS"] ?? ""), n > 1 {
             let earlier = (1..<n).map { i in
@@ -605,201 +656,6 @@ extension DevelopModel {
 
 // MARK: - Views
 
-/// The Ask field at the top of the inspector. ⌘K focuses it; there is no panel to open or close.
-/// Above it, this photo's thread; under it, starting chips (idle) or refinements (while suggestions show).
-/// ↩ sends what you typed; with nothing typed while suggestions show, ↩ applies them.
-struct AskField: View {
-    @ObservedObject var model: DevelopModel
-    @FocusState.Binding var focused: Bool
-    @State private var text = ""
-    @Environment(\.inspectorHeight) private var inspectorHeight
-
-    private var thinking: Bool { model.assist.phase == .thinking || model.assist.refining }
-    private var result: Bool { model.assist.phase == .result }
-    private var active: Bool { thinking || result }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if !model.assist.turns.isEmpty && !DevFlags.perfOff.contains("thread") {
-                AssistThreadView(turns: model.assist.turns) { [weak model] in model?.newAssistThread() }.equatable()
-            }
-            HStack(spacing: 8) {
-                Image(systemName: "sparkle").font(.system(size: 12)).foregroundStyle(FX.C.textSecondary)
-                TextField(placeholder, text: $text)
-                    .textFieldStyle(.plain)
-                    .font(FX.T.body)
-                    .focused($focused)
-                    .onSubmit(submit)
-                    .onExitCommand { model.discardAssist(); focused = false }
-                    .accessibilityLabel(model.assist.turns.isEmpty ? "Describe an edit for Claude" : "Ask Claude a follow-up")
-                Text("⌘K").font(FX.T.micro).foregroundStyle(FX.C.textTertiary)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(Capsule().fill(FX.C.glassControl))
-            .overlay(Capsule().strokeBorder(active ? FX.C.accent.opacity(0.6) : .clear))
-            if thinking {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.mini)
-                    Text(model.assist.refining ? "Refining…" : "Reading the photo…").font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
-                    Spacer()
-                    Button("Cancel") { cancel() }.buttonStyle(FXButtonStyle(kind: .ghost, small: true))
-                }
-                .padding(.horizontal, 4)
-            } else if case .failed(let message) = model.assist.phase {
-                HStack(alignment: .top, spacing: 6) {
-                    Text(message).font(FX.T.caption).foregroundStyle(FX.C.textSecondary).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button { model.discardAssist() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).foregroundStyle(FX.C.textTertiary).accessibilityLabel("Dismiss")
-                }
-                .padding(.horizontal, 4)
-            } else if model.assist.phase == .idle && !DevFlags.perfOff.contains("chips") {
-                AssistStartChips(chips: model.promptChips, coach: { [weak model] in model?.coach() },
-                                 style: { [weak model] in model?.autoMyStyle() }, send: { [weak model] in model?.ask($0) })
-                    .equatable()
-            } else if result && !DevFlags.perfOff.contains("refine") {
-                AssistRefinements(amount: model.assist.amount, followUps: model.assist.proposal?.followUps ?? [],
-                                  setAmount: { [weak model] in model?.setAssistAmount($0) },
-                                  send: { [weak model] in model?.ask($0) })
-                    .equatable()
-            }
-        }
-        // At most about a third of the inspector: the thread gives way first, so Apply and the sliders
-        // always stay on the panel however long the conversation gets.
-        // Sized to its content (fixedSize), up to that share: a cap, not a box to fill.
-        .frame(maxHeight: max(180, inspectorHeight * 0.4), alignment: .top)
-        .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: model.assist.phase, initial: true) { _, phase in
-            // What you asked moves into the thread once it is answered; the field is free for a follow-up.
-            if phase != .thinking { text = "" }
-        }
-    }
-
-    private var placeholder: String {
-        if result { return "Refine: \u{201C}a bit less\u{201D}, \u{201C}keep the sky\u{201D}…" }
-        return model.assist.turns.isEmpty ? "Describe an edit…" : "Ask a follow-up…"
-    }
-
-    private func submit() {
-        let t = text.trimmingCharacters(in: .whitespaces)
-        if t.isEmpty { if result { model.applyAssist(reduceMotion: false) }; return }
-        send(t)
-    }
-
-    private func send(_ t: String) {
-        text = t
-        model.ask(t)
-    }
-
-    private func cancel() {
-        if model.assist.refining {
-            model.assist.refining = false
-            model.assist.generation += 1
-        } else {
-            model.discardAssist()
-        }
-    }
-}
-
-// The pieces below take values, not the model, and are Equatable: a slider tick changes `settings` on the
-// model, and without this every one of them re-evaluated on every tick (measured: about 4.5 ms per tick
-// with suggestions showing, against main).
-
-/// This photo's thread: the last two turns, older ones folded away; it scrolls past 180 pt.
-struct AssistThreadView: View, Equatable {
-    let turns: [AssistTurn]
-    let onNew: () -> Void
-    @State private var expanded = false
-    /// Its natural height, so it takes only what it needs up to 180 pt and then scrolls.
-    @State private var threadHeight: CGFloat = 0
-
-    static func == (a: Self, b: Self) -> Bool { a.turns == b.turns }
-
-    var body: some View {
-        let hidden = expanded ? 0 : max(0, turns.count - 2)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("This photo · \(turns.count) request\(turns.count == 1 ? "" : "s")").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
-                Spacer()
-                Button("New") { onNew(); expanded = false }
-                    .buttonStyle(FXButtonStyle(kind: .ghost, small: true))
-                    .help("Start again: the next request won't refer to these")
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if hidden > 0 {
-                        Button("Show \(hidden) earlier") { expanded = true }.buttonStyle(FXButtonStyle(kind: .ghost, small: true))
-                    }
-                    ForEach(Array(turns.enumerated().dropFirst(hidden)), id: \.offset) { i, t in
-                        VStack(alignment: .trailing, spacing: 4) {
-                            if let sel = t.selection {
-                                Text(sel).font(FX.T.caption.weight(.medium)).foregroundStyle(FX.C.suggestion)
-                                    .padding(.horizontal, 7).frame(height: 18)
-                                    .background(Capsule().fill(FX.C.accentSubtle))
-                                    .accessibilityLabel("About the selection: \(sel)")
-                            }
-                            Text(t.prompt)
-                                .font(FX.T.caption).foregroundStyle(FX.C.textPrimary)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12).fill(FX.C.glassControl))
-                                .fixedSize(horizontal: false, vertical: true)
-                            if !t.explanation.isEmpty {
-                                Text(t.explanation)
-                                    .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .opacity(i == turns.count - 1 ? 1 : 0.7)
-                    }
-                }
-                .background(GeometryReader { g in Color.clear.preference(key: ThreadHeightKey.self, value: g.size.height) })
-            }
-            // Never taller than 180 pt; shrinks first (to 44 pt) when the inspector is short.
-            .frame(minHeight: min(max(threadHeight, 1), 44), maxHeight: min(max(threadHeight, 1), 180))
-            .defaultScrollAnchor(.bottom)
-            .onPreferenceChange(ThreadHeightKey.self) { threadHeight = $0 }
-        }
-        .padding(.horizontal, 4)
-    }
-}
-
-/// Subtler / Stronger and Amount (local, instant) on one row; Claude's follow-ups (a request each) under.
-struct AssistRefinements: View, Equatable {
-    let amount: Double
-    let followUps: [String]
-    let setAmount: (Double) -> Void
-    let send: (String) -> Void
-
-    static func == (a: Self, b: Self) -> Bool { a.amount == b.amount && a.followUps == b.followUps }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                PromptChip("Subtler", local: true) { setAmount(amount - 0.25) }
-                    .help("Scale the suggestions down. No request.")
-                PromptChip("Stronger", local: true) { setAmount(amount + 0.25) }
-                    .help("Scale the suggestions up. No request.")
-                Slider(value: Binding(get: { amount }, set: { setAmount(($0 * 20).rounded() / 20) }), in: 0...1.5)
-                    .controlSize(.mini)
-                    .help("Amount of the suggestions (0–150%)")
-                    .accessibilityLabel("Amount of the suggestions")
-                    .accessibilityValue("\(Int((amount * 100).rounded())) percent")
-                Text("\(Int((amount * 100).rounded()))%")
-                    .font(FX.T.value)
-                    .foregroundStyle(amount == 1 ? FX.C.textTertiary : FX.C.textPrimary)
-                    .frame(width: 38, alignment: .trailing)
-            }
-            if !followUps.isEmpty {
-                ChipFlow {
-                    ForEach(followUps, id: \.self) { c in PromptChip(c) { send(c) } }
-                }
-            }
-        }
-    }
-}
-
 /// Starting chips while nothing is asked: the coach, your style, and two from the photo.
 struct AssistStartChips: View, Equatable {
     let chips: [String]
@@ -818,11 +674,6 @@ struct AssistStartChips: View, Equatable {
             ForEach(chips, id: \.self) { c in PromptChip(c) { send(c) } }
         }
     }
-}
-
-private struct ThreadHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// A prompt suggestion. Local ones (Subtler, Stronger) are outlined: they change nothing on Claude's side.
