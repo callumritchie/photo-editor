@@ -1,0 +1,70 @@
+{
+  "fingerprint": "950ce50ad8233ee30f01a2dc2814acaaff0b9bd5ab5383700d63b38284bc9579",
+  "asShot": [
+    8557.479,
+    -15.549018
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.21861845,
+    "shadowClipPct": 0.00214472,
+    "highlightClipPoint": {
+      "x": 0.5705339,
+      "y": 0.99839497
+    },
+    "shadowClipPoint": {
+      "x": 0.08175223,
+      "y": 0.4714495
+    },
+    "meanLuma": 73.50298,
+    "warmLean": 10.551225,
+    "greenLean": 13.952982
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0,\"right\":1,\"top\":0,\"use\":false},\"explanation\":\"Brightened the selected canoe with a local exposure and shadows lift, plus a little saturation to keep the blue lively.\",\"followUps\":[\"Deepen the greens in the foliage\",\"Add a little depth to the water\",\"Cool the sky glow\"],\"inverse\":[],\"local\":[{\"key\":\"exposure\",\"value\":0.6},{\"key\":\"shadows\",\"value\":30},{\"key\":\"saturation\",\"value\":10}],\"notes\":[{\"point\":{\"x\":0.5,\"y\":0.85},\"text\":\"The canoe's blue hull and deck are lifted here.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcsxhnyq2EoBi3JTQHZU",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2893,
+      "inference_geo": "global",
+      "input_tokens": 3991,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2893,
+          "input_tokens": 3991,
+          "model": null,
+          "output_tokens": 227,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 227,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

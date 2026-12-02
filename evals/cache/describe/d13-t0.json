@@ -1,0 +1,64 @@
+{
+  "fingerprint": "8232ab0d8fb943b017ddfd31875f7831e1e95227df197683ede41bb2c95ea8e0",
+  "asShot": [
+    5331.3687,
+    -5.879764
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": null,
+    "shadowClipPoint": null,
+    "meanLuma": 110.13789,
+    "warmLean": -24.793882,
+    "greenLean": -2.9363594
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"saturation\",\"value\":-100},{\"key\":\"contrast\",\"value\":35},{\"key\":\"highlights\",\"value\":-30},{\"key\":\"shadows\",\"value\":-15},{\"key\":\"blacks\",\"value\":-30},{\"key\":\"clarity\",\"value\":25},{\"key\":\"hsl.luminance.5\",\"value\":-45},{\"key\":\"hsl.luminance.4\",\"value\":-30},{\"key\":\"vignette.amount\",\"value\":-35},{\"key\":\"exposure\",\"value\":-0.3}],\"explanation\":\"Converted to black and white with firmer contrast, darker blue sky, deeper blacks and a soft vignette for a moody feel.\",\"followUps\":[\"Brighten the snowy peak\",\"Add film grain\",\"Darken the sky more\"],\"notes\":[{\"point\":{\"x\":0.6,\"y\":0.12},\"text\":\"Sky darkens so the clouds stand out.\"},{\"point\":{\"x\":0.3,\"y\":0.25},\"text\":\"Cliff face gains punchy rocky texture.\"},{\"point\":{\"x\":0.4,\"y\":0.75},\"text\":\"River turns to a deep, moody grey.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcstaNPmqBs7PEFViEoN",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2273,
+      "inference_geo": "global",
+      "input_tokens": 3467,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2273,
+          "input_tokens": 3467,
+          "model": null,
+          "output_tokens": 367,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 367,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

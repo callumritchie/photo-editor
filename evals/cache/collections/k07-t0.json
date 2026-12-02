@@ -1,0 +1,52 @@
+{
+  "fingerprint": "bef1b6d7abd3ffbf95997a5cf353687ddd97a03f6d87b56f70839d6f2a4f20fc",
+  "asShot": null,
+  "stats": null,
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"match\":\"all\",\"name\":\"Unedited raw files\",\"rules\":[{\"field\":\"fileType\",\"op\":\"is\",\"value\":\"raw\",\"value2\":null},{\"field\":\"edited\",\"op\":\"is\",\"value\":false,\"value2\":null}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcpW37ixjbm3e8D5cqqu",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 966,
+      "inference_geo": "global",
+      "input_tokens": 819,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 966,
+          "input_tokens": 819,
+          "model": null,
+          "output_tokens": 74,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 74,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

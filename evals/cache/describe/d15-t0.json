@@ -1,0 +1,67 @@
+{
+  "fingerprint": "e8ca21db73757c0e1e3e278e8cfb71842ede30fbdece558829b4858c7543822e",
+  "asShot": [
+    4462.429,
+    -11.8178835
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.12682445,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": {
+      "x": 0.19625762,
+      "y": 0.043311194
+    },
+    "shadowClipPoint": null,
+    "meanLuma": 111.16881,
+    "warmLean": 0.32723045,
+    "greenLean": 1.3772315
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"contrast\",\"value\":35},{\"key\":\"blacks\",\"value\":-15},{\"key\":\"whites\",\"value\":10}],\"explanation\":\"Raised contrast and deepened the blacks slightly, with a little more in the whites, to lift the flat, hazy look.\",\"followUps\":[\"Deeper greens in the lawn\",\"Add clarity to the bare branches\",\"Cool the sky slightly\"],\"notes\":[{\"point\":{\"x\":0.75,\"y\":0.25},\"text\":\"Pine foliage gains depth and separation.\"},{\"point\":{\"x\":0.3,\"y\":0.35},\"text\":\"Bare branches stand out more against the sky.\"},{\"point\":{\"x\":0.25,\"y\":0.9},\"text\":\"The roof gets darker, richer tones.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcsu9Br4xVH4zvfM23KF",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2273,
+      "inference_geo": "global",
+      "input_tokens": 3467,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2273,
+          "input_tokens": 3467,
+          "model": null,
+          "output_tokens": 254,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 254,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

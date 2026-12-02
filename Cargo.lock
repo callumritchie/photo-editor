@@ -1840,6 +1840,7 @@ dependencies = [
  "pe-assist",
  "pe-catalog",
  "pe-colour",
+ "pe-evals",
  "pe-export",
  "pe-pipeline",
  "pe-raw",
@@ -1859,6 +1860,20 @@ name = "pe-develop"
 version = "0.0.1"
 dependencies = [
  "pe-pipeline",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "pe-evals"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "image",
+ "pe-assist",
+ "pe-pipeline",
+ "pe-raw",
  "serde",
  "serde_json",
  "sha2",

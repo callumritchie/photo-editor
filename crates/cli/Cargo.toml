@@ -21,4 +21,5 @@ anyhow.workspace = true
 serde_json.workspace = true
 pe-colour.workspace = true
 pe-assist.workspace = true
+pe-evals = { path = "../evals" }
 

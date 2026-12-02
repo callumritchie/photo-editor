@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assist review</title>
+<style>
+:root{--bg:#161618;--s1:#1b1b1d;--s2:#242427;--s3:#2e2e32;--t1:#ededef;--t2:#a8a8b0;--t3:#8e8e96;--line:#ffffff1f;--amber:#ff8a2b;--amberSoft:#ff8a2b29;--pass:#3dd68c;--fail:#ff5a52;--user:#4c8dff;--claude:#ff8a2b;--sys:#a57cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 16px;background:#141415ee;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:600}
+.tabs{display:flex;gap:2px;background:var(--s2);border-radius:999px;padding:2px}
+.tabs button{border:0;background:transparent;color:var(--t2);font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;cursor:pointer}
+.tabs button.on{background:var(--amber);color:#1a0b00}
+.spacer{flex:1}
+.muted{color:var(--t3)}
+button.ghost{border:1px solid var(--line);background:transparent;color:var(--t1);border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+button.ghost:hover{background:var(--s2)}
+main{padding:16px}
+.layout{display:flex;gap:24px;align-items:flex-start}
+.list{width:190px;flex:0 0 auto;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+.list a{display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;color:var(--t2);text-decoration:none;font-size:13px}
+.list a.on{background:var(--s2);color:var(--t1)}
+.dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.article{flex:1;min-width:0;max-width:760px;position:relative}
+.margin{width:250px;flex:0 0 auto;position:relative;align-self:stretch}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:12px}
+.head h2{margin:0;font-size:20px}
+.chip{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--s2);color:var(--t2)}
+.chip.pass{background:#3dd68c22;color:var(--pass)}.chip.fail{background:#ff5a5222;color:var(--fail)}
+.imgs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 24px}
+.imgs figure{margin:0}.imgs img{width:100%;border-radius:4px;display:block}
+.imgs figcaption{font-size:11px;color:var(--t3);margin-top:4px}
+.section{margin:0 0 24px}
+.section h3{font-size:12px;font-weight:600;color:var(--t3);margin:0 0 6px;text-transform:none}
+.turn{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.msg{padding:8px 12px;border-radius:8px;border-left:3px solid}
+.msg.user{border-color:var(--user);background:#4c8dff14}
+.msg.claude{border-color:var(--claude);background:#ff8a2b10}
+.role{font-size:11px;font-weight:600;color:var(--t3);display:block;margin-bottom:2px}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td{padding:2px 8px 2px 0;border-bottom:1px solid #ffffff0d}
+td.num{font-family:"SF Mono",ui-monospace,monospace;font-size:12px;text-align:right;white-space:nowrap}
+.checks li{font-size:13px;list-style:none;margin:0 0 2px -24px}
+.ok{color:var(--pass)}.bad{color:var(--fail)}
+.annot{cursor:text}
+mark{background:var(--amberSoft);color:inherit;border-bottom:2px solid var(--amber);border-radius:2px}
+mark.sugg{background:transparent;border-bottom:2px dashed var(--sys)}
+mark.hot,.note.hot{outline:2px solid var(--amber)}
+.pending{background:#4c8dff44}
+.note{position:absolute;left:0;right:0;background:var(--s2);border-radius:8px;padding:8px 10px;font-size:12px;border-left:3px solid var(--amber)}
+.note.sugg{border-left-color:var(--sys)}
+.note q{display:block;color:var(--t3);font-style:italic;margin-bottom:4px;quotes:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note .acts{display:none;gap:6px;margin-top:6px}.note:hover .acts,.note.sugg .acts{display:flex}
+.tag{font-size:10px;color:var(--sys);font-weight:600}
+#pop{position:absolute;z-index:10;background:var(--s3);border:1px solid var(--line);border-radius:8px;padding:6px;display:none;box-shadow:0 8px 24px #0008}
+#pop input{width:300px;background:var(--s1);border:1px solid var(--line);color:var(--t1);border-radius:6px;padding:6px 8px;font:inherit}
+textarea{width:100%;min-height:60px;background:var(--s1);border:1px solid var(--line);color:var(--t1);border-radius:8px;padding:8px;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.cell{background:var(--s1);border-radius:8px;padding:6px;cursor:pointer;border:2px solid transparent}
+.cell.annotated{border-color:var(--amber)}
+.cell img{width:100%;border-radius:4px;display:block}
+.cell .cap{font-size:12px;margin-top:4px;display:flex;justify-content:space-between}
+.modes{display:flex;flex-wrap:wrap;gap:12px}
+.mode{background:var(--s1);border-radius:8px;padding:10px 12px;border-left:4px solid var(--amber);min-width:240px;flex:1 1 280px}
+.mode h4{margin:0 0 4px;font-size:14px}
+.mode a{color:var(--t2);display:block;font-size:12px;text-decoration:none;margin:2px 0}
+.mode a:hover{color:var(--t1)}
+.suggestions label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #ffffff0d;font-size:13px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--s3);padding:8px 14px;border-radius:999px;font-size:13px;display:none}
+@media (max-width:1100px){.margin{width:200px}.list{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Assist review</h1>
+  <div class="tabs" role="tablist">
+    <button data-view="review" class="on">Review</button>
+    <button data-view="overview">Overview</button>
+    <button data-view="progress">Failure modes</button>
+  </div>
+  <span class="spacer"></span>
+  <span class="muted" id="count"></span>
+  <span class="muted">Select text to add a note · j / k next and previous</span>
+</header>
+<main id="main"></main>
+<div id="pop"><input id="popInput" placeholder="What's wrong here? (Enter to save, Esc to cancel)"></div>
+<div class="toast" id="toast"></div>
+<script>
+let samples=[], annotations=[], patterns={modes:[]}, suggestions=[], view="review", cur=0, pending=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const suiteColour={describe:"#4c8dff",selection:"#ff8a2b",coach:"#3dd68c",collections:"#a57cff"};
+async function api(name,body){const r=await fetch("/api/"+name,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
+function saveAnn(){api("annotations",annotations);try{localStorage.setItem("assist-review-ann",JSON.stringify(annotations))}catch(e){}}
+function toast(t){const el=$("#toast");el.textContent=t;el.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display="none",2500)}
+
+function answerTurns(s){return Array.isArray(s.answer)?s.answer:(s.answer?[s.answer]:[])}
+
+function updateCount(){$("#count").textContent=`${annotations.length} note${annotations.length===1?"":"s"} · ${new Set(annotations.map(a=>a.sample)).size}/${samples.length} cases`}
+function renderReview(){
+  updateCount();
+  const s=samples[cur]; if(!s){$("#main").innerHTML="<p>No samples.</p>";return}
+  const nAnn=id=>annotations.filter(a=>a.sample===id).length;
+  const list=samples.map((x,i)=>`<a href="#" data-i="${i}" class="${i===cur?"on":""}"><span class="dot" style="background:${suiteColour[x.suite]}"></span>${esc(x.id)} <span class="muted">${x.passed?"":"✕"}${nAnn(x.id)?" · "+nAnn(x.id):""}</span></a>`).join("");
+  let body=`<div class="head"><h2>${esc(s.id)}</h2><span class="chip" style="color:${suiteColour[s.suite]}">${s.suite}</span>${s.tuple?`<span class="chip">${esc(s.tuple)}</span>`:""}${s.photo?`<span class="chip">${esc(s.photo)}</span>`:""}<span class="chip ${s.passed?"pass":"fail"}">${s.passed?"checks pass":"checks fail"}</span></div>`;
+  if(s.images) body+=`<div class="imgs"><figure><img src="/img/${s.id}-before.jpg" alt="Before"><figcaption>Before (default settings)</figcaption></figure><figure><img src="/img/${s.id}-after.jpg" alt="After"><figcaption>After (last answer's slider changes${s.selection?"; amber = selection, white = suggested crop; masks drawn as a soft ellipse in the box, not the object outline":""})</figcaption></figure></div>`;
+  const turns=answerTurns(s);
+  body+=`<div class="section"><h3>Conversation</h3>`;
+  if(s.suite==="coach"){
+    const a=s.answer||{};
+    body+=`<div class="turn"><div class="msg user"><span class="role">You</span>What would improve this?</div><div class="msg claude"><span class="role">Claude · observations</span>${(a.observations||[]).map((o,k)=>`<div class="annot" data-field="obs${k}">${esc(o.text)} <span class="muted">(${esc(o.section)}${o.evidence!=="none"?", "+esc(o.evidence):""})</span></div>`).join("")}${changesTable(a.proposal&&a.proposal.changes)}</div></div>`;
+  } else if(s.suite==="collections"){
+    const a=s.answer||{};
+    body+=`<div class="turn"><div class="msg user"><span class="role">You</span>${esc(s.turns[0])}</div><div class="msg claude"><span class="role">Claude · “${esc(a.name)}”</span><div class="annot" data-field="rules"><code>${esc(JSON.stringify(a.rules))}</code></div></div></div>`;
+  } else {
+    s.turns.forEach((t,k)=>{const a=turns[k]||{};
+      body+=`<div class="turn"><div class="msg user"><span class="role">You${s.selection&&k===0?" · about the selection ("+esc(s.selection.label)+")":""}</span>${esc(t)}</div><div class="msg claude"><span class="role">Claude</span><div class="annot" data-field="exp${k}">${esc(a.explanation)}</div>${changesTable(a.changes)}${localTable(a)}${(a.notes||[]).length?`<div class="muted" style="margin-top:4px">Notes: ${a.notes.map(n=>esc(n.text)).join(" · ")}</div>`:""}${(a.followUps||[]).length?`<div class="annot muted" data-field="fu${k}" style="margin-top:4px">Follow-ups: ${a.followUps.map(esc).join(" · ")}</div>`:""}</div></div>`});
+  }
+  body+=`</div><div class="section"><h3>Code checks</h3><ul class="checks">${s.checks.map(c=>`<li><span class="${c.pass?"ok":"bad"}">${c.pass?"✓":"✕"}</span> ${esc(c.check)}${c.detail?` <span class="muted">${esc(c.detail)}</span>`:""}</li>`).join("")}</ul></div>`;
+  const gen=annotations.find(a=>a.sample===s.id&&a.field==="general");
+  body+=`<div class="section"><h3>Overall note (optional)</h3><textarea id="general" placeholder="Anything wrong that isn't one piece of text: the after looks no different, too strong, wrong area…">${esc(gen?gen.note:"")}</textarea></div>`;
+  $("#main").innerHTML=`<div class="layout"><nav class="list">${list}</nav><article class="article" id="article">${body}</article><aside class="margin" id="margin"></aside></div>`;
+  document.querySelectorAll(".list a").forEach(a=>a.onclick=e=>{e.preventDefault();cur=+a.dataset.i;renderReview();scrollTo(0,0)});
+  $("#general").onchange=e=>{annotations=annotations.filter(a=>!(a.sample===s.id&&a.field==="general"));if(e.target.value.trim())annotations.push({id:crypto.randomUUID(),sample:s.id,field:"general",quote:"",note:e.target.value.trim(),ts:Date.now()});saveAnn();toast("Saved")};
+  highlight(s); placeNotes(s);
+}
+function changesTable(ch){if(!ch||!ch.length)return `<div class="muted">No slider changes.</div>`;return `<table>${ch.map(c=>`<tr><td>${esc(c.label||c.key)}</td><td class="num">${fmt(c.from)} → ${fmt(c.to)}</td><td class="num">${(c.to-c.from>0?"+":"")+fmt(c.to-c.from)}</td></tr>`).join("")}</table>`}
+function localTable(a){const r=[];if((a.local||[]).length)r.push("Mask on selection: "+a.local.map(c=>`${c.label} ${fmt(c.to)}`).join(", "));if((a.inverse||[]).length)r.push("Mask around it: "+a.inverse.map(c=>`${c.label} ${fmt(c.to)}`).join(", "));if(a.crop)r.push(`Crop ${fmt(a.crop.left)}, ${fmt(a.crop.top)} – ${fmt(a.crop.right)}, ${fmt(a.crop.bottom)}`);return r.length?`<div style="margin-top:4px">${r.map(esc).join("<br>")}</div>`:""}
+function fmt(v){return typeof v==="number"?(Math.abs(v)>=100?Math.round(v):Math.round(v*100)/100):v}
+
+function highlight(s){
+  const items=[...annotations.filter(a=>a.sample===s.id&&a.quote).map(a=>({...a,kind:"ann"})),...suggestions.filter(a=>a.sample===s.id&&a.quote&&!a.done).map(a=>({...a,kind:"sugg"}))];
+  for(const a of items){const el=document.querySelector(`[data-field="${a.field}"]`);if(!el)continue;
+    const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while((n=walker.nextNode())){const i=n.data.indexOf(a.quote);if(i<0)continue;const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+a.quote.length);const m=document.createElement("mark");m.dataset.ann=a.id;if(a.kind==="sugg")m.className="sugg";r.surroundContents(m);break}}
+}
+function placeNotes(s){
+  const margin=$("#margin");if(!margin)return;margin.innerHTML="";const mTop=margin.getBoundingClientRect().top;let last=-1e9;
+  const items=[...annotations.filter(a=>a.sample===s.id&&a.quote).map(a=>({...a,kind:"ann"})),...suggestions.filter(a=>a.sample===s.id&&!a.done).map(a=>({...a,kind:"sugg"}))];
+  items.map(a=>({a,m:document.querySelector(`mark[data-ann="${a.id}"]`)})).sort((x,y)=>(x.m?x.m.getBoundingClientRect().top:0)-(y.m?y.m.getBoundingClientRect().top:0)).forEach(({a,m})=>{
+    const d=document.createElement("div");d.className="note"+(a.kind==="sugg"?" sugg":"");d.dataset.ann=a.id;
+    d.innerHTML=`${a.kind==="sugg"?`<span class="tag">Suggestion · ${esc(a.mode||"")}</span>`:""}${a.quote?`<q>“${esc(a.quote)}”</q>`:""}<div>${esc(a.note)}</div><div class="acts">${a.kind==="sugg"?`<button class="ghost" data-acc>Accept</button><button class="ghost" data-dis>Dismiss</button>`:`<button class="ghost" data-edit>Edit</button><button class="ghost" data-del>Delete</button>`}</div>`;
+    margin.appendChild(d);const top=Math.max(m?m.getBoundingClientRect().top-mTop:0,last+8);d.style.top=top+"px";last=top+d.offsetHeight;
+    const link=on=>{d.classList.toggle("hot",on);if(m)m.classList.toggle("hot",on)};d.onmouseenter=()=>link(true);d.onmouseleave=()=>link(false);if(m){m.onmouseenter=()=>link(true);m.onmouseleave=()=>link(false)}
+    d.querySelector("[data-del]")?.addEventListener("click",()=>{annotations=annotations.filter(x=>x.id!==a.id);saveAnn();renderReview()});
+    d.querySelector("[data-edit]")?.addEventListener("click",()=>{const v=prompt("Note",a.note);if(v!==null){annotations.find(x=>x.id===a.id).note=v;saveAnn();renderReview()}});
+    d.querySelector("[data-acc]")?.addEventListener("click",()=>decide([a.id],true));
+    d.querySelector("[data-dis]")?.addEventListener("click",()=>decide([a.id],false));
+  });
+}
+function decide(ids,accept){for(const id of ids){const g=suggestions.find(x=>x.id===id);if(!g)continue;g.done=true;g.accepted=accept;if(accept)annotations.push({id:crypto.randomUUID(),sample:g.sample,field:g.field,quote:g.quote,note:g.note,ts:Date.now(),fromSuggestion:true})}api("suggestions",suggestions);saveAnn();render()}
+
+document.addEventListener("mouseup",e=>{
+  if(view!=="review"||e.target.closest("#pop"))return;const sel=getSelection();if(!sel||sel.isCollapsed)return;
+  const field=sel.anchorNode&&sel.anchorNode.parentElement&&sel.anchorNode.parentElement.closest(".annot");if(!field)return;
+  const quote=sel.toString().trim();if(!quote)return;
+  const range=sel.getRangeAt(0);const span=document.createElement("span");span.className="pending";try{range.surroundContents(span)}catch(err){return}
+  pending={field:field.dataset.field,quote,span};const r=span.getBoundingClientRect();const pop=$("#pop");pop.style.display="block";pop.style.left=(r.left+scrollX)+"px";pop.style.top=(r.bottom+scrollY+6)+"px";const inp=$("#popInput");inp.value="";inp.focus();
+});
+function closePop(){$("#pop").style.display="none";if(pending&&pending.span){const s=pending.span;s.replaceWith(...s.childNodes)}pending=null}
+$("#popInput").addEventListener("keydown",e=>{if(e.key==="Escape"){closePop()}if(e.key==="Enter"&&pending){const note=e.target.value.trim();if(note){annotations.push({id:crypto.randomUUID(),sample:samples[cur].id,field:pending.field,quote:pending.quote,note,ts:Date.now()});saveAnn();toast("Saved")}pending.span=null;closePop();renderReview()}});
+document.addEventListener("mousedown",e=>{if(pending&&!e.target.closest("#pop"))closePop()});
+document.addEventListener("keydown",e=>{if(view!=="review"||e.target.matches("input,textarea"))return;if(e.key==="j"&&cur<samples.length-1){cur++;renderReview();scrollTo(0,0)}if(e.key==="k"&&cur>0){cur--;renderReview();scrollTo(0,0)}});
+
+function renderOverview(){
+  const groups=["describe","selection","coach","collections"].map(su=>{const xs=samples.map((s,i)=>({s,i})).filter(x=>x.s.suite===su);if(!xs.length)return"";
+    return `<div class="section"><h3 style="color:${suiteColour[su]}">${su} · ${xs.length}</h3><div class="grid">${xs.map(({s,i})=>`<div class="cell ${annotations.some(a=>a.sample===s.id)?"annotated":""}" data-i="${i}" title="${esc(s.tuple)}">${s.images?`<img src="/img/${s.id}-after.jpg" alt="">`:`<div class="muted" style="font-size:12px;height:60px">${esc((s.turns||[])[0]||"")}</div>`}<div class="cap"><span>${esc(s.id)}</span><span class="${s.passed?"ok":"bad"}">${s.passed?"✓":"✕"}</span></div></div>`).join("")}</div></div>`}).join("");
+  $("#main").innerHTML=`<p class="muted">Every case in this run, by suite. Orange border: you've noted something. Click to review.</p>${groups}`;
+  document.querySelectorAll(".cell").forEach(c=>c.onclick=()=>{cur=+c.dataset.i;setView("review")});
+}
+function renderProgress(){
+  const byId=Object.fromEntries(annotations.map(a=>[a.id,a]));
+  const modes=(patterns.modes||[]).map(m=>`<div class="mode" style="flex-grow:${Math.max(1,(m.annotations||[]).length)}"><h4>${esc(m.name)} <span class="muted">· ${(m.annotations||[]).length}</span></h4><div class="muted" style="font-size:12px;margin-bottom:6px">${esc(m.definition||"")}</div>${(m.annotations||[]).map(id=>byId[id]).filter(Boolean).map(a=>`<a href="#" data-s="${esc(a.sample)}">${esc(a.sample)}: ${esc(a.note)}</a>`).join("")}</div>`).join("");
+  const open=suggestions.filter(s=>!s.done);
+  const sug=open.length?`<div class="suggestions"><label><input type="checkbox" id="all"> <b>Select all</b> <span class="spacer"></span><button class="ghost" id="acc">Accept selected</button> <button class="ghost" id="dis">Dismiss selected</button></label>${open.map(g=>`<label><input type="checkbox" class="sg" value="${g.id}"><span><b>${esc(g.mode)}</b> · <a href="#" data-s="${esc(g.sample)}">${esc(g.sample)}</a>${g.quote?` · “${esc(g.quote)}”`:""}<br><span class="muted">${esc(g.note)}</span></span></label>`).join("")}</div>`:`<p class="muted">No suggestions waiting.</p>`;
+  const un=annotations.filter(a=>!(patterns.modes||[]).some(m=>(m.annotations||[]).includes(a.id)));
+  $("#main").innerHTML=`<div class="section"><h3>Failure modes (Claude groups your notes as you go)</h3>${modes||'<p class="muted">None yet: add notes in Review.</p>'}</div><div class="section"><h3>Not grouped yet · ${un.length}</h3>${un.map(a=>`<div style="font-size:13px"><a href="#" data-s="${esc(a.sample)}" style="color:var(--t2)">${esc(a.sample)}</a>: ${esc(a.note)}</div>`).join("")||'<p class="muted">—</p>'}</div><div class="section"><h3>Suggestions to review</h3>${sug}</div>`;
+  document.querySelectorAll("[data-s]").forEach(a=>a.onclick=e=>{e.preventDefault();cur=samples.findIndex(s=>s.id===a.dataset.s);setView("review")});
+  $("#all")?.addEventListener("change",e=>document.querySelectorAll(".sg").forEach(c=>c.checked=e.target.checked));
+  $("#acc")?.addEventListener("click",()=>decide([...document.querySelectorAll(".sg:checked")].map(c=>c.value),true));
+  $("#dis")?.addEventListener("click",()=>decide([...document.querySelectorAll(".sg:checked")].map(c=>c.value),false));
+}
+function setView(v){view=v;document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.view===v));render();scrollTo(0,0)}
+function render(){updateCount();({review:renderReview,overview:renderOverview,progress:renderProgress})[view]()}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setView(b.dataset.view));
+addEventListener("resize",()=>view==="review"&&placeNotes(samples[cur]));
+(async()=>{samples=await api("samples");annotations=await api("annotations");patterns=await api("patterns");suggestions=await api("suggestions");
+  if(!annotations.length){try{const b=JSON.parse(localStorage.getItem("assist-review-ann")||"[]");if(b.length){annotations=b;saveAnn()}}catch(e){}}
+  render();
+  setInterval(async()=>{const p=await api("patterns"),g=await api("suggestions");const changed=JSON.stringify(p)!==JSON.stringify(patterns)||JSON.stringify(g)!==JSON.stringify(suggestions);if(changed){patterns=p;suggestions=g;if(!pending&&!document.activeElement.matches("input,textarea"))render();toast("Failure modes updated")}},5000);
+})();
+</script>
+</body>
+</html>

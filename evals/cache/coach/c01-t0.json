@@ -1,0 +1,67 @@
+{
+  "fingerprint": "152123dc2f0e626ebdc6c429526d9d0de4f4dccb7107ec93f94fc29c3a2bbbee",
+  "asShot": [
+    2722.7483,
+    -14.490415
+  ],
+  "aspect": 1.3333334,
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 3.0630746,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.20610261,
+      "y": 0.6854367
+    },
+    "meanLuma": 36.392372,
+    "warmLean": 12.54603,
+    "greenLean": -3.0105288
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":1.6},{\"key\":\"shadows\",\"value\":30},{\"key\":\"blacks\",\"value\":-10},{\"key\":\"contrast\",\"value\":12}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Tone\",\"text\":\"The whole frame is underexposed, with a mean luma of only 36/255, so lift exposure.\"},{\"evidence\":\"shadowClipping\",\"point\":{\"x\":0.45,\"y\":0.4},\"section\":\"Tone\",\"text\":\"Shadows clip at 3.1%, so the dark patches and background lose detail; open them up.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcsykxWDLYREuzCvzMGx",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 1787
+      },
+      "cache_creation_input_tokens": 1787,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 3422,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 1787
+          },
+          "cache_creation_input_tokens": 1787,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 3422,
+          "model": null,
+          "output_tokens": 211,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 211,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

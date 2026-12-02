@@ -1,0 +1,67 @@
+{
+  "fingerprint": "2052b1e6dfb4ffad63e6a0c0620da0e40ebc571b7bb15023723ac6a6ca7330f4",
+  "asShot": [
+    4974.656,
+    -2.5315406
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.07220557,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.45581475,
+      "y": 0.84858257
+    },
+    "meanLuma": 86.49524,
+    "warmLean": 20.116056,
+    "greenLean": -1.5828193
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"warmth\",\"value\":18},{\"key\":\"tint\",\"value\":-1}],\"explanation\":\"Eased the warmth back to a gentler but still visible shift, keeping the tint close to where it started.\",\"followUps\":[\"Deeper terracotta reds\",\"Add texture to the clay\",\"Brighten the green grass slightly\"],\"notes\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcsu12hyd5eXTcnghQDx",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 3462
+      },
+      "cache_creation_input_tokens": 3462,
+      "cache_read_input_tokens": 2273,
+      "inference_geo": "global",
+      "input_tokens": 180,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 3462
+          },
+          "cache_creation_input_tokens": 3462,
+          "cache_read_input_tokens": 2273,
+          "input_tokens": 180,
+          "model": null,
+          "output_tokens": 119,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 119,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

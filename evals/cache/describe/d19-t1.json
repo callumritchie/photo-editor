@@ -1,0 +1,70 @@
+{
+  "fingerprint": "f7e846fae837e5032ff3e69292f347b2190a7a0c69d9a8a38adc7428542fa1f3",
+  "asShot": [
+    3744.8198,
+    -11.481323
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.0062911785,
+    "shadowClipPct": 0.09865712,
+    "highlightClipPoint": {
+      "x": 0.98077947,
+      "y": 0.42399842
+    },
+    "shadowClipPoint": {
+      "x": 0.5642628,
+      "y": 0.31261805
+    },
+    "meanLuma": 87.92797,
+    "warmLean": 52.779163,
+    "greenLean": 0.4158825
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"warmth\",\"value\":-30}],\"explanation\":\"Kept the clear cooling from Warmth; there are no people in this photo, so no skin tones are affected.\",\"followUps\":[\"Deeper shadows on the worktop\",\"Keep the marble warm\",\"Brighter chrome highlights\"],\"notes\":[{\"point\":{\"x\":0.5,\"y\":0.85},\"text\":\"The worktop loses most of its orange cast here.\"},{\"point\":{\"x\":0.4,\"y\":0.4},\"text\":\"The wall turns from cream to a cooler neutral.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChctZBx6ZkBYAWko1vLWx",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 5734,
+      "inference_geo": "global",
+      "input_tokens": 165,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 5734,
+          "input_tokens": 165,
+          "model": null,
+          "output_tokens": 190,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 190,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

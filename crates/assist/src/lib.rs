@@ -80,6 +80,9 @@ pub struct Request {
     /// propose a mask on it, a mask on everything else, and a crop.
     #[serde(default)]
     pub selection: Option<Selection>,
+    /// Width / height of the preview Claude sees, so a named crop shape ("square", "4:5") is exact in pixels.
+    #[serde(default)]
+    pub preview_aspect: Option<f32>,
 }
 
 /// A rectangle in fractions of the preview as sent (the displayed, cropped frame), from the top-left.
@@ -327,7 +330,9 @@ fn schema_for(allowed: &[ParamSpec], selection: bool) -> Value {
 const SELECTION_RULES: &str = "The photographer selected part of the photo (outlined in amber in the preview) \
 and the request is about it. Sliders in the table change the whole photo; for the selection use local (a new mask \
 on it) and for everything else use inverse (a mask on the rest). Prefer local and inverse to the global sliders \
-for this request, and leave global sliders alone unless the request is about the whole photo. To reframe, set \
+for this request, and leave global sliders alone unless the request is about the whole photo. Requests to \
+centre it, put it in the middle, give it more or less room, or reframe around it are crops, even without the \
+word \"crop\". To reframe, set \
 crop.use to true and give the new crop as fractions of the preview from its top-left; keep the preview's shape \
 (a crop with equal width and height fractions) unless another aspect is asked for. Otherwise crop.use is false.";
 
@@ -377,6 +382,8 @@ pub fn schema(allowed: &[ParamSpec]) -> Value {
 /// Current value of a slider, with white balance read as temperature/tint even when as shot.
 pub fn current(req: &Request, key: &str) -> Option<f32> {
     match key {
+        // Warmth is a change from now (see `warmth_spec`).
+        "warmth" => Some(0.0),
         "temperature" | "tint" => {
             let (t, n) = match req.settings.white_balance {
                 WhiteBalance::Custom { temperature, tint } => (temperature, tint),
@@ -396,30 +403,91 @@ The photographer describes a change to the photo in their own words; you answer 
 the editor's sliders. You never generate, paint or retouch pixels: you only move sliders.\n\n\
 Rules:\n\
 - Give absolute new values, not differences. Keep every value inside its range.\n\
-- Change only what the request needs, and prefer small, natural moves a careful photographer would make. \
-Leave other sliders alone.\n\
-- Temperature and tint switch white balance to custom; when you change one, think about the other.\n\
+- Change only what the request needs and leave other sliders alone, but make the change clearly visible: \
+someone comparing before and after side by side should see it at a glance. Scale to the words: \"a touch\" or \
+\"a little\" is gentle but still visible; no qualifier is a clear, confident change; \"pop\", \"much\", \"a lot\" or \
+\"dramatic\" is bold. Restraint means not touching what the request doesn't need, never changes too small to see.\n\
+- White balance is Warmth and Tint. Warmth is a change from the photo as it is now: positive makes it warmer \
+(more orange and yellow), negative cooler (bluer); 0 leaves it. To remove an orange or yellow cast, use a negative \
+Warmth; for a blue cast, positive. About 10 is a gentle shift, 30 a clear one, 60 or more strong. Tint: higher is \
+more magenta, lower more green; when you change one, think about the other.\n\
 - Look at the preview: if the request is already satisfied, return no changes.\n\
 - If the request isn't something these sliders can do (removing objects, replacing the sky, changing \
 the content), return no changes and say why in the explanation.\n\
 - The explanation is one short sentence (at most 120 characters) in British English, saying what you changed \
-and why, for example \"Warmed by 400 K and lifted the shadows; held the highlights so the sky doesn't brighten.\"\n\
-- Offer up to three follow-ups: short refinements the photographer might ask next for this photo, each under 40 \
-characters and phrased as a request (\"Keep the floor neutral\", \"Deeper reds\"). Don't offer \"subtler\" or \"stronger\": \
-the app has those.\n\
+and why, for example \"Warmed by 400 K and lifted the shadows; held the highlights so the sky doesn't brighten.\" \
+Mention only sliders this answer changes (or an earlier change you are keeping); never describe a change you didn't make.\n\
+- Offer up to three follow-ups: the next improvements you would recommend for this photo as a photographer, \
+about what is actually in it (never skin tones, faces or people unless the photo shows people), each under 40 \
+characters and phrased as a request (\"Keep the floor neutral\", \"Deeper reds\"). Not a tour of what the app can do. \
+Don't offer \"subtler\" or \"stronger\": the app has those.\n\
 - Notes: up to three places where the change shows most, each one short sentence (at most 80 characters) with a \
 point: x and y as fractions of the image from its top-left corner, 0 to 1. Return none when the change is even \
 across the photo.\n\
 - In a conversation, every answer is the complete proposal measured from the current values in the slider table, \
-not a change on top of your previous answer: repeat earlier changes you still want.";
+not a change on top of your previous answer: repeat earlier changes you still want. If a follow-up needs \
+nothing new (\"keep the skin natural\" when the earlier change already does), repeat the previous changes \
+unchanged rather than returning none; return none only when asked to undo everything.";
+
+/// Mireds per unit of Warmth: +10 is about 15 mired warmer (some 200 K at 3700 K, 450 K at 5500 K).
+pub const MIRED_PER_WARMTH: f32 = 1.5;
+
+/// White balance offered to Claude as Warmth: a change from now where + is warmer. Given Kelvin, Claude
+/// kept reading it as the colour of the light ("cooled from 3745 K to 5200 K") and moved it the wrong
+/// way (evals: FAILURES.md, F1); a direction-of-effect control can't be misread that way.
+pub fn warmth_spec() -> ParamSpec {
+    ParamSpec {
+        key: "warmth".into(),
+        label: "Warmth".into(),
+        min: -100.0,
+        max: 100.0,
+        step: 1.0,
+        default: 0.0,
+        precision: 0,
+        ..temperature_spec()
+    }
+}
+
+/// The sliders shown to Claude: as `allowed`, with Temperature replaced by Warmth.
+pub fn offered(settings: &Settings) -> Vec<ParamSpec> {
+    allowed(settings)
+        .into_iter()
+        .map(|p| {
+            if p.key == "temperature" {
+                warmth_spec()
+            } else {
+                p
+            }
+        })
+        .collect()
+}
+
+/// The temperature a Warmth value gives, from the photo's current one.
+pub fn warmth_to_temperature(req: &Request, warmth: f32) -> f32 {
+    let t0 = current(req, "temperature").unwrap_or(5500.0).max(1.0);
+    let m = 1e6 / t0 - warmth.clamp(-100.0, 100.0) * MIRED_PER_WARMTH;
+    (1e6 / m.max(1.0)).clamp(2000.0, 25000.0)
+}
+
+/// The Warmth a temperature amounts to, from the photo's current one (for history turns).
+pub fn temperature_to_warmth(req: &Request, temperature: f32) -> f32 {
+    let t0 = current(req, "temperature").unwrap_or(5500.0).max(1.0);
+    ((1e6 / t0 - 1e6 / temperature.max(1.0)) / MIRED_PER_WARMTH).round()
+}
 
 fn slider_table(allowed: &[ParamSpec], req: &Request) -> String {
     let mut s = String::from("key | label | section | min | max | default | current\n");
     for p in allowed {
         let cur = current(req, &p.key).unwrap_or(p.default);
+        // Spell out the white-balance directions where Claude reads the numbers (FAILURES.md, F1).
+        let label = match p.key.as_str() {
+            "warmth" => format!("{} (+ warmer, − cooler; 0 = as now)", p.label),
+            "tint" => format!("{} (higher = more magenta)", p.label),
+            _ => p.label.clone(),
+        };
         s += &format!(
             "{} | {} | {} | {} | {} | {} | {}\n",
-            p.key, p.label, p.section, p.min, p.max, p.default, cur
+            p.key, label, p.section, p.min, p.max, p.default, cur
         );
     }
     s
@@ -427,7 +495,7 @@ fn slider_table(allowed: &[ParamSpec], req: &Request) -> String {
 
 /// The request body (no network), so it can be tested and inspected.
 pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
-    let allowed = allowed(&req.settings);
+    let allowed = offered(&req.settings);
     let mut content = Vec::new();
     if let Some(j) = jpeg {
         content.push(json!({
@@ -469,7 +537,11 @@ pub fn body(req: &Request, jpeg: Option<&[u8]>) -> Value {
         messages.push(json!({"role": "user", "content": content}));
         for (i, t) in req.history.iter().enumerate() {
             let answer = json!({
-                "changes": t.changes.iter().map(|c| json!({"key": c.key, "value": c.to})).collect::<Vec<_>>(),
+                "changes": t.changes.iter().map(|c| if c.key == "temperature" {
+                    json!({"key": "warmth", "value": temperature_to_warmth(req, c.to)})
+                } else {
+                    json!({"key": c.key, "value": c.to})
+                }).collect::<Vec<_>>(),
                 "explanation": t.explanation,
                 "followUps": [],
                 "notes": [],
@@ -554,22 +626,24 @@ pub fn check_crop(req: &Request, left: f32, top: f32, right: f32, bottom: f32) -
         return None;
     }
     let p = req.prompt.to_lowercase();
-    let names_shape = [
-        "square",
-        "1:1",
-        "4:5",
-        "5:4",
-        "3:2",
-        "2:3",
-        "16:9",
-        "9:16",
-        "portrait",
-        "landscape",
-        "aspect",
-        "panoram",
+    // A named ratio is exact in pixels when we know the preview's shape (evals: FAILURES.md, F8).
+    let ratio = [
+        ("square", 1.0),
+        ("1:1", 1.0),
+        ("4:5", 0.8),
+        ("5:4", 1.25),
+        ("3:2", 1.5),
+        ("2:3", 2.0 / 3.0),
+        ("16:9", 16.0 / 9.0),
+        ("9:16", 9.0 / 16.0),
     ]
     .iter()
-    .any(|w| p.contains(w));
+    .find(|(w, _)| p.contains(w))
+    .map(|(_, r)| *r as f32);
+    let names_shape = ratio.is_some()
+        || ["portrait", "landscape", "aspect", "panoram"]
+            .iter()
+            .any(|w| p.contains(w));
     let centre = ["centre", "center", "middle"].iter().any(|w| p.contains(w));
     let r = Rect {
         left: left.min(right).clamp(0.0, 1.0),
@@ -584,11 +658,34 @@ pub fn check_crop(req: &Request, left: f32, top: f32, right: f32, bottom: f32) -
         }
     }
     let (mut w, mut h) = (r.width().max(0.2), r.height().max(0.2));
-    if !names_shape {
-        let side = w.max(h).min(1.0);
+    // Big enough to hold the selection with a little room (F4).
+    let (sw, sh) = req.selection.as_ref().map_or((0.0, 0.0), |s| {
+        (s.bounds.width() * 1.05, s.bounds.height() * 1.05)
+    });
+    let need = sw.max(sh).clamp(0.2, 1.0);
+    if let (Some(ratio), Some(aspect)) = (ratio, req.preview_aspect.filter(|a| *a > 0.0)) {
+        // Width / height in fractions that gives the ratio in pixels; sized from Claude's height, grown to
+        // hold the selection, then scaled down to fit the frame.
+        let rf = ratio / aspect;
+        h = h.max(sh).max(sw / rf);
+        w = h * rf;
+        let k = (1.0 / w).min(1.0 / h).min(1.0);
+        (w, h) = (w * k, h * k);
+    } else if !names_shape {
+        // The preview's shape from the crop's shorter side (Claude often trims only two edges), grown to
+        // hold the selection.
+        let side = w.min(h).max(need).min(1.0);
         (w, h) = (side, side);
     }
-    // Centred where asked, then moved (not shrunk) back inside the photo.
+    if centre {
+        // Asked to centre: shrink until it fits centred, as long as it still holds the selection.
+        let room = 2.0 * cx.min(1.0 - cx).min(cy).min(1.0 - cy);
+        if room >= need && w.max(h) > room {
+            let k = room / w.max(h);
+            (w, h) = (w * k, h * k);
+        }
+    }
+    // Then moved (not shrunk) back inside the photo.
     let l = (cx - w / 2.0).clamp(0.0, 1.0 - w);
     let t = (cy - h / 2.0).clamp(0.0, 1.0 - h);
     (w < 0.98 || h < 0.98).then_some(Rect {
@@ -610,7 +707,31 @@ struct RawChange {
 pub fn check(req: &Request, changes: &[(String, f32)]) -> Vec<Change> {
     let allowed = allowed(&req.settings);
     let mut out: Vec<Change> = Vec::new();
+    // Warmth becomes a Temperature change (first, as in the panel); it wins over a Temperature value.
+    let warmth = changes
+        .iter()
+        .rev()
+        .find(|(k, _)| k == "warmth")
+        .map(|(_, v)| *v)
+        .filter(|v| v.is_finite());
+    if let Some(w) = warmth {
+        let from = current(req, "temperature").unwrap_or(5500.0);
+        let to = warmth_to_temperature(req, w);
+        if (to - from).abs() >= 10.0 {
+            let spec = temperature_spec();
+            out.push(Change {
+                key: spec.key.clone(),
+                label: spec.label.clone(),
+                section: spec.section.to_string(),
+                from,
+                to,
+            });
+        }
+    }
     for p in &allowed {
+        if warmth.is_some() && p.key == "temperature" {
+            continue;
+        }
         let Some(&(_, v)) = changes.iter().rev().find(|(k, _)| *k == p.key) else {
             continue;
         };
@@ -701,7 +822,7 @@ pub fn describe_edit(
 // ---- edit coach ---------------------------------------------------------------------------------
 
 /// Measured facts about the preview, so observations rest on numbers rather than impressions.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewStats {
     /// Share of pixels with a channel at 255 / at 0, in percent.
@@ -796,12 +917,18 @@ Rules:
 - At most three observations, most important first. Each is one plain sentence of at most 90 characters, in British English, grounded in what you see or in the statistics (quote a number when you use one).
 - Tie each observation to the panel section whose sliders address it, and give its evidence: highlightClipping or shadowClipping when clipping is the point, otherwise none.
 - Give each observation a point: where on the photo it is, as x and y fractions of the image from its top-left corner (0 to 1). Use -1, -1 when it is about the whole photo.
-- Suggest absolute slider values inside their ranges; change only what your observations call for, with the restraint of a careful photographer.
+- Suggest absolute slider values inside their ranges; change only what your observations call for, but enough that the improvement is plain to see side by side.
+- Don't judge sharpness or noise from this small preview: leave sharpening and noise reduction alone.
+- Warmth is white balance as a change from now: positive is warmer (more orange), negative cooler. A warm lean or orange cast is corrected with a negative Warmth.
 - If nothing stands out, return no observations and no changes.";
 
 /// Request body for the coach (no network).
 pub fn coach_body(req: &Request, jpeg: Option<&[u8]>) -> Value {
-    let allowed = allowed(&req.settings);
+    // Sharpness and noise can't be judged from a 1024 px preview (evals: FAILURES.md, F7).
+    let allowed: Vec<ParamSpec> = offered(&req.settings)
+        .into_iter()
+        .filter(|p| !matches!(p.group, Group::Sharpening | Group::NoiseReduction))
+        .collect();
     let mut sections: Vec<&str> = Vec::new();
     for p in &allowed {
         if !sections.contains(&p.section) {
@@ -817,8 +944,13 @@ pub fn coach_body(req: &Request, jpeg: Option<&[u8]>) -> Value {
         );
     }
     content.push(json!({"type": "text", "text": format!(
-        "Statistics of this preview: highlights clipped {:.1}% of pixels, shadows clipped {:.1}%, mean luma {:.0}/255, warm lean {:+.1}, green lean {:+.1}.\n\nSliders (current values are this photo's):\n{}\nWhat would improve this photo?",
-        stats.highlight_clip_pct, stats.shadow_clip_pct, stats.mean_luma, stats.warm_lean, stats.green_lean,
+        "Statistics of this preview: highlights clipped {:.1}% of pixels, shadows clipped {:.1}%, mean luma {:.0}/255, warm lean {:+.1} ({}), green lean {:+.1}.\n\nSliders (current values are this photo's):\n{}\nWhat would improve this photo?",
+        stats.highlight_clip_pct, stats.shadow_clip_pct, stats.mean_luma, stats.warm_lean,
+        // The direction next to the number: Claude read "warm" and raised Temperature (FAILURES.md, F1).
+        if stats.warm_lean > 15.0 { "an orange cast: a negative Warmth corrects it" }
+        else if stats.warm_lean < -15.0 { "a blue cast: a positive Warmth corrects it" }
+        else { "neutral" },
+        stats.green_lean,
         slider_table(&allowed, req))}));
     let keys: Vec<&str> = allowed.iter().map(|p| p.key.as_str()).collect();
     let schema = json!({
@@ -901,7 +1033,8 @@ pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistErr
     })
 }
 
-fn post(key: &str, body: &Value) -> Result<Value, AssistError> {
+/// Send a request body to the Messages API (blocking). Public for the eval runner's cache.
+pub fn post(key: &str, body: &Value) -> Result<Value, AssistError> {
     if key.trim().is_empty() {
         return Err(AssistError::NoKey);
     }
@@ -1232,6 +1365,7 @@ mod tests {
             model: DEFAULT_MODEL.into(),
             history: vec![],
             selection: None,
+            preview_aspect: None,
         }
     }
 
@@ -1299,12 +1433,95 @@ mod tests {
     }
 
     #[test]
+    fn warmth_is_offered_instead_of_kelvin_and_converted_back() {
+        // Eval d01: "cooled from 3745 K to 5200 K". Claude now sees Warmth, where negative is cooler.
+        let mut r = req("this is way too orange");
+        r.as_shot_temperature = Some(3745.0);
+        let b = body(&r, None);
+        let keys = &b["output_config"]["format"]["schema"]["properties"]["changes"]["items"]
+            ["properties"]["key"]["enum"];
+        assert!(keys.as_array().unwrap().iter().any(|k| k == "warmth"));
+        assert!(
+            !keys.as_array().unwrap().iter().any(|k| k == "temperature"),
+            "no Kelvin offered"
+        );
+        let cooler = check(&r, &[("warmth".into(), -30.0)]);
+        assert_eq!(cooler[0].key, "temperature");
+        assert!(
+            cooler[0].to < cooler[0].from,
+            "negative warmth lowers the temperature: {cooler:?}"
+        );
+        let warmer = check(&r, &[("warmth".into(), 20.0)]);
+        assert!(warmer[0].to > 3745.0);
+        assert!(
+            (temperature_to_warmth(&r, warmer[0].to) - 20.0).abs() <= 1.0,
+            "round trip"
+        );
+        // Older answers in Kelvin still work.
+        assert_eq!(check(&r, &[("temperature".into(), 3400.0)])[0].to, 3400.0);
+    }
+
+    #[test]
+    fn named_ratios_are_exact_in_pixels() {
+        // Eval s04: "crop square around the packet" on a 3:2 preview came back tall.
+        let mut r = selected("crop square around the packet");
+        r.preview_aspect = Some(1.5);
+        r.selection = Some(Selection {
+            bounds: Rect {
+                left: 0.52,
+                top: 0.0,
+                right: 0.98,
+                bottom: 1.0,
+            },
+            label: String::new(),
+        });
+        let c = check_crop(&r, 0.5, 0.0, 1.0, 1.0).unwrap();
+        let px = (c.width() * 1.5) / c.height();
+        assert!((px - 1.0).abs() < 1e-3, "square in pixels: {c:?} ({px})");
+        assert!(c.right <= 1.0 && c.bottom <= 1.0);
+        let mut wide = selected("crop to 16:9 around this");
+        wide.preview_aspect = Some(1.5);
+        let w = check_crop(&wide, 0.1, 0.2, 0.9, 0.65).unwrap();
+        assert!(
+            ((w.width() * 1.5) / w.height() - 16.0 / 9.0).abs() < 1e-3,
+            "{w:?}"
+        );
+    }
+
+    #[test]
     fn crops_keep_the_shape_and_centre_on_the_selection() {
         let r = selected("centre the crop on this");
         let c = check_crop(&r, 0.0, 0.1, 0.6, 0.6).unwrap();
+        // The shorter side (0.5), grown to hold the 0.5-tall selection with 5% room.
         assert!(
-            (c.width() - 0.6).abs() < 1e-5 && (c.height() - 0.6).abs() < 1e-5,
-            "equal fractions keep the shape"
+            (c.width() - 0.525).abs() < 1e-5 && (c.height() - 0.525).abs() < 1e-5,
+            "equal fractions keep the shape: {c:?}"
+        );
+        // Only the sides trimmed (eval s10): still a crop, not squared up to the whole frame.
+        let sides = check_crop(&r, 0.2, 0.0, 0.8, 1.0).unwrap();
+        assert!((sides.width() - 0.6).abs() < 1e-5, "{sides:?}");
+        // Too big to centre (eval s02): shrunk until it fits centred, still holding the selection.
+        let big = Request {
+            selection: Some(Selection {
+                bounds: Rect {
+                    left: 0.43,
+                    top: 0.32,
+                    right: 0.83,
+                    bottom: 0.95,
+                },
+                label: String::new(),
+            }),
+            ..r.clone()
+        };
+        let b = check_crop(&big, 0.05, 0.05, 1.0, 1.0).unwrap();
+        let (bx, by) = b.centre();
+        assert!(
+            (bx - 0.63).abs() < 1e-4 && (by - 0.635).abs() < 1e-4,
+            "centred: {b:?}"
+        );
+        assert!(
+            b.top <= 0.32 && b.bottom >= 0.95,
+            "holds the selection: {b:?}"
         );
         let (cx, cy) = c.centre();
         assert!(
@@ -1334,11 +1551,17 @@ mod tests {
         };
         let c3 = check_crop(&wide, 0.1, 0.2, 0.9, 0.65).unwrap();
         assert!((c3.height() - 0.45).abs() < 1e-5, "a named shape is kept");
+        // Not asked to centre, the whole photo is no crop; asked to centre, it becomes a centred one.
+        let around = Request {
+            prompt: "more room around this".into(),
+            ..r.clone()
+        };
         assert_eq!(
-            check_crop(&r, 0.0, 0.0, 1.0, 1.0),
+            check_crop(&around, 0.0, 0.0, 1.0, 1.0),
             None,
             "the whole photo is no crop"
         );
+        assert!(check_crop(&r, 0.0, 0.0, 1.0, 1.0).is_some());
     }
 
     #[test]
@@ -1379,10 +1602,11 @@ mod tests {
             .as_str()
             .unwrap()
             .ends_with("Request: warmer"));
+        // History is sent as Warmth too (5600 K from 5200 K as shot is about 9 warmer).
         assert!(m[1]["content"][0]["text"]
             .as_str()
             .unwrap()
-            .contains("\"value\":5600"));
+            .contains("\"key\":\"warmth\""));
         assert_eq!(m[2]["content"][0]["text"], "Request: lift the shadows too");
         assert!(m[4]["content"][0]["text"]
             .as_str()
@@ -1435,9 +1659,9 @@ mod tests {
         assert_eq!(b["fallbacks"], "default");
         let text = b["messages"][0]["content"][1]["text"].as_str().unwrap();
         assert!(text.ends_with("Request: warmer"));
-        assert!(
-            text.contains("temperature | Temperature | White Balance | 2000 | 25000 | 5500 | 5200")
-        );
+        assert!(text.contains(
+            "warmth | Warmth (+ warmer, − cooler; 0 = as now) | White Balance | -100 | 100 | 0 | 0"
+        ));
     }
 
     #[test]

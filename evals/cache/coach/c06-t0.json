@@ -1,0 +1,64 @@
+{
+  "fingerprint": "d9ee6badb23407519ef7e07137dee6f0a119b015d2d07186ba5a961470f8284f",
+  "asShot": [
+    4361.458,
+    -11.168016
+  ],
+  "aspect": 1.5014663,
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": null,
+    "shadowClipPoint": null,
+    "meanLuma": 68.30489,
+    "warmLean": 17.997852,
+    "greenLean": -0.16592972
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":0.45},{\"key\":\"shadows\",\"value\":25},{\"key\":\"contrast\",\"value\":12},{\"key\":\"warmth\",\"value\":-8}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Tone\",\"text\":\"The painting is dark overall, with mean luma 68/255 and no clipping at either end.\"},{\"evidence\":\"none\",\"point\":{\"x\":0.5,\"y\":0.85},\"section\":\"Tone\",\"text\":\"The deep red-brown background at the bottom is heavy and loses detail; lift the shadows.\"},{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"White Balance\",\"text\":\"A warm lean of +18 gives the blues and greens a slightly muddy orange cast.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChctZbm4mWWP6Y7RrpyDk",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1787,
+      "inference_geo": "global",
+      "input_tokens": 3325,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 1787,
+          "input_tokens": 3325,
+          "model": null,
+          "output_tokens": 269,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 269,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}
