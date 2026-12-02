@@ -1,0 +1,69 @@
+{
+  "fingerprint": "7c44a621ef79339cb7d3343ad507f2e19efed239d3a450f2bc6235f3ad4adb9b",
+  "asShot": [
+    5136.3706,
+    -12.523066
+  ],
+  "stats": {
+    "highlightClipPct": 0.40721083,
+    "shadowClipPct": 0.0024306825,
+    "highlightClipPoint": {
+      "x": 0.038478162,
+      "y": 0.023696084
+    },
+    "shadowClipPoint": {
+      "x": 0.34228516,
+      "y": 0.9612006
+    },
+    "meanLuma": 91.01269,
+    "warmLean": -9.62038,
+    "greenLean": -0.13542992
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0,\"right\":1,\"top\":0,\"use\":false},\"explanation\":\"Darkened the selected sky and added a little contrast and dehaze to keep the clouds defined.\",\"followUps\":[\"Deeper blue in the sky\",\"Keep the clouds brighter\",\"Add more drama to the clouds\"],\"inverse\":[],\"local\":[{\"key\":\"exposure\",\"value\":-0.5},{\"key\":\"highlights\",\"value\":-30},{\"key\":\"contrast\",\"value\":10},{\"key\":\"dehaze\",\"value\":10}],\"notes\":[{\"point\":{\"x\":0.3,\"y\":0.2},\"text\":\"Bright cumulus clouds hold their shape with highlights pulled back.\"},{\"point\":{\"x\":0.8,\"y\":0.08},\"text\":\"Upper right sky goes deeper and moodier.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcqAzbWBcXZMuorPrrjN",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2694,
+      "inference_geo": "global",
+      "input_tokens": 3985,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2694,
+          "input_tokens": 3985,
+          "model": null,
+          "output_tokens": 282,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 282,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

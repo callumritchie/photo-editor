@@ -1,0 +1,63 @@
+{
+  "fingerprint": "7f4cf0aad3e428bcda4377bf5402f200b0c1e169994072be40c5c0ef751a11b4",
+  "asShot": [
+    4361.458,
+    -11.168016
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": null,
+    "shadowClipPoint": null,
+    "meanLuma": 68.30489,
+    "warmLean": 17.997852,
+    "greenLean": -0.16592972
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"explanation\":\"Left contrast exactly where it is at 0; no other sliders needed changing.\",\"followUps\":[\"Richer colours in the blues\",\"Bring out the paint texture\",\"Warm up the skin tones\"],\"notes\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq98aAoGMbbZGCxjhpC",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3471,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3471,
+          "model": null,
+          "output_tokens": 84,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 84,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

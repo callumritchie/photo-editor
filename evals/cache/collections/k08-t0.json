@@ -1,0 +1,52 @@
+{
+  "fingerprint": "a86dc5a6b5919fffc48ac5c8adf5cada5e2f626166785113ce21158082cc7be4",
+  "asShot": null,
+  "stats": null,
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"match\":\"all\",\"name\":\"Soft Focus Portraits\",\"rules\":[{\"field\":\"subject\",\"op\":\"contains\",\"value\":\"person\",\"value2\":null},{\"field\":\"softFocus\",\"op\":\"is\",\"value\":true,\"value2\":null}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcpWD23VCEbE8bBKg5BR",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 966,
+      "inference_geo": "global",
+      "input_tokens": 816,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 966,
+          "input_tokens": 816,
+          "model": null,
+          "output_tokens": 78,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 78,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

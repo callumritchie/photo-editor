@@ -1,0 +1,69 @@
+{
+  "fingerprint": "6ea9981107b2c3c87ca914574ec0e39fc43bfeed39fd6562957909bbc4428f04",
+  "asShot": [
+    8557.479,
+    -15.549018
+  ],
+  "stats": {
+    "highlightClipPct": 0.05833638,
+    "shadowClipPct": 0.00214472,
+    "highlightClipPoint": {
+      "x": 0.6563276,
+      "y": 0.07954872
+    },
+    "shadowClipPoint": {
+      "x": 0.08175223,
+      "y": 0.4714495
+    },
+    "meanLuma": 73.2574,
+    "warmLean": 9.211761,
+    "greenLean": 14.091217
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"hsl.saturation.3\",\"value\":-20},{\"key\":\"hsl.saturation.2\",\"value\":-12},{\"key\":\"hsl.luminance.3\",\"value\":-8}],\"explanation\":\"Reduced green and yellow-green saturation and darkened the greens slightly so the foliage looks calmer.\",\"followUps\":[\"Keep the boat blue vivid\",\"Make the water darker\",\"Shift greens toward teal\"],\"notes\":[{\"point\":{\"x\":0.15,\"y\":0.58},\"text\":\"Bright foliage on the left loses some intensity.\"},{\"point\":{\"x\":0.7,\"y\":0.65},\"text\":\"Duckweed on the water becomes less vivid.\"},{\"point\":{\"x\":0.8,\"y\":0.3},\"text\":\"Leaves on the right settle down.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq5qb8XvUrfwQRmVBAG",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3465,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3465,
+          "model": null,
+          "output_tokens": 268,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 268,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

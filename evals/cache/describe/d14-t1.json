@@ -1,0 +1,66 @@
+{
+  "fingerprint": "458f331f6c41a7205e76972f0a82501018499b98f41caad6e5448c7c2786ffbc",
+  "asShot": [
+    4974.656,
+    -2.5315406
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.07220557,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.45581475,
+      "y": 0.84858257
+    },
+    "meanLuma": 86.49524,
+    "warmLean": 20.116056,
+    "greenLean": -1.5828193
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"temperature\",\"value\":5250},{\"key\":\"tint\",\"value\":0}],\"explanation\":\"Warmed by about 275 K and levelled the tint, so the concrete stays neutral and the terracotta gains a gentle glow.\",\"followUps\":[\"Keep the concrete neutral\",\"Deeper terracotta tones\",\"Slightly greener grass\"],\"notes\":[{\"point\":{\"x\":0.5,\"y\":0.35},\"text\":\"The terracotta figures pick up the warmth most.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq7n75unSRRxNzjuGNH",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 3457
+      },
+      "cache_creation_input_tokens": 3457,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 174,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 3457
+          },
+          "cache_creation_input_tokens": 3457,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 174,
+          "model": null,
+          "output_tokens": 169,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 169,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

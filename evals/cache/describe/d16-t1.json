@@ -1,0 +1,66 @@
+{
+  "fingerprint": "b5ad8c9a9c9870b8dc71e5e429a52c846d6d741e7e92490be40a370141988a6a",
+  "asShot": [
+    5136.3706,
+    -12.523066
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0025736638,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.34228516,
+      "y": 0.9612006
+    },
+    "meanLuma": 90.60692,
+    "warmLean": -12.056468,
+    "greenLean": -0.05533714
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":0.4},{\"key\":\"highlights\",\"value\":-15},{\"key\":\"shadows\",\"value\":30},{\"key\":\"temperature\",\"value\":4700},{\"key\":\"tint\",\"value\":-8}],\"explanation\":\"Kept the brightening and cooled the white balance by about 440 K, nudging the tint towards magenta to stay balanced.\",\"followUps\":[\"Keep the grass golden\",\"Deeper blue sky\",\"Brighten the sand path only\"],\"notes\":[{\"point\":{\"x\":0.7,\"y\":0.2},\"text\":\"The sky turns a cooler, deeper blue.\"},{\"point\":{\"x\":0.6,\"y\":0.85},\"text\":\"The sandy path loses some warmth.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq8bjY2FiLHHu663dxP",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 3457
+      },
+      "cache_creation_input_tokens": 3457,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 197,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 3457
+          },
+          "cache_creation_input_tokens": 3457,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 197,
+          "model": null,
+          "output_tokens": 242,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 242,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

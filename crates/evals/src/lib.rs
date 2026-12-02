@@ -586,32 +586,39 @@ fn outline(jpeg: &[u8], b: [f32; 4]) -> anyhow::Result<Vec<u8>> {
     Ok(out.into_inner())
 }
 
-/// How many requests a live run would make and roughly what it would cost (cache misses only).
+/// How many requests a live run would make and roughly what it would cost: a free dry replay finds the
+/// cases with no cached answer *or* a stale one (a prompt change makes every case stale), and each such
+/// case is counted with all its turns, since a follow-up's request depends on the turn before.
 pub fn plan(cfg: &Config, suites: &[Suite]) -> anyhow::Result<(usize, f64)> {
-    let r = Runner { cfg, spent: 0.0 };
-    let (mut n, mut cost) = (0, 0.0);
+    let dry = Config {
+        cases_dir: cfg.cases_dir.clone(),
+        cache_dir: cfg.cache_dir.clone(),
+        raw_dir: cfg.raw_dir.clone(),
+        model: cfg.model.clone(),
+        live: false,
+        key: String::new(),
+        max_spend: 0.0,
+    };
+    let (results, _) = run(&dry, suites)?;
+    let mut turns: BTreeMap<(Suite, String), usize> = BTreeMap::new();
     for &s in suites {
-        let calls: Vec<PathBuf> = match s {
-            Suite::Collections => cases::collection_cases(&cfg.cases_dir)?
-                .iter()
-                .map(|c| r.entry_path(s, &c.id, 0))
-                .collect(),
-            Suite::Coach => cases::photo_cases(&cfg.cases_dir, s)?
-                .iter()
-                .map(|c| r.entry_path(s, &c.id, 0))
-                .collect(),
-            _ => cases::photo_cases(&cfg.cases_dir, s)?
-                .iter()
-                .flat_map(|c| {
-                    (0..c.turns.len())
-                        .map(|t| r.entry_path(s, &c.id, t))
-                        .collect::<Vec<_>>()
-                })
-                .collect(),
-        };
-        let missing = calls.iter().filter(|p| !p.exists()).count();
-        n += missing;
-        cost += missing as f64 * estimate(s, &cfg.model);
+        match s {
+            Suite::Collections | Suite::Coach => {}
+            _ => {
+                for c in cases::photo_cases(&cfg.cases_dir, s)? {
+                    turns.insert((s, c.id.clone()), c.turns.len().max(1));
+                }
+            }
+        }
+    }
+    let (mut n, mut cost) = (0, 0.0);
+    for r in results
+        .iter()
+        .filter(|r| matches!(r.status, Status::NeedsLive(_)))
+    {
+        let calls = turns.get(&(r.suite, r.id.clone())).copied().unwrap_or(1);
+        n += calls;
+        cost += calls as f64 * estimate(r.suite, &cfg.model);
     }
     Ok((n, cost))
 }

@@ -1,0 +1,69 @@
+{
+  "fingerprint": "51e868ee3a21401a47294ee09a774df2f22b7113653cd447ee7ab3aaff3316a8",
+  "asShot": [
+    6227.836,
+    1.6950501
+  ],
+  "stats": {
+    "highlightClipPct": 0.011136238,
+    "shadowClipPct": 0.96656847,
+    "highlightClipPoint": {
+      "x": 0.57182276,
+      "y": 0.54404664
+    },
+    "shadowClipPoint": {
+      "x": 0.33980682,
+      "y": 0.79919493
+    },
+    "meanLuma": 24.839695,
+    "warmLean": 22.538479,
+    "greenLean": -3.353503
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":0.5},{\"key\":\"shadows\",\"value\":25},{\"key\":\"clarity\",\"value\":12}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":0.5,\"y\":0.55},\"section\":\"Tone\",\"text\":\"The photo is very dark, with a mean luma of 25/255; lift exposure and shadows.\"},{\"evidence\":\"none\",\"point\":{\"x\":0.5,\"y\":0.55},\"section\":\"Presence\",\"text\":\"The studded ball's metallic detail is soft and would benefit from a little clarity.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcqD7dynKcZbLaCoPCaQ",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1852,
+      "inference_geo": "global",
+      "input_tokens": 3545,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 1852,
+          "input_tokens": 3545,
+          "model": null,
+          "output_tokens": 189,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 189,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

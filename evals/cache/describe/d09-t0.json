@@ -1,0 +1,66 @@
+{
+  "fingerprint": "4afbe5586b6a4f1018ddb8c37178dd2f4e7e7774f97cdde54bbcd371bd013fcc",
+  "asShot": [
+    4974.656,
+    -2.5315406
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.07220557,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.45581475,
+      "y": 0.84858257
+    },
+    "meanLuma": 86.49524,
+    "warmLean": 20.116056,
+    "greenLean": -1.5828193
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"explanation\":\"Removing the rail would mean erasing part of the picture, which the sliders can't do as they only adjust tone and colour.\",\"followUps\":[\"Darken the background\",\"Soften the green grass\",\"Make the terracotta richer\"],\"notes\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq6W88bPG1795bXQCh1",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3466,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3466,
+          "model": null,
+          "output_tokens": 91,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 91,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

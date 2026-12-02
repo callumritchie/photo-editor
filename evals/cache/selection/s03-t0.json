@@ -1,0 +1,69 @@
+{
+  "fingerprint": "4a7f6b2cfd9126922841adc2380d58cb5297e34937915cbe99a8ea2033018ac2",
+  "asShot": [
+    5044.9424,
+    -35.744198
+  ],
+  "stats": {
+    "highlightClipPct": 0.30070105,
+    "shadowClipPct": 0.06271765,
+    "highlightClipPoint": {
+      "x": 0.046813786,
+      "y": 0.9837534
+    },
+    "shadowClipPoint": {
+      "x": 0.90799755,
+      "y": 0.97976154
+    },
+    "meanLuma": 109.85571,
+    "warmLean": 19.952307,
+    "greenLean": 7.919032
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0,\"right\":1,\"top\":0,\"use\":false},\"explanation\":\"Brightened the selected plush toys with a local lift in exposure and shadows, keeping highlights in check.\",\"followUps\":[\"Brighten the yellow toy more\",\"Keep the green toy's colour\",\"Darken the packet slightly\"],\"inverse\":[],\"local\":[{\"key\":\"exposure\",\"value\":0.5},{\"key\":\"shadows\",\"value\":25},{\"key\":\"highlights\",\"value\":-10}],\"notes\":[{\"point\":{\"x\":0.2,\"y\":0.75},\"text\":\"The green toy in shadow gains the most light.\"},{\"point\":{\"x\":0.28,\"y\":0.5},\"text\":\"The yellow toy's face is lifted gently.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcqAR29xeyK6z4Ycbpyv",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2694,
+      "inference_geo": "global",
+      "input_tokens": 3984,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2694,
+          "input_tokens": 3984,
+          "model": null,
+          "output_tokens": 259,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 259,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "fingerprint": "06893cf26683d0535ae9dac6c5a14e2b401a4b77a76acadd35af3e694d5297cc",
+  "asShot": [
+    2722.7483,
+    -14.490415
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 3.0630746,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.20610261,
+      "y": 0.6854367
+    },
+    "meanLuma": 36.392372,
+    "warmLean": 12.54603,
+    "greenLean": -3.0105288
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":1.3},{\"key\":\"shadows\",\"value\":25},{\"key\":\"blacks\",\"value\":-10},{\"key\":\"contrast\",\"value\":10}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Tone\",\"text\":\"The photo is very dark, with a mean luma of only 36/255, so it needs lifting.\"},{\"evidence\":\"shadowClipping\",\"point\":{\"x\":0.8,\"y\":0.7},\"section\":\"Tone\",\"text\":\"Shadows are clipped on 3.1% of pixels, losing detail in the dark background.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcqC6D8BEDrLgQUdwjRd",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 1852
+      },
+      "cache_creation_input_tokens": 1852,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 3643,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 1852
+          },
+          "cache_creation_input_tokens": 1852,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 3643,
+          "model": null,
+          "output_tokens": 208,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 208,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

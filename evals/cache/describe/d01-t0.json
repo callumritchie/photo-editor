@@ -1,0 +1,69 @@
+{
+  "fingerprint": "859edcf33915844001e2bfa3bce6f39fb5f1c0cc454da9bf95feefdb6a6e7800",
+  "asShot": [
+    3744.8198,
+    -11.481323
+  ],
+  "stats": {
+    "highlightClipPct": 0.0062911785,
+    "shadowClipPct": 0.09865712,
+    "highlightClipPoint": {
+      "x": 0.98077947,
+      "y": 0.42399842
+    },
+    "shadowClipPoint": {
+      "x": 0.5642628,
+      "y": 0.31261805
+    },
+    "meanLuma": 87.92797,
+    "warmLean": 52.779163,
+    "greenLean": 0.4158825
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"temperature\",\"value\":3000},{\"key\":\"tint\",\"value\":-3}],\"explanation\":\"Cooled white balance to 3000 K and eased the green tint so the walls and worktop lose their orange cast.\",\"followUps\":[\"Keep the worktop a bit warm\",\"Brighten the shadows\",\"Make the walls whiter\"],\"notes\":[{\"point\":{\"x\":0.4,\"y\":0.4},\"text\":\"The wall should now read as a neutral off-white.\"},{\"point\":{\"x\":0.75,\"y\":0.82},\"text\":\"The marble worktop loses its heavy orange tone.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq4R1kTRxvwVUJcGRrA",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3471,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3471,
+          "model": null,
+          "output_tokens": 203,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 203,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

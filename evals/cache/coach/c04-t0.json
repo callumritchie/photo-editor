@@ -1,0 +1,66 @@
+{
+  "fingerprint": "8d52f2a9af18d7085fab56b44cc3b21f1b3d14332e9f622fb35561b46aff209f",
+  "asShot": [
+    4462.429,
+    -11.8178835
+  ],
+  "stats": {
+    "highlightClipPct": 0.12682445,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": {
+      "x": 0.19625762,
+      "y": 0.043311194
+    },
+    "shadowClipPoint": null,
+    "meanLuma": 111.16881,
+    "warmLean": 0.32723045,
+    "greenLean": 1.3772315
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"contrast\",\"value\":15},{\"key\":\"dehaze\",\"value\":15},{\"key\":\"vibrance\",\"value\":15},{\"key\":\"sharpening.amount\",\"value\":40}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Tone\",\"text\":\"The scene looks flat and hazy with a mean luma of 111, so it needs more contrast.\"},{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Presence\",\"text\":\"Colours are muted and the greens look dull, so a little vibrance would help.\"},{\"evidence\":\"none\",\"point\":{\"x\":0.7,\"y\":0.3},\"section\":\"Detail\",\"text\":\"Fine branches and needles look soft and would benefit from some sharpening.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcqCumrUNGsNfRbjjwyc",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1852,
+      "inference_geo": "global",
+      "input_tokens": 3532,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 1852,
+          "input_tokens": 3532,
+          "model": null,
+          "output_tokens": 262,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 262,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}
