@@ -1,8 +1,8 @@
-//! Auto upright on real raws: the suggestion is an absolute angle, so it should land in the same place
+//! Auto perspective on real raws: the suggestion is an absolute angle, so it should land in the same place
 //! whatever straightening the photo starts with.
 use std::path::PathBuf;
 
-use pe_pipeline::upright::{suggest_upright, UprightMode};
+use pe_pipeline::perspective::{suggest_perspective, PerspectiveMode};
 use pe_pipeline::Settings;
 
 fn preview(name: &str) -> Option<pe_raw::RawFrame> {
@@ -22,13 +22,14 @@ fn level_is_independent_of_the_starting_angle() {
         "Panasonic-DC-G9.rw2",
     ] {
         let Some(frame) = preview(cam) else { continue };
-        let Some(a) = suggest_upright(&frame, &Settings::default(), UprightMode::Level).unwrap()
+        let Some(a) =
+            suggest_perspective(&frame, &Settings::default(), PerspectiveMode::Level).unwrap()
         else {
             continue;
         };
         let mut s = Settings::default();
         s.crop.angle = 3.0;
-        let b = suggest_upright(&frame, &s, UprightMode::Level)
+        let b = suggest_perspective(&frame, &s, PerspectiveMode::Level)
             .unwrap()
             .expect("lines still found");
         println!(
@@ -58,6 +59,6 @@ fn print_stats() {
     ] {
         let Some(frame) = preview(cam) else { continue };
         let img = pe_pipeline::render_display(&frame, &Settings::default()).unwrap();
-        println!("{cam}: {:?}", pe_pipeline::upright::line_stats(&img));
+        println!("{cam}: {:?}", pe_pipeline::perspective::line_stats(&img));
     }
 }

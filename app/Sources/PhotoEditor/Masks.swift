@@ -2,8 +2,8 @@ import SwiftUI
 
 enum MaskKind: String, CaseIterable, Identifiable {
     case linear = "Linear Gradient", radial = "Radial Gradient", brush = "Brush"
-    case luminance = "Luminance Range", color = "Colour Range", subject = "Select Subject", sky = "Select Sky"
-    case object = "Select Object", depth = "Depth Range", face = "Face", eyes = "Eyes", lips = "Lips"
+    case luminance = "Brightness Range", color = "Colour Pick", subject = "Subject", sky = "Sky"
+    case object = "Object", depth = "Distance Range", face = "Face", eyes = "Eyes", lips = "Lips"
     var id: String { rawValue }
 }
 
@@ -80,7 +80,7 @@ extension DevelopModel {
         } catch { self.error = error.localizedDescription }
     }
 
-    /// Replace the selected raster component's pixels (Select Object points, Depth band), one history step.
+    /// Replace the selected raster component's pixels (Object mask points, Depth band), one history step.
     func replaceRaster(_ raster: GreyRaster, label: String, history: String) {
         guard let preview else { return }
         do {
@@ -110,7 +110,7 @@ extension DevelopModel {
     private func addDepthMask(to index: Int?, mode: String) {
         guard let preview else { return }
         guard ModelStore.isReady(ModelStore.depth) else {
-            error = "Depth Range needs the Depth model (50 MB). Download it in Settings › AI › On-device models."
+            error = "Distance Range needs the Depth model (50 MB). Download it in Settings › AI › On-device models."
             return
         }
         busy = "Measuring depth…"
@@ -139,19 +139,19 @@ extension DevelopModel {
         return nums.count == 2 ? (nums[0] / 100, nums[1] / 100) : nil
     }
 
-    /// Move the depth band of the selected Depth Range component (0 = farthest, 1 = nearest).
+    /// Move the depth band of the selected Distance Range component (0 = farthest, 1 = nearest).
     func setDepthBand(_ a: Double, _ b: Double) {
         guard let map = depthMap else {
-            error = "Add the Depth Range again to change it: depth is measured once per editing session."
+            error = "Add the Distance Range again to change it: depth is measured once per editing session."
             return
         }
-        replaceRaster(map.band(near: a, far: b), label: Self.depthLabel(a, b), history: "Depth Range")
+        replaceRaster(map.band(near: a, far: b), label: Self.depthLabel(a, b), history: "Distance Range")
     }
 
     private func addObjectMask(to index: Int?, mode: String) {
         guard let preview else { return }
         guard ModelStore.isReady(ModelStore.sam) else {
-            error = "Select Object needs the click-to-mask model (94 MB). Download it in Settings › AI › On-device models."
+            error = "The Object mask needs the click-to-mask model (94 MB). Download it in Settings › AI › On-device models."
             return
         }
         busy = "Preparing click-to-mask…"
@@ -194,16 +194,16 @@ extension DevelopModel {
         }
     }
 
-    // MARK: adaptive presets
+    // MARK: fitted presets
 
-    /// Labels of masks that can be recomputed for any photo (an "adaptive" preset carries them).
+    /// Labels of masks that can be recomputed for any photo (a fitted preset carries them).
     nonisolated static func adapts(_ label: String) -> Bool {
         ["Subject", "Sky", "Face", "Eyes", "Lips"].contains(label) || depthBand(label) != nil
     }
 
     /// Recompute masks whose raster was made for another photo (copied in by a preset, paste or sync):
-    /// Subject, Sky, Face, Eyes, Lips and Depth Range are found again in this photo, as one history step.
-    /// Select Object can't be (it needs your clicks), so it is reported instead.
+    /// Subject, Sky, Face, Eyes, Lips and Distance Range are found again in this photo, as one history step.
+    /// An Object mask can't be (it needs your clicks), so it is reported instead.
     func adaptMasks() {
         guard let preview else { return }
         struct Foreign: Decodable { let rasterId: String; let label: String }
@@ -250,12 +250,12 @@ extension DevelopModel {
                 }
                 settings.masks = masks
                 requestRender()
-                commit(label: "Adapt Masks")
+                commit(label: "Refit Masks")
             }
             let missed = foreign.count - ids.count
             if missed > 0 {
-                error = missed == 1 ? "One mask couldn't be found in this photo (Select Object masks need new clicks)."
-                                    : "\(missed) masks couldn't be found in this photo (Select Object masks need new clicks)."
+                error = missed == 1 ? "One mask couldn't be found in this photo (Object masks need new clicks)."
+                                    : "\(missed) masks couldn't be found in this photo (Object masks need new clicks)."
             }
         }
     }
@@ -670,7 +670,7 @@ struct MaskCanvas: View {
     }
 }
 
-/// Depth Range: which band of distances the mask covers (0 = farthest, 100 = nearest). The mask is
+/// Distance Range: which band of distances the mask covers (0 = farthest, 100 = nearest). The mask is
 /// rebuilt when a slider is released.
 struct DepthBandControl: View {
     let near: Double

@@ -1,4 +1,4 @@
-//! Cached renders: loupe previews and edited grid thumbnails, produced by background jobs.
+//! Cached renders: full-size previews and edited grid thumbnails, produced by background jobs.
 //!
 //! The catalog describes the work ([`RenderJob`]); a worker renders it without holding the catalog
 //! (decoding a raw takes hundreds of milliseconds) and writes the results through its own
@@ -11,7 +11,7 @@ use pe_preview::{PreviewStore, ThumbStore, EMBEDDED};
 
 use crate::{Catalog, Result, Settings};
 
-/// Default size budget for cached loupe previews (about 1,200 photos at 2048 px).
+/// Default size budget for cached full-size previews (about 1,200 photos at 2048 px).
 pub const PREVIEW_BUDGET_BYTES: i64 = 1 << 30;
 
 /// Everything needed to render one photo's previews.
@@ -21,7 +21,7 @@ pub struct RenderJob {
     pub path: PathBuf,
     pub orientation: u8,
     pub settings: Settings,
-    /// Digest of `settings`: what the loupe preview must show.
+    /// Digest of `settings`: what the full-size preview must show.
     pub digest: String,
     /// What the grid thumbnail must show: [`EMBEDDED`] for unedited photos, else `digest`.
     pub thumb_digest: String,
@@ -100,7 +100,7 @@ impl Catalog {
         }))
     }
 
-    /// Cached loupe preview and whether it shows the current settings (`false`: render again).
+    /// Cached full-size preview and whether it shows the current settings (`false`: render again).
     pub fn preview(&self, id: i64) -> Result<Option<(Vec<u8>, bool)>> {
         let Some((jpeg, have)) = self.previews.get(id)? else {
             return Ok(None);

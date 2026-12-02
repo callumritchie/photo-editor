@@ -26,8 +26,8 @@ enum ShapeModel: Hashable {
         case .linear: return "Linear Gradient"
         case .radial: return "Radial Gradient"
         case .brush: return "Brush"
-        case .luminance: return "Luminance Range"
-        case .color: return "Colour Range"
+        case .luminance: return "Brightness Range"
+        case .color: return "Colour Pick"
         case .raster(_, let label): return label
         }
     }
@@ -198,7 +198,7 @@ extension PreviewImage {
         return ok ? out.map(Double.init) : nil
     }
 
-    /// Select Subject with Apple's Vision framework on the uncropped frame.
+    /// Subject mask with Apple's Vision framework on the uncropped frame.
     func selectSubject(_ settings: DevelopSettings) -> GreyRaster? {
         guard let image = render(settings.withoutGeometry),
               let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }

@@ -27,17 +27,17 @@ project, built in the open for learning, and not affiliated with any camera or s
 <table>
   <tr>
     <td width="50%"><img src="docs/images/library.png" alt="Library grid with ratings, pick flags, colour labels and the filter bar"><br><sub><b>Library:</b> ratings, flags, labels, stacks and a filter bar that always shows what's filtered.</sub></td>
-    <td width="50%"><img src="docs/images/masks.png" alt="A linear gradient mask over the sky of a river photo, with the amber overlay"><br><sub><b>Masks:</b> gradients, brush, colour and luminance ranges, Select Subject and Select Sky.</sub></td>
+    <td width="50%"><img src="docs/images/masks.png" alt="A linear gradient mask over the sky of a river photo, with the amber overlay"><br><sub><b>Masks:</b> gradients, brush, brightness ranges, colour picks, Subject and Sky masks.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/crop.png" alt="Crop mode on a coastal photo, with aspect ratio presets and an angle slider"><br><sub><b>Crop and straighten:</b> aspect presets and an angle slider, in their own panel.</sub></td>
-    <td width="50%"><img src="docs/images/keywords.png" alt="Keywords panel and sidebar keyword tree with counts"><br><sub><b>Organise:</b> hierarchical keywords, collections, smart collections and search.</sub></td>
+    <td width="50%"><img src="docs/images/keywords.png" alt="Keywords panel and sidebar keyword tree with counts"><br><sub><b>Organise:</b> hierarchical keywords, collections, auto collections and search.</sub></td>
   </tr>
 </table>
 
 - **Live GPU rendering.** Sliders update the full develop pipeline on Metal in about 5–15 ms, and the 1:1 view matches the exported file.
 - **Every major raw format:** Bayer and X-Trans sensors, DNG (with its built-in lens corrections), and fully editable JPEGs.
-- **Non-destructive edits** with per-gesture history, snapshots, presets (including `.xmp` import), virtual copies, and copy, paste and sync of settings.
+- **Non-destructive edits** with per-gesture history, snapshots, presets (including `.xmp` preset import), versions, and copy, paste and sync of settings.
 - **Local adjustments:** masks you can add, subtract, intersect and invert, each with its own tone, colour and detail settings.
 - **Export** to JPEG, PNG or TIFF in sRGB, Display P3, Adobe RGB or ProPhoto, with resizing, output sharpening, metadata and file-name templates.
 - **Built to judge colour:** a flat neutral surround and floating panels that never sit over the photo. One amber accent, dark only, and it respects Reduce Motion and Reduce Transparency.
@@ -128,7 +128,7 @@ See [`docs/PIPELINE.md`](docs/PIPELINE.md) for how each stage works.
 | `crates/develop` (`pe-develop`) | Editing model: slider schema, groups, settings digest, history labels |
 | `crates/catalog` (`pe-catalog`) | Photo library: SQLite catalog, import, queries, ratings/flags/labels, develop history/snapshots/presets |
 | `crates/lens` (`pe-lens`) | Lens profile lookup from the Lensfun database (CC BY-SA 3.0 data, shipped separately) |
-| `crates/preview` (`pe-preview`) | Thumbnails and loupe previews, and the stores that cache them |
+| `crates/preview` (`pe-preview`) | Thumbnails and full-size previews, and the stores that cache them |
 | `crates/export` (`pe-export`) | Export: resizing, output sharpening, JPEG/PNG/TIFF writers with ICC profiles and EXIF, file naming |
 | `crates/ffi` (`pe-ffi`) | C interface used by the Mac app |
 | `crates/cli` (`pe`) | Development command-line tool |
@@ -143,13 +143,14 @@ keeps raw colours out of view code. The redesign started from an audit of the or
 
 | Before | After |
 |---|---|
-| ![The original Develop view: light grey system chrome](docs/design/baseline/03-loupe-develop.png) | ![The redesigned Develop view](docs/images/develop.png) |
+| ![The original Develop view: light grey system chrome](docs/design/baseline/03-single-develop.png) | ![The redesigned Develop view](docs/images/develop.png) |
 
 ## Principles
 
 - **Independent implementation.** All code here is original or comes from openly licensed libraries. No proprietary code, assets,
   presets, profiles or tuning data are used.
-- **Interoperability from permitted sources only.** Compatibility with other applications' files (for example importing XMP develop presets) is built only from public specifications, observation of the user's own data files, and open
+- **Interoperability from permitted sources only.** Compatibility with other applications' files (for example importing XMP
+  develop presets) is built only from public specifications, observation of the user's own data files, and open
   literature. Every such fact is recorded with its source in [`INTEROP.md`](INTEROP.md).
 - **Test data is public domain.** Sample raws come from [raw.pixls.us](https://raw.pixls.us/) and are limited to files dedicated
   under CC0. They are downloaded on demand and never committed. The screenshots above use those samples.
@@ -158,5 +159,5 @@ keeps raw colours out of view code. The redesign started from an audit of the or
 
 GPL-3.0-or-later. See [`LICENSE`](LICENSE) and third-party notices in [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-DNG and Adobe RGB are trademarks of Adobe Inc. Other camera and software names are trademarks of their respective owners and are
-used only to describe compatibility.
+DNG and Adobe RGB are trademarks of Adobe Inc., used only to name the file format and colour space. Other camera and software
+names are trademarks of their respective owners and are used only to describe compatibility.

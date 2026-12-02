@@ -150,18 +150,18 @@ func fitAspect(_ rect: CropRect, aspect a: Double, frameAspect fa: Double) -> Cr
     return CropRect(left: left, top: top, right: left + w, bottom: top + h)
 }
 
-// MARK: - Auto upright and crop suggestions (M11 stage 8)
+// MARK: - auto perspective and crop suggestions (M11 stage 8)
 
 extension DevelopModel {
     /// Measure the photo's lines and straighten it ("level") or also correct converging verticals
     /// ("vertical"). One history step; says so when the photo has no reliable straight lines.
-    func autoUpright(_ mode: String) {
+    func autoPerspective(_ mode: String) {
         busy = mode == "vertical" ? "Finding verticals…" : "Finding straight lines…"
         let core = core, id = item.id
         Task {
             struct R: Decodable { let angle: Double; let vertical: Double }
             let r: R?? = await Task.detached(priority: .userInitiated) {
-                try? core.analysis(["command": "upright", "imageId": id, "mode": mode], as: R?.self)
+                try? core.analysis(["command": "perspective", "imageId": id, "mode": mode], as: R?.self)
             }.value
             busy = nil
             guard let found = r, let r = found else {
@@ -170,7 +170,7 @@ extension DevelopModel {
             }
             if mode == "vertical" { settings.setNumber("transform.vertical", r.vertical) }
             setAngle(r.angle)
-            commit(label: mode == "vertical" ? "Upright" : "Auto Straighten")
+            commit(label: mode == "vertical" ? "Fix Verticals" : "Auto Straighten")
         }
     }
 

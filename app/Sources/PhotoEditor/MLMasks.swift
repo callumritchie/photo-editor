@@ -1,4 +1,4 @@
-// AI masks (M11 stage 6): Depth Range (Depth Anything V2 Small), Select Object (SAM 2.1 Small, click to
+// AI masks (M11 stage 6): Distance Range (Depth Anything V2 Small), Object masks (SAM 2.1 Small, click to
 // add, ⌥-click to remove) and people parts (Face, Eyes, Lips from Apple Vision face landmarks). Every one
 // produces an ordinary raster mask component, so the rest of the mask engine is unchanged.
 //
@@ -31,7 +31,7 @@ final class ModelStore: ObservableObject {
 
     enum State: Equatable { case notDownloaded, downloading(Double), ready, failed(String) }
 
-    nonisolated static let depth = ModelInfo(id: "depth", name: "Depth", purpose: "Depth-range masks",
+    nonisolated static let depth = ModelInfo(id: "depth", name: "Depth", purpose: "Distance-range masks",
                                  licence: "Depth Anything V2 Small, Apache-2.0", size: "50 MB",
                                  repo: "apple/coreml-depth-anything-v2-small",
                                  commit: "cfef6f6f2a70783dedc0bfae40cecbc2052285d3",
@@ -167,7 +167,7 @@ struct DepthMap {
     }
 }
 
-/// Select Object: the image is encoded once; each set of points is decoded into a mask.
+/// Object masks: the image is encoded once; each set of points is decoded into a mask.
 final class ObjectSelector: @unchecked Sendable {
     private let promptEncoder: MLModel
     private let decoder: MLModel

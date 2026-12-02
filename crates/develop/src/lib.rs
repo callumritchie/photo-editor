@@ -22,8 +22,10 @@ pub enum Group {
     Whites,
     Blacks,
     ToneCurve,
-    /// Texture, clarity and dehaze.
-    Presence,
+    /// Texture, clarity and dehaze. Stored as "definition"; "presence" is read from older catalogs
+    /// and preset files.
+    #[serde(alias = "presence")]
+    Definition,
     /// Vibrance and saturation.
     Color,
     ColorMixer,
@@ -56,7 +58,7 @@ impl Group {
         Group::Whites,
         Group::Blacks,
         Group::ToneCurve,
-        Group::Presence,
+        Group::Definition,
         Group::Color,
         Group::ColorMixer,
         Group::BlackWhite,
@@ -88,7 +90,7 @@ impl Group {
             Group::Whites => "Whites",
             Group::Blacks => "Blacks",
             Group::ToneCurve => "Tone Curve",
-            Group::Presence => "Texture, Clarity & Dehaze",
+            Group::Definition => "Texture, Clarity & Dehaze",
             Group::Color => "Vibrance & Saturation",
             Group::ColorMixer => "Color Mixer",
             Group::BlackWhite => "Black & White",
@@ -123,7 +125,7 @@ impl Group {
                 "toneCurveGreen",
                 "toneCurveBlue",
             ],
-            Group::Presence => &["texture", "clarity", "dehaze"],
+            Group::Definition => &["texture", "clarity", "dehaze"],
             Group::Color => &["vibrance", "saturation"],
             Group::ColorMixer => &["hsl"],
             Group::BlackWhite => &["treatment", "bwMix"],
@@ -265,14 +267,14 @@ pub struct ChoiceSpec {
 pub const CHOICES: [ChoiceSpec; 2] = [
     ChoiceSpec {
         key: "treatment",
-        label: "Treatment",
+        label: "Color Mode",
         section: "Tone",
         subsection: None,
         options: &[("color", "Color"), ("monochrome", "Black & White")],
     },
     ChoiceSpec {
         key: "lens.profile",
-        label: "Profile Corrections",
+        label: "Lens Profile",
         section: "Geometry",
         subsection: Some("Lens"),
         options: &[("off", "Off"), ("on", "On")],
@@ -320,11 +322,26 @@ fn build_params() -> Vec<ParamSpec> {
         spec("shadows", "Shadows", Group::Shadows, "Tone"),
         spec("whites", "Whites", Group::Whites, "Tone"),
         spec("blacks", "Blacks", Group::Blacks, "Tone"),
-        spec("texture", "Texture", Group::Presence, "Presence"),
-        spec("clarity", "Clarity", Group::Presence, "Presence"),
-        spec("dehaze", "Dehaze", Group::Presence, "Presence"),
-        spec("vibrance", "Vibrance", Group::Color, "Presence"),
-        spec("saturation", "Saturation", Group::Color, "Presence"),
+        spec(
+            "texture",
+            "Texture",
+            Group::Definition,
+            "Definition & Color",
+        ),
+        spec(
+            "clarity",
+            "Clarity",
+            Group::Definition,
+            "Definition & Color",
+        ),
+        spec("dehaze", "Dehaze", Group::Definition, "Definition & Color"),
+        spec("vibrance", "Vibrance", Group::Color, "Definition & Color"),
+        spec(
+            "saturation",
+            "Saturation",
+            Group::Color,
+            "Definition & Color",
+        ),
     ];
     // Region curve (drawn by the app inside its Tone Curve panel).
     for (key, label) in [
@@ -738,7 +755,7 @@ pub fn canonical_json(s: &Settings) -> String {
     let defaults = to_json(&Settings::default());
     let mut m = to_json(s);
     m.retain(|k, v| {
-        k == "processVersion" || defaults.get(k).map(|d| norm(d.clone())) != Some(norm(v.clone()))
+        k == "renderVersion" || defaults.get(k).map(|d| norm(d.clone())) != Some(norm(v.clone()))
     });
     norm(serde_json::Value::Object(m)).to_string()
 }
@@ -893,7 +910,7 @@ mod tests {
     #[test]
     fn every_settings_key_belongs_to_exactly_one_group() {
         for k in to_json(&Settings::default()).keys() {
-            if k == "processVersion" {
+            if k == "renderVersion" {
                 continue;
             }
             let n = Group::ALL
@@ -909,7 +926,7 @@ mod tests {
         // Default-valued fields are omitted from the canonical form.
         assert_eq!(
             canonical_json(&Settings::default()),
-            r#"{"processVersion":1}"#
+            r#"{"renderVersion":1}"#
         );
         let mut src = Settings::default();
         src.hsl.saturation[5] = -40.0;

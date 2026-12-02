@@ -1,5 +1,5 @@
 // Culling assist (M11 stage 1): analysis badges in the grid, the analysis progress pill, Find Similar
-// Shots, and Survey. Decisions are in docs/design/ASSIST_BRIEF.md and DESIGN.md ("Assist").
+// Shots, and Lineup. Decisions are in docs/design/ASSIST_BRIEF.md and DESIGN.md ("Assist").
 // AI only flags and suggests here; picks, rejects and stacks are always the photographer's action.
 
 import SwiftUI
@@ -146,11 +146,11 @@ struct SimilarShotsSheet: View {
                 Button("Cancel") { state.similarGroups = nil; dismiss() }
                     .buttonStyle(FXButtonStyle(kind: .neutral)).keyboardShortcut(.cancelAction)
                 if !groups.isEmpty {
-                    Button("Review in Survey") {
+                    Button("Review in Lineup") {
                         let first = groups[0].imageIds
                         state.similarGroups = nil
                         dismiss()
-                        state.enterSurvey(first)
+                        state.enterLineup(first)
                     }
                     .buttonStyle(FXButtonStyle(kind: .neutral))
                     Button("Stack Them") { state.stackSimilar(groups) }
@@ -194,18 +194,18 @@ private struct SmallThumb: View {
     }
 }
 
-// MARK: - Survey
+// MARK: - Lineup
 
 /// 2-8 photos side by side at the largest size that fits. Keyboard only: P pick, X reject (and leave
-/// the survey), U unflag, 0-5 rate, ←/→ move, ⌫ remove, F faces, G or Esc back to the grid.
-struct SurveyView: View {
+/// the lineup), U unflag, 0-5 rate, ←/→ move, ⌫ remove, F faces, G or Esc back to the grid.
+struct LineupView: View {
     @EnvironmentObject var state: AppState
     @FocusState private var focused: Bool
     @State private var showFaces = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var items: [ImageItem] {
-        state.surveyIds.compactMap { id in state.images.first { $0.id == id } }
+        state.lineupIds.compactMap { id in state.images.first { $0.id == id } }
     }
 
     private var columns: Int {
@@ -226,7 +226,7 @@ struct SurveyView: View {
             let h = (geo.size.height - gap * CGFloat(rows + 1)) / CGFloat(rows)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: gap), count: cols), spacing: gap) {
                 ForEach(items) { item in
-                    SurveyTile(item: item, focused: state.focused == item.id, showFaces: showFaces)
+                    LineupTile(item: item, focused: state.focused == item.id, showFaces: showFaces)
                         .frame(width: w, height: h)
                         .onTapGesture { focus(item.id) }
                 }
@@ -259,23 +259,23 @@ struct SurveyView: View {
     private func focus(_ id: Int64) { state.focused = id; state.selection = [id] }
 
     private func step(_ d: Int) {
-        guard let f = state.focused, let i = state.surveyIds.firstIndex(of: f) else { return }
-        let j = (i + d + state.surveyIds.count) % state.surveyIds.count
-        focus(state.surveyIds[j])
+        guard let f = state.focused, let i = state.lineupIds.firstIndex(of: f) else { return }
+        let j = (i + d + state.lineupIds.count) % state.lineupIds.count
+        focus(state.lineupIds[j])
     }
 
     /// The photo leaves the layout at once and the others close the gap (200 ms; instant with Reduce Motion).
     private func removeFocused() {
         guard let f = state.focused else { return }
-        let next = state.surveyIds.firstIndex(of: f).map { i in
-            state.surveyIds.indices.contains(i + 1) ? state.surveyIds[i + 1] : state.surveyIds.first
+        let next = state.lineupIds.firstIndex(of: f).map { i in
+            state.lineupIds.indices.contains(i + 1) ? state.lineupIds[i + 1] : state.lineupIds.first
         } ?? nil
-        withAnimation(FX.M.gated(FX.M.enter, reduce: reduceMotion)) { state.removeFromSurvey(f) }
-        if state.mode == .survey, let n = next, n != f { focus(n) } else if let first = state.surveyIds.first { focus(first) }
+        withAnimation(FX.M.gated(FX.M.enter, reduce: reduceMotion)) { state.removeFromLineup(f) }
+        if state.mode == .lineup, let n = next, n != f { focus(n) } else if let first = state.lineupIds.first { focus(first) }
     }
 }
 
-private struct SurveyTile: View {
+private struct LineupTile: View {
     @EnvironmentObject var state: AppState
     let item: ImageItem
     let focused: Bool

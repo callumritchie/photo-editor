@@ -666,9 +666,9 @@ pub enum AnalysisCommand {
     /// Forget every analysis so the photos are analysed again (best-pick marks go too).
     Reset,
     /// Suggested straighten angle (and vertical perspective for mode "vertical"), or null.
-    Upright {
+    Perspective {
         image_id: i64,
-        mode: pe_pipeline::upright::UprightMode,
+        mode: pe_pipeline::perspective::PerspectiveMode,
     },
     /// Learn my style: slider proposals from the photographer's own edits.
     PredictStyle {
@@ -682,7 +682,7 @@ pub enum AnalysisCommand {
     SuggestCrops {
         image_id: i64,
     },
-    /// Raster mask components in a photo's settings that were made for another photo (adaptive presets).
+    /// Raster mask components in a photo's settings that were made for another photo (fitted presets).
     ForeignRasters {
         image_id: i64,
     },
@@ -759,10 +759,10 @@ impl Catalog {
                 self.develop_update(&edits, label)?;
                 json!({ "ok": true })
             }
-            AnalysisCommand::Upright { image_id, mode } => {
+            AnalysisCommand::Perspective { image_id, mode } => {
                 let (frame, settings, _) = self.match_frame_sized(*image_id, 512)?;
                 to(serde_json::to_value(
-                    pe_pipeline::upright::suggest_upright(&frame, &settings, *mode)
+                    pe_pipeline::perspective::suggest_perspective(&frame, &settings, *mode)
                         .map_err(|e| CatalogError::Invalid(e.to_string()))?,
                 ))?
             }
@@ -793,9 +793,9 @@ impl Catalog {
                     .analysis(*image_id)?
                     .and_then(|a| a.saliency)
                     .map(|s| s.map(|v| v as f32));
-                to(serde_json::to_value(pe_pipeline::upright::suggest_crops(
-                    aspect, salient,
-                )))?
+                to(serde_json::to_value(
+                    pe_pipeline::perspective::suggest_crops(aspect, salient),
+                ))?
             }
             AnalysisCommand::ForeignRasters { image_id } => {
                 let v: Vec<serde_json::Value> = self

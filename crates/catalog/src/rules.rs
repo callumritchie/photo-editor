@@ -1,7 +1,7 @@
-//! Rules for smart collections and library filters, compiled to SQL.
+//! Rules for auto collections and library filters, compiled to SQL.
 //!
 //! A rule set matches `all`, `any` or `none` of its rules; a rule is either a condition on one field or
-//! a nested rule set. Smart collections store a rule set as JSON and are evaluated when queried, so they
+//! a nested rule set. Auto collections store a rule set as JSON and are evaluated when queried, so they
 //! are always up to date. Example:
 //!
 //! ```json
@@ -71,8 +71,8 @@ pub enum Field {
     CaptureDate,
     /// Has develop settings other than the defaults.
     Edited,
-    VirtualCopy,
-    /// Member of a collection (by id; smart collections are expanded).
+    Version,
+    /// Member of a collection (by id; auto collections are expanded).
     Collection,
     /// Photo analysis (see `analysis.rs`); photos not yet analysed never match these.
     /// Number of faces found.
@@ -130,7 +130,7 @@ pub enum RuleError {
     BadOp { field: Field, op: Op },
     #[error("{0:?} needs a value")]
     MissingValue(Field),
-    #[error("rules nest too deeply (or smart collections refer to each other)")]
+    #[error("rules nest too deeply (or auto collections refer to each other)")]
     TooDeep,
 }
 
@@ -138,7 +138,7 @@ pub enum RuleError {
 pub trait RuleContext {
     /// Digest of default develop settings (for `edited`).
     fn default_digest(&self) -> String;
-    /// Rules of a smart collection, or `None` for a static one (or unknown id).
+    /// Rules of a auto collection, or `None` for a static one (or unknown id).
     fn smart_rules(&self, collection_id: i64) -> Option<RuleSet>;
 }
 
@@ -358,7 +358,7 @@ impl Compiler<'_> {
                     format!("NOT {e}")
                 }
             }
-            Field::VirtualCopy => {
+            Field::Version => {
                 if Self::truthy(c)? {
                     "i.master_id IS NOT NULL".into()
                 } else {

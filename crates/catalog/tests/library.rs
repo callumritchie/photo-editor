@@ -30,7 +30,7 @@ fn rules(json: &str) -> RuleSet {
 }
 
 #[test]
-fn collections_sets_and_smart_collections() {
+fn collections_groups_and_auto_collections() {
     let (_t, mut cat, img) = library(6);
     let set = cat
         .create_collection("Trips", CollectionKind::Set, None, None)
@@ -95,7 +95,7 @@ fn collections_sets_and_smart_collections() {
     );
     assert!(
         cat.add_to_collection(smart, &img[..1]).is_err(),
-        "smart collections are not hand-filled"
+        "auto collections are not hand-filled"
     );
     assert!(
         cat.move_collection(set, Some(set)).is_err(),
@@ -113,7 +113,7 @@ fn collections_sets_and_smart_collections() {
     cat.remove_from_collection(c, &[img[1]]).unwrap();
     assert!(
         ids(&cat, q).is_empty(),
-        "smart collection follows its source"
+        "auto collection follows its source"
     );
     cat.delete_collection(set).unwrap();
     assert!(
@@ -289,7 +289,7 @@ fn rule_operators() {
 }
 
 #[test]
-fn virtual_copies_have_their_own_edits() {
+fn versions_have_their_own_edits() {
     let (_t, mut cat, img) = library(2);
     cat.develop_execute(
         &[img[0]],
@@ -303,8 +303,8 @@ fn virtual_copies_have_their_own_edits() {
     )
     .unwrap();
     cat.add_keywords(&[img[0]], &["Tag".into()]).unwrap();
-    let copy = cat.create_virtual_copy(img[0]).unwrap();
-    let second = cat.create_virtual_copy(copy).unwrap();
+    let copy = cat.create_version(img[0]).unwrap();
+    let second = cat.create_version(copy).unwrap();
     let all = cat.images(&Query::default()).unwrap();
     assert_eq!(
         all.iter().map(|i| i.id).collect::<Vec<_>>(),
@@ -343,7 +343,7 @@ fn virtual_copies_have_their_own_edits() {
         1,
         "keywords copied"
     );
-    let vc = rules(r#"{"rules":[{"field":"virtualCopy","op":"is","value":true}]}"#);
+    let vc = rules(r#"{"rules":[{"field":"version","op":"is","value":true}]}"#);
     assert_eq!(
         ids(
             &cat,

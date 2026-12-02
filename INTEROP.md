@@ -1,6 +1,6 @@
 # Interoperability facts and their sources
 
-This project reads (and may later write) files produced by other photo applications, such as XMP presets.
+This project reads XMP develop presets written by other photo applications.
 Every compatibility fact that the code relies on must be listed here **with a permitted source**. Nothing may be added that is known
 only from decompiling or disassembling another program.
 
@@ -9,7 +9,7 @@ only from decompiling or disassembling another program.
 | Tag | Meaning |
 |---|---|
 | `[public-doc]` | Published by the format owner: specifications, SDK documentation, developer guides (e.g. ISO 16684-1 for XMP, the DNG Specification). Cite the document and section. |
-| `[data]` | Observed by inspecting the user's own data files (preset files) with ordinary tools (SQLite, hex viewer, text editor). Describe what was inspected; never commit the files themselves. |
+| `[data]` | Observed by inspecting the user's own data files (preset files) with ordinary tools (a text editor). Describe what was inspected; never commit the files themselves. |
 | `[literature]` | Published papers, standards (ISO/IEC/CIE/EXIF/IPTC) or openly licensed projects' documentation. Cite the reference. |
 
 ## Rules
@@ -22,12 +22,12 @@ only from decompiling or disassembling another program.
 
 | Area | Fact | Source |
 |---|---|---|
-| XMP presets | A preset is an XMP document whose settings are attributes or child elements in the `crs` settings namespace. Its display name is a language alternative under `crs:Name`, and the group it is listed under is one under `crs:Group`. | `[data]` the user's own `.xmp` preset files, read in a text editor |
+| XMP presets | A preset is an XMP document whose settings are attributes or child elements in the `crs` settings namespace (`http://ns.adobe.com/camera-raw-settings/1.0/`). Its display name is a language alternative under `crs:Name`, and the group it is listed under is one under `crs:Group`. | `[data]` the user's own `.xmp` preset files, read in a text editor |
 | XMP presets | Tone sliders use the `2012` names (`Exposure2012` in stops, `Contrast2012`, `Highlights2012` … on ±100); numbers may carry a leading `+`. | `[data]` as above |
 | XMP presets | Point curves are ordered lists of `"x, y"` pairs on 0–255: `ToneCurvePV2012` for the master curve and `ToneCurvePV2012Red`, `…Green`, `…Blue` per channel. `0, 0` → `255, 255` means unchanged. | `[data]` as above |
 | XMP presets | The region curve is `ParametricShadows`, `ParametricDarks`, `ParametricLights`, `ParametricHighlights` (±100) and `ParametricShadowSplit`, `ParametricMidtoneSplit`, `ParametricHighlightSplit` (percent; 25, 50, 75 when untouched). | `[data]` as above |
 | XMP presets | Split toning is `SplitToningShadowHue`/`…Saturation`, `SplitToningHighlightHue`/`…Saturation` (hue in degrees, saturation 0–100) and `SplitToningBalance` (±100). Newer presets may also carry `ColorGrade…` values, which Fixtone prefers. | `[data]` as above |
-| XMP presets | `CameraProfile` names the colour profile. A `crs:Look` element describes a creative profile: its name, plus its own settings, which are not the preset's settings. | `[data]` as above |
+| XMP presets | `CameraProfile` names the colour profile, either a standard rendering or a creative one. A `crs:Look` element describes a creative profile: its name, plus its own settings, which are not the preset's settings. | `[data]` as above |
 | XMP presets | Camera calibration (mapped onto Fixtone's own Calibration controls, ±100 each) is `RedHue`, `RedSaturation`, `GreenHue`, `GreenSaturation`, `BlueHue`, `BlueSaturation` and `ShadowTint` (0 = untouched). | `[data]` as above |
 | XMP presets | Some entries only matter when another is non-zero: defringe hue ranges with their amount, vignette shape and style with `PostCropVignetteAmount`, grain size and roughness with `GrainAmount`. `PostCropVignetteStyle` 1 is the style written when untouched, and colour noise detail and smoothness rest at 50. | `[data]` as above |
 | XMP presets | `LensProfileEnable` is 1 when the lens profile is on. | `[data]` as above |

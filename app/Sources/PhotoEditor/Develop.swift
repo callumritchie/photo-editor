@@ -37,7 +37,7 @@ final class DevelopModel: ObservableObject {
     // AI masks (MLMasks.swift): kept for this photo's session.
     var depthMap: DepthMap?
     var objectSelector: ObjectSelector?
-    /// Select Object points (frame fractions) and whether clicks on the photo add them.
+    /// Object mask points (frame fractions) and whether clicks on the photo add them.
     @Published var objectPoints: [ObjectPoint] = []
     @Published var placingPoints = false
     /// Crop suggestions for this photo, and which one Suggest Crop shows next.
@@ -397,7 +397,7 @@ struct DevelopPanel: View {
     // Development aid for UI snapshots: PE_PANEL_SECTIONS="Color Mixer,Color Grading".
     @State private var expanded: Set<String> = Set(
         ProcessInfo.processInfo.environment["PE_PANEL_SECTIONS"]?.split(separator: ",").map(String.init)
-            ?? ["Tone", "Presence"])
+            ?? ["Tone", "Definition & Color"])
     // PE_PANEL_TAB="Geometry=Lens" opens a tab (snapshots).
     @State private var tabs: [String: String] = {
         guard let v = ProcessInfo.processInfo.environment["PE_PANEL_TAB"], let i = v.firstIndex(of: "=") else { return [:] }
@@ -505,11 +505,11 @@ struct DevelopPanel: View {
             if let angle = schema.params.first(where: { $0.key == "crop.angle" }) {
                 ParamSlider(spec: angle, value: binding(angle), onCommit: { model.commit(label: "Straighten") })
             }
-            // Auto upright and crop suggestions (Assist, on device): each is one history step you can undo.
+            // auto perspective and crop suggestions (Assist, on device): each is one history step you can undo.
             HStack(spacing: 6) {
-                Button("Straighten") { model.autoUpright("level") }
+                Button("Straighten") { model.autoPerspective("level") }
                     .help("Make verticals upright, or the horizon level when there are no verticals")
-                Button("Upright") { model.autoUpright("vertical") }
+                Button("Fix Verticals") { model.autoPerspective("vertical") }
                     .help("Straighten and correct converging verticals")
                 Button("Suggest Crop") { model.nextCropSuggestion() }
                     .help("Crops that keep the subject on a third; click again for the next")
@@ -554,7 +554,7 @@ struct DevelopPanel: View {
                                 Skippable(key: sectionKey(name, params)) { paramSection(name, params) }.equatable()
                             }
                         }
-                        if name == "Presence" {
+                        if name == "Definition & Color" {
                             collapsible("Tone Curve", modified: curveModified,
                                         onReset: {
                                             for c in Self.curveChannels { model.settings.setCurve(c.key, []) }
