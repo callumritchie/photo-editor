@@ -701,7 +701,7 @@ pub fn describe_edit(
 // ---- edit coach ---------------------------------------------------------------------------------
 
 /// Measured facts about the preview, so observations rest on numbers rather than impressions.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewStats {
     /// Share of pixels with a channel at 255 / at 0, in percent.
@@ -901,7 +901,8 @@ pub fn parse_coach(req: &Request, resp: &Value) -> Result<CoachResult, AssistErr
     })
 }
 
-fn post(key: &str, body: &Value) -> Result<Value, AssistError> {
+/// Send a request body to the Messages API (blocking). Public for the eval runner's cache.
+pub fn post(key: &str, body: &Value) -> Result<Value, AssistError> {
     if key.trim().is_empty() {
         return Err(AssistError::NoKey);
     }

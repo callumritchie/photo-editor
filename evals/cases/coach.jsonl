@@ -1,0 +1,6 @@
+{"id":"c01","photo":"Olympus-E-M1MarkII.orf","tuple":"dark","expect":{"anyUp":["exposure","shadows"]}}
+{"id":"c02","photo":"Canon-EOS_5D_Mark_III.cr2","tuple":"colour cast","expect":{"anyDown":["temperature"]}}
+{"id":"c03","photo":"Ricoh-GR_III.dng","tuple":"bright sky","expect":{}}
+{"id":"c04","photo":"Sony-ILCE-7M3.arw","tuple":"flat","expect":{"anyUp":["contrast","clarity","dehaze"]}}
+{"id":"c05","photo":"Nikon-D750.nef","tuple":"low key","expect":{}}
+{"id":"c06","photo":"Fujifilm-X-Pro2-uncompressed.raf","tuple":"already vivid","expect":{"maxChanges":5}}
