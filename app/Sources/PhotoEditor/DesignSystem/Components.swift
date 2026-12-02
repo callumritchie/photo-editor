@@ -32,6 +32,8 @@ struct FloatingPanel: ViewModifier {
 enum DevFlags {
     static let reduceTransparency = ProcessInfo.processInfo.environment["PE_REDUCE_TRANSPARENCY"] != nil
     static let increaseContrast = ProcessInfo.processInfo.environment["PE_INCREASE_CONTRAST"] != nil
+    /// Perf bisection (dev only): PE_PERF_OFF=thread,refine,chips,also,markers,selection,split,compare.
+    static let perfOff = Set((ProcessInfo.processInfo.environment["PE_PERF_OFF"] ?? "").split(separator: ",").map(String.init))
 }
 
 extension View {

@@ -267,16 +267,25 @@ extension DevelopModel {
 // MARK: - Views
 
 /// The box being dragged, the selection's outline and label, the suggested crop, and the popover.
-struct AssistSelectionOverlay: View {
-    @ObservedObject var model: DevelopModel
+struct AssistSelectionOverlay: View, Equatable {
+    /// Not observed: the overlay redraws for the values below, not for every slider tick.
+    let model: DevelopModel
+    let version: Int
+    let isResult: Bool
+    let thinking: Bool
+    let crop: SuggestedCrop?
     @ObservedObject var live: SelectionLive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.version == b.version && a.isResult == b.isResult && a.thinking == b.thinking && a.crop == b.crop
+    }
 
     var body: some View {
         GeometryReader { g in
             let size = g.size
             ZStack(alignment: .topLeading) {
-                if let crop = model.assist.phase == .result ? model.assist.proposal?.crop : nil, !model.assist.off.contains("crop") {
+                if let crop {
                     cropGhost(CGRect(x: crop.left, y: crop.top, width: crop.right - crop.left, height: crop.bottom - crop.top), size)
                 }
                 if let d = live.draft {
@@ -287,37 +296,19 @@ struct AssistSelectionOverlay: View {
                         .offset(x: d.minX * size.width, y: d.minY * size.height)
                 }
                 if let sel = model.selection, live.draft == nil {
-                    outline(sel, size)
-                        .opacity(model.assist.phase == .result ? 0.45 : 1)
+                    // Equatable: redrawn only when the outline changes, not on every slider tick.
+                    SelectionOutline(points: sel.outline, box: sel.viewBox, plain: sel.plain, size: size)
+                        .equatable()
+                        .opacity(isResult ? 0.45 : 1)
                     label(sel).offset(x: sel.viewBox.minX * size.width, y: max(0, sel.viewBox.minY * size.height - 24))
-                    if live.popoverOpen && model.assist.phase != .thinking {
-                        SelectionPopover(model: model, live: live)
+                    if live.popoverOpen && !thinking {
+                        SelectionPopover(model: model, sel: sel, live: live)
                             .modifier(PopoverPlacement(box: sel.viewBox, size: size, reduceMotion: reduceMotion))
                     }
                 }
             }
             .allowsHitTesting(live.popoverOpen)
         }
-    }
-
-    private func outline(_ sel: AssistSelection, _ size: CGSize) -> some View {
-        Canvas { ctx, _ in
-            if sel.plain {
-                let r = CGRect(x: sel.viewBox.minX * size.width, y: sel.viewBox.minY * size.height,
-                               width: sel.viewBox.width * size.width, height: sel.viewBox.height * size.height)
-                ctx.stroke(Path(r), with: .color(FX.C.textOnAccent), lineWidth: 3)
-                ctx.stroke(Path(r), with: .color(FX.C.accent), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            } else {
-                for p in sel.outline {
-                    let c = CGRect(x: p.x * size.width - 1.5, y: p.y * size.height - 1.5, width: 3, height: 3)
-                    ctx.fill(Path(ellipseIn: c.insetBy(dx: -0.75, dy: -0.75)), with: .color(FX.C.textOnAccent))
-                    ctx.fill(Path(ellipseIn: c), with: .color(FX.C.accent))
-                }
-            }
-        }
-        .frame(width: size.width, height: size.height)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func label(_ sel: AssistSelection) -> some View {
@@ -338,6 +329,42 @@ struct AssistSelectionOverlay: View {
         }
         .allowsHitTesting(false)
         .transition(.opacity)
+    }
+}
+
+/// The selection's outline: dots along an object's edge, or a dashed box.
+private struct SelectionOutline: View, Equatable {
+    let points: [CGPoint]
+    let box: CGRect
+    let plain: Bool
+    let size: CGSize
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.box == b.box && a.plain == b.plain && a.size == b.size && a.points.count == b.points.count
+            && a.points.first == b.points.first && a.points.last == b.points.last
+    }
+
+    var body: some View {
+        Canvas { ctx, _ in
+            if plain {
+                let r = CGRect(x: box.minX * size.width, y: box.minY * size.height, width: box.width * size.width, height: box.height * size.height)
+                ctx.stroke(Path(r), with: .color(FX.C.textOnAccent), lineWidth: 3)
+                ctx.stroke(Path(r), with: .color(FX.C.accent), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            } else {
+                // Two passes (dark ring, then amber) as single paths: two fills instead of 1,400.
+                var ring = Path(), dot = Path()
+                for p in points {
+                    let c = CGRect(x: p.x * size.width - 1.5, y: p.y * size.height - 1.5, width: 3, height: 3)
+                    ring.addEllipse(in: c.insetBy(dx: -0.75, dy: -0.75))
+                    dot.addEllipse(in: c)
+                }
+                ctx.fill(ring, with: .color(FX.C.textOnAccent))
+                ctx.fill(dot, with: .color(FX.C.accent))
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -371,13 +398,14 @@ private struct PopoverPlacement: ViewModifier {
 
 /// "Ask about this…", how much of it, and starting chips.
 private struct SelectionPopover: View {
-    @ObservedObject var model: DevelopModel
+    let model: DevelopModel
+    /// Passed in (not read from the model) so the popover updates when the object is found or narrowed.
+    let sel: AssistSelection?
     @ObservedObject var live: SelectionLive
     @State private var text = ""
     @FocusState private var focused: Bool
 
     var body: some View {
-        let sel = model.selection
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "sparkle").font(.system(size: 12)).foregroundStyle(FX.C.accent)

@@ -531,12 +531,20 @@ struct LoupeImage: View {
                                 let labels = model.compareLabels
                                 CompareSplitOverlay(live: model.compareLive, before: before,
                                                     beforeLabel: labels.before, afterLabel: labels.after)
+                                    .equatable()
                             }
                             if model.compare != .original && !model.maskEditing && !model.cropping && model.image != nil {
-                                AssistSelectionOverlay(model: model, live: model.selectionLive)
-                                AssistMarkersOverlay(markers: model.assistMarkers, live: model.markerLive, compare: model.compareLive,
+                                if !DevFlags.perfOff.contains("selection") {
+                                    AssistSelectionOverlay(model: model, version: model.selectionVersion, isResult: model.assist.phase == .result,
+                                                           thinking: model.assist.phase == .thinking,
+                                                           crop: model.assist.phase == .result && !model.assist.off.contains("crop") ? model.assist.proposal?.crop : nil,
+                                                           live: model.selectionLive)
+                                        .equatable()
+                                }
+                                if !DevFlags.perfOff.contains("markers") { AssistMarkersOverlay(markers: model.assistMarkers, live: model.markerLive, compare: model.compareLive,
                                                      clippingOn: model.showClipping, avoid: model.selection?.viewBox,
-                                                     bottomBand: model.compare == .split ? 30 : 0) { model.showClipping.toggle() }
+                                                     bottomBand: model.compare == .split ? 30 : 0) { [weak model] in model?.showClipping.toggle() }
+                                    .equatable() }
                             }
                             if model.cropping && model.image != nil {
                                 CropOverlay(
@@ -560,7 +568,7 @@ struct LoupeImage: View {
                 Spacer(minLength: 8)
                 if currentRating > 0 { RatingView(rating: currentRating) }
                 if model.zoomed { Text("1:1").font(FX.T.micro).foregroundStyle(FX.C.accent) }
-                if model.image != nil && !model.cropping && !model.maskEditing { CompareControl(model: model) }
+                if model.image != nil && !model.cropping && !model.maskEditing && !DevFlags.perfOff.contains("compare") { CompareControl(model: model) }
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
                         .font(FX.T.value).foregroundStyle(FX.C.textTertiary)

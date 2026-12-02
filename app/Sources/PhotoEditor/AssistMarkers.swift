@@ -60,7 +60,7 @@ struct LinkedSectionNote: View {
 }
 
 /// The markers and the open note, over the shown photo.
-struct AssistMarkersOverlay: View {
+struct AssistMarkersOverlay: View, Equatable {
     let markers: [AssistMarker]
     @ObservedObject var live: MarkerState
     @ObservedObject var compare: CompareState
@@ -73,6 +73,10 @@ struct AssistMarkersOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let minGap: CGFloat = 28
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.markers == b.markers && a.clippingOn == b.clippingOn && a.avoid == b.avoid && a.bottomBand == b.bottomBand
+    }
 
     var body: some View {
         if live.visible && !compare.dragging && !markers.isEmpty {
