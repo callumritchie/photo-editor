@@ -267,6 +267,8 @@ extension DevelopModel {
 // MARK: - Views
 
 /// The box being dragged, the selection's outline and label, the suggested crop, and the popover.
+/// Equatable so slider ticks skip it; `live` (the draft box, the popover) is observed by the child, since an
+/// Equatable view that observes an object itself misses the object's updates (see `CompareSplitOverlay`).
 struct AssistSelectionOverlay: View, Equatable {
     /// Not observed: the overlay redraws for the values below, not for every slider tick.
     let model: DevelopModel
@@ -274,12 +276,24 @@ struct AssistSelectionOverlay: View, Equatable {
     let isResult: Bool
     let thinking: Bool
     let crop: SuggestedCrop?
-    @ObservedObject var live: SelectionLive
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let live: SelectionLive
 
     static func == (a: Self, b: Self) -> Bool {
-        a.version == b.version && a.isResult == b.isResult && a.thinking == b.thinking && a.crop == b.crop
+        a.version == b.version && a.isResult == b.isResult && a.thinking == b.thinking && a.crop == b.crop && a.live === b.live
     }
+
+    var body: some View {
+        SelectionContent(model: model, isResult: isResult, thinking: thinking, crop: crop, live: live)
+    }
+}
+
+private struct SelectionContent: View {
+    let model: DevelopModel
+    let isResult: Bool
+    let thinking: Bool
+    let crop: SuggestedCrop?
+    @ObservedObject var live: SelectionLive
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { g in

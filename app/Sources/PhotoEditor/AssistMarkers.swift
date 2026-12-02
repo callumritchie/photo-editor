@@ -60,23 +60,41 @@ struct LinkedSectionNote: View {
 }
 
 /// The markers and the open note, over the shown photo.
+/// Equatable so slider ticks skip it; the observing happens in the child (an Equatable view that observes
+/// an object itself misses the object's updates, see `CompareSplitOverlay`).
 struct AssistMarkersOverlay: View, Equatable {
     let markers: [AssistMarker]
-    @ObservedObject var live: MarkerState
-    @ObservedObject var compare: CompareState
+    let live: MarkerState
+    let compare: CompareState
     let clippingOn: Bool
     /// Fractions of the photo to keep markers off (the selection's label).
     var avoid: CGRect? = nil
     /// Keep markers clear of the compare labels along the bottom edge.
     var bottomBand: CGFloat = 0
     let toggleClipping: () -> Void
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.markers == b.markers && a.live === b.live && a.compare === b.compare && a.clippingOn == b.clippingOn
+            && a.avoid == b.avoid && a.bottomBand == b.bottomBand
+    }
+
+    var body: some View {
+        MarkersContent(markers: markers, live: live, compare: compare, clippingOn: clippingOn, avoid: avoid,
+                       bottomBand: bottomBand, toggleClipping: toggleClipping)
+    }
+}
+
+private struct MarkersContent: View {
+    let markers: [AssistMarker]
+    @ObservedObject var live: MarkerState
+    @ObservedObject var compare: CompareState
+    let clippingOn: Bool
+    let avoid: CGRect?
+    let bottomBand: CGFloat
+    let toggleClipping: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let minGap: CGFloat = 28
-
-    static func == (a: Self, b: Self) -> Bool {
-        a.markers == b.markers && a.clippingOn == b.clippingOn && a.avoid == b.avoid && a.bottomBand == b.bottomBand
-    }
 
     var body: some View {
         if live.visible && !compare.dragging && !markers.isEmpty {
