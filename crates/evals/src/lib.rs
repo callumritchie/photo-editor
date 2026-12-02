@@ -350,6 +350,8 @@ impl Runner<'_> {
         result
             .outcomes
             .push(checks::check_follow_ups(&p.follow_ups, case.people));
+        let note_texts: Vec<String> = p.notes.iter().map(|n| n.text.clone()).collect();
+        result.outcomes.push(checks::check_notes_next(&note_texts));
         if suite == Suite::Describe || e.local.is_none() && e.inverse.is_none() && e.crop.is_none()
         {
             result

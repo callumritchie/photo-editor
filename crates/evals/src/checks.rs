@@ -473,6 +473,53 @@ pub fn check_follow_ups(follow_ups: &[String], people: bool) -> Outcome {
     }
 }
 
+/// Notes are things worth trying next, not a description of the edit just made: none opens with a
+/// past-tense edit verb ("Lifted the shadows…") or says what the photo "now" looks like.
+pub fn check_notes_next(notes: &[String]) -> Outcome {
+    const DONE: &[&str] = &[
+        "lifted",
+        "pulled",
+        "added",
+        "warmed",
+        "cooled",
+        "brightened",
+        "darkened",
+        "increased",
+        "reduced",
+        "boosted",
+        "recovered",
+        "deepened",
+        "softened",
+        "raised",
+        "lowered",
+        "opened",
+        "cropped",
+        "straightened",
+        "sharpened",
+        "eased",
+        "held",
+        "kept",
+        "tamed",
+        "toned",
+    ];
+    let bad: Vec<&String> = notes
+        .iter()
+        .filter(|n| {
+            let l = n.to_lowercase();
+            let mut words = l
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty());
+            let first = words.next().unwrap_or("");
+            DONE.contains(&first) || l.split(|c: char| !c.is_alphanumeric()).any(|w| w == "now")
+        })
+        .collect();
+    if bad.is_empty() {
+        ok("notes are next steps")
+    } else {
+        fail("notes are next steps", format!("{bad:?}"))
+    }
+}
+
 /// The coach corrects a measured cast in the right direction. FAILURES.md F1: "cool the white balance"
 /// while raising Temperature.
 pub fn check_coach_temperature(stats: &PreviewStats, deltas: &BTreeMap<String, f64>) -> Outcome {
@@ -709,6 +756,15 @@ mod tests {
     #[test]
     fn follow_ups_and_coach_temperature() {
         assert!(!check_follow_ups(&["Keep the skin tones natural".into()], false).pass);
+        assert!(
+            check_notes_next(
+                &["The trees on the right are blocked up; lift their shadows.".into()]
+            )
+            .pass
+        );
+        assert!(!check_notes_next(&["Lifted the shadows so the trees show.".into()]).pass);
+        assert!(!check_notes_next(&["The sky is now a deeper blue.".into()]).pass);
+        assert!(check_notes_next(&["Snow on the peak is nearly white; hold it back.".into()]).pass);
         assert!(check_follow_ups(&["Keep the skin tones natural".into()], true).pass);
         let warm = PreviewStats {
             warm_lean: 18.0,

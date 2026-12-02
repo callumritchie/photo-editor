@@ -541,9 +541,12 @@ struct SingleImage: View {
                                                            live: model.selectionLive)
                                         .equatable()
                                 }
-                                if !DevFlags.perfOff.contains("markers") { AssistMarkersOverlay(markers: model.assistMarkers, live: model.markerLive, compare: model.compareLive,
+                                if !DevFlags.perfOff.contains("markers") { AssistMarkersOverlay(markers: model.assistMarkers.filter { !model.hiddenNotes.contains($0.number) },
+                                                     live: model.markerLive, compare: model.compareLive,
                                                      clippingOn: model.showClipping, avoid: model.selection?.viewBox,
-                                                     bottomBand: model.compare == .split ? 30 : 0) { [weak model] in model?.showClipping.toggle() }
+                                                     bottomBand: model.compare == .split ? 30 : 0,
+                                                     toggleClipping: { [weak model] in model?.showClipping.toggle() },
+                                                     tryNote: model.assist.observations.isEmpty ? { [weak model] n in model?.tryNote(n) } : nil)
                                     .equatable() }
                             }
                             if model.cropping && model.image != nil {

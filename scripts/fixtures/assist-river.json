@@ -5,14 +5,14 @@
       "label": "Exposure",
       "section": "Tone",
       "from": 0.0,
-      "to": 0.4
+      "to": 0.35
     },
     {
       "key": "contrast",
       "label": "Contrast",
       "section": "Tone",
       "from": 0.0,
-      "to": 12.0
+      "to": 15.0
     },
     {
       "key": "highlights",
@@ -20,13 +20,6 @@
       "section": "Tone",
       "from": 0.0,
       "to": -35.0
-    },
-    {
-      "key": "shadows",
-      "label": "Shadows",
-      "section": "Tone",
-      "from": 0.0,
-      "to": 25.0
     },
     {
       "key": "whites",
@@ -40,7 +33,7 @@
       "label": "Clarity",
       "section": "Definition & Color",
       "from": 0.0,
-      "to": 20.0
+      "to": 15.0
     },
     {
       "key": "dehaze",
@@ -54,7 +47,7 @@
       "label": "Vibrance",
       "section": "Definition & Color",
       "from": 0.0,
-      "to": 30.0
+      "to": 35.0
     },
     {
       "key": "saturation",
@@ -78,34 +71,34 @@
       "to": -20.0
     }
   ],
-  "explanation": "Lifted exposure and shadows, pulled highlights back for cloud detail, and added clarity, dehaze, vibrance and deeper blues.",
+  "explanation": "Lifted exposure and vibrance, held highlights and deepened the blues so the clouds stand out against the sky.",
   "model": "claude-sonnet-5-5",
-  "costUsd": 0.0166785,
+  "costUsd": 0.011336200000000001,
   "followUps": [
-    "Deeper blue in the sky",
-    "Warm up the riverbank grasses",
-    "Sharpen the rock face"
+    "Warm up the dry reeds on the bank",
+    "Brighten the river water",
+    "Add detail to the cliff face"
   ],
   "notes": [
     {
-      "text": "Cloud structure is more defined with the highlights recovered.",
+      "text": "The cliff face is flat; add texture and clarity to bring out the rock.",
       "point": {
-        "x": 0.55,
-        "y": 0.2
-      }
-    },
-    {
-      "text": "Sky blue is deeper and richer, which sets off the clouds.",
-      "point": {
-        "x": 0.8,
-        "y": 0.1
-      }
-    },
-    {
-      "text": "Rock face gains punch from clarity and contrast.",
-      "point": {
-        "x": 0.25,
+        "x": 0.3,
         "y": 0.25
+      }
+    },
+    {
+      "text": "The river is dull and grey; lift its shadows slightly for more life.",
+      "point": {
+        "x": 0.45,
+        "y": 0.8
+      }
+    },
+    {
+      "text": "The bank on the right is dark; lift its shadows to show the reeds.",
+      "point": {
+        "x": 0.88,
+        "y": 0.65
       }
     }
   ],

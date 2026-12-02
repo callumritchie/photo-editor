@@ -421,9 +421,11 @@ Mention only sliders this answer changes (or an earlier change you are keeping);
 about what is actually in it (never skin tones, faces or people unless the photo shows people), each under 40 \
 characters and phrased as a request (\"Keep the floor neutral\", \"Deeper reds\"). Not a tour of what the app can do. \
 Don't offer \"subtler\" or \"stronger\": the app has those.\n\
-- Notes: up to three places where the change shows most, each one short sentence (at most 80 characters) with a \
-point: x and y as fractions of the image from its top-left corner, 0 to 1. Return none when the change is even \
-across the photo.\n\
+- Notes: up to three further improvements worth trying next, which this answer does not make, each about one \
+place in the photo: one short sentence (at most 80 characters) saying what is there and what to do, written so the \
+photographer can send it as their next request (\"The trees on the right are blocked up; lift their shadows\"). \
+Never describe a change this answer already makes. Give a point: x and y as fractions of the image from its \
+top-left corner, 0 to 1. Return none when nothing more is worth doing.\n\
 - In a conversation, every answer is the complete proposal measured from the current values in the slider table, \
 not a change on top of your previous answer: repeat earlier changes you still want. If a follow-up needs \
 nothing new (\"keep the skin natural\" when the earlier change already does), repeat the previous changes \

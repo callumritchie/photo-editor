@@ -37,7 +37,9 @@ extension DevelopModel {
     var beforeSettings: DevelopSettings { assist.phase == .result ? (state?.settings ?? settings) : originalAligned }
 
     var compareLabels: (before: String, after: String) {
-        assist.phase == .result ? ("Now", "Suggested") : ("Original", "Edited")
+        assist.phase == .result
+            ? ("Now", "This answer · \(assist.accepted.count) change\(assist.accepted.count == 1 ? "" : "s")")
+            : ("Original", "Edited")
     }
 
     /// `\`: the original, unedited photo (no crop). Off again on any edit.
@@ -75,17 +77,35 @@ extension DevelopModel {
 // MARK: - Views
 
 /// The before image to the left of the divider, the divider, its handle and the two labels.
+///
+/// Equatable so a slider tick in the parent doesn't re-evaluate it, but it must not observe `live` itself:
+/// SwiftUI then skips the object's updates too and the divider never redraws (it stayed put while you
+/// dragged). The observing view is the child.
 struct CompareSplitOverlay: View, Equatable {
+    let live: CompareState
+    let before: NSImage
+    let beforeLabel: String
+    let afterLabel: String
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.live === b.live && a.before === b.before && a.beforeLabel == b.beforeLabel && a.afterLabel == b.afterLabel
+    }
+
+    var body: some View {
+        CompareSplitContent(live: live, before: before, beforeLabel: beforeLabel, afterLabel: afterLabel)
+    }
+}
+
+private struct CompareSplitContent: View {
     @ObservedObject var live: CompareState
     let before: NSImage
     let beforeLabel: String
     let afterLabel: String
     @State private var grabOffset: CGFloat?
-    @State private var hovering = false
-
-    static func == (a: Self, b: Self) -> Bool {
-        a.before === b.before && a.beforeLabel == b.beforeLabel && a.afterLabel == b.afterLabel
-    }
+    @State private var overLine = false
+    @State private var overHandle = false
+    @State private var cursorPushed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let handle: CGFloat = 32
     private static let hit: CGFloat = 44
@@ -94,6 +114,7 @@ struct CompareSplitOverlay: View, Equatable {
         GeometryReader { g in
             let w = max(g.size.width, 1)
             let x = live.splitX * w
+            let _ = SplitDragTest.rendered(live.splitX)
             ZStack(alignment: .topLeading) {
                 Image(nsImage: before)
                     .resizable()
@@ -121,24 +142,29 @@ struct CompareSplitOverlay: View, Equatable {
 
                 // A drag on the line (or the handle) moves it; the rest of the photo keeps its own gestures.
                 Color.clear
-                    .frame(width: 24, height: g.size.height)
+                    .frame(width: 32, height: g.size.height)
                     .contentShape(Rectangle())
-                    .offset(x: x - 12)
+                    .offset(x: x - 16)
                     .gesture(drag(width: w, x: x))
-                    .onHover(perform: setCursor)
+                    .onHover { overLine = $0; updateCursor() }
 
+                // Hover lifts the handle a little; pressing settles it and brightens its ring.
+                let pressed = live.dragging
                 Circle()
                     .fill(FX.C.onPhotoDim)
-                    .overlay(Circle().strokeBorder(FX.C.onPhotoLine, lineWidth: 1.5))
+                    .overlay(Circle().strokeBorder(FX.C.onPhotoLine, lineWidth: pressed ? 2.5 : 1.5))
                     .overlay(Image(systemName: "chevron.left.chevron.right").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(FX.C.onPhotoLine))
                     .frame(width: Self.handle, height: Self.handle)
+                    .scaleEffect(reduceMotion ? 1 : (pressed ? 0.97 : (overHandle ? 1.06 : 1)))
+                    .animation(reduceMotion ? nil : FX.M.press, value: overHandle)
+                    .animation(reduceMotion ? nil : FX.M.press, value: pressed)
                     .shadow(color: FX.C.photoShadow, radius: 5, y: 2)
                     .frame(width: Self.hit, height: Self.hit)
                     .contentShape(Rectangle())
                     .offset(x: x - Self.hit / 2, y: g.size.height / 2 - Self.hit / 2)
                     .gesture(drag(width: w, x: x))
-                    .onHover(perform: setCursor)
+                    .onHover { overHandle = $0; updateCursor() }
                     .accessibilityElement()
                     .accessibilityLabel("Compare position")
                     .accessibilityValue("\(beforeLabel) on the left, \(afterLabel) on the right, \(Int((live.splitX * 100).rounded())) percent")
@@ -151,6 +177,7 @@ struct CompareSplitOverlay: View, Equatable {
                     }
             }
             .coordinateSpace(.named("compare"))
+            .onAppear { SplitDragTest.runIfRequested(frame: g.frame(in: .global), live: live) }
         }
     }
 
@@ -173,10 +200,68 @@ struct CompareSplitOverlay: View, Equatable {
             .onEnded { _ in grabOffset = nil; live.dragging = false }
     }
 
-    private func setCursor(_ inside: Bool) {
-        guard inside != hovering else { return }
-        hovering = inside
-        if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+    /// One resize cursor while the pointer is over the line or the handle (they overlap, so their hovers are
+    /// tracked apart and the cursor is pushed and popped once).
+    private func updateCursor() {
+        let want = overLine || overHandle
+        guard want != cursorPushed else { return }
+        cursorPushed = want
+        if want { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+    }
+}
+
+/// Regression check (dev only): PE_TEST_SPLIT_DRAG=from,to (fractions of the photo's width) presses the
+/// divider's handle and drags it with real mouse events sent to the window, so they take the same
+/// hit-testing and gesture path as the pointer. Writes "splitX <value> rendered <value>" to PE_PERF_OUT:
+/// the first is the state, the second what the divider last drew (they differed when it was stuck).
+@MainActor
+enum SplitDragTest {
+    private static var ran = false
+    private static var lastRendered = -1.0
+    static func rendered(_ x: Double) { lastRendered = x }
+
+    static func runIfRequested(frame: CGRect, live: CompareState) {
+        let env = ProcessInfo.processInfo.environment
+        guard !ran, let spec = env["PE_TEST_SPLIT_DRAG"], let out = env["PE_PERF_OUT"] else { return }
+        let v = spec.split(separator: ",").compactMap { Double($0) }
+        guard v.count == 2 else { return }
+        ran = true
+        Task { @MainActor in
+            func write(_ s: String) { try? s.write(toFile: out, atomically: true, encoding: .utf8) }
+            // Wait for the window (up to 6 s), then let it settle: markers enter, the before image arrives.
+            var window: NSWindow?
+            for _ in 0..<60 where window == nil {
+                window = NSApp.windows.first { $0.isVisible && $0.isMainWindow } ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil }
+                if window == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            }
+            guard let window, let content = window.contentView else { write("no window\n"); return }
+            // Gestures only run in the key window, and a launched app isn't always brought to the front.
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            // Settle: markers enter, the before image arrives, an Object selection finishes snapping.
+            try? await Task.sleep(for: .seconds(Double(ProcessInfo.processInfo.environment["PE_TEST_SETTLE"] ?? "") ?? 2))
+            // SwiftUI's global space is the window content's, top-left origin; AppKit's is bottom-left.
+            let y = content.bounds.height - frame.midY
+            let send = { (type: NSEvent.EventType, fx: Double) in
+                let p = NSPoint(x: frame.minX + fx * frame.width, y: y)
+                guard let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [],
+                                                 timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                 clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) else { return }
+                window.sendEvent(e)
+            }
+            live.splitX = v[0]
+            try? await Task.sleep(for: .milliseconds(300))
+            send(.mouseMoved, v[0])
+            send(.leftMouseDown, v[0])
+            for i in 1...20 {
+                try? await Task.sleep(for: .milliseconds(16))
+                send(.leftMouseDragged, v[0] + (v[1] - v[0]) * Double(i) / 20)
+            }
+            send(.leftMouseUp, v[1])
+            try? await Task.sleep(for: .milliseconds(500))
+            write(String(format: "splitX %.3f rendered %.3f\n", live.splitX, lastRendered))
+        }
     }
 }
 

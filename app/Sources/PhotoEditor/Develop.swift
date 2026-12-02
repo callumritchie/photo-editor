@@ -120,9 +120,14 @@ final class DevelopModel: ObservableObject {
         didSet {
             if (assist.phase == .result) != (oldValue.phase == .result) { syncAssistCompare(showing: assist.phase == .result) }
             if assist.phase == .result && oldValue.phase != .result { selectionLive.popoverOpen = false }
-            if assist.generation != oldValue.generation { markerLive.open = nil; markerLive.hovered = nil; markerLive.visible = true }
+            // A new answer closes any open note; whether pins show is your choice (Show on photo, M) and stays.
+            if assist.generation != oldValue.generation { markerLive.open = nil; markerLive.hovered = nil }
+            // An answer, or a request on its way, brings the AI assist tab forward.
+            if assist.phase != oldValue.phase, assist.phase == .thinking || assist.phase == .result { inspectorTab = .assist }
         }
     }
+    /// Which inspector tab shows: the sliders, or the AI assist conversation.
+    @Published var inspectorTab: InspectorTab = ProcessInfo.processInfo.environment["PE_INSPECTOR_TAB"] == "assist" ? .assist : .adjust
     /// The photo previewed with the accepted suggestions while they are showing.
     var assistPreview: DevelopSettings? { didSet { requestRender() } }
 
@@ -419,21 +424,33 @@ struct DevelopPanel: View {
         // The histogram, readout and tool strip stay pinned: they matter most while a tool is in use.
         VStack(alignment: .leading, spacing: 0) {
             if !model.cropping {
-                AskField(model: model, focused: $askFocused).padding(.horizontal, FX.S.s3).padding(.top, FX.S.s3).padding(.bottom, FX.S.s2)
+                InspectorTabs(tab: model.inspectorTab, pending: model.assist.phase == .result ? model.assist.accepted.count : 0) { [weak model] t in
+                    model?.inspectorTab = t
+                }
+                .equatable()
+                .padding(.horizontal, FX.S.s3).padding(.top, FX.S.s3).padding(.bottom, FX.S.s2)
             }
-            LiveHistogram(live: model.onPhoto, image: model.image, exif: exif, clipping: $model.showClipping)
-            if !model.cropping { onPhotoBar.padding(.bottom, 4) }
-            // The sliders scroll and give way last-in-line, so nothing above them (or Apply below) is pushed
-            // past the window; the Assist area keeps within its own share (AskField).
-            sectionsScroll.environment(\.sliderProposals, model.sliderProposals)
-                .layoutPriority(-1)
-            if model.assist.phase == .result { AssistBar(model: model) }
+            if model.inspectorTab == .assist && !model.cropping {
+                AssistPanel(model: model, markers: model.markerLive, focused: $askFocused)
+            } else {
+                LiveHistogram(live: model.onPhoto, image: model.image, exif: exif, clipping: $model.showClipping)
+                if !model.cropping { onPhotoBar.padding(.bottom, 4) }
+                // The sliders scroll and give way last-in-line, so nothing above them (or Apply below) is pushed
+                // past the window.
+                sectionsScroll.environment(\.sliderProposals, model.sliderProposals)
+                    .layoutPriority(-1)
+                if model.assist.phase == .result { AssistBar(model: model) }
+            }
         }
         // Suggestions open the sections they touch (instantly: sections never animate open).
         .onChange(of: model.assist.phase) { _, phase in
             if phase == .result { expanded.formUnion(model.suggestionSections) }
         }
-        .onChange(of: app.askFocusRequest) { askFocused = true }
+        .onChange(of: app.askFocusRequest) {
+            // ⌘K: the AI assist tab, with the cursor in its field.
+            model.inspectorTab = .assist
+            Task { @MainActor in askFocused = true }
+        }
         .sheet(isPresented: $showSavePreset) { SavePresetSheet(settings: model.settings) }
         .sheet(item: $editingPreset) { SavePresetSheet(settings: model.settings, editing: $0) }
     }

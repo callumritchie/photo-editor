@@ -108,9 +108,13 @@ Read this before building or changing any UI in the Mac app. Every value named h
   Why: the user picked "On the sliders" over a command bar and a conversation thread. A suggestion is shown where you would make the change yourself, and the photo is never covered.
   <!-- 2026-11-30: "I like the on the sliders view best" (prototype https://claude.ai/artifact/2ZVtkzeDanVm3vJftSHBFM) -->
 
-- **Ask is a pill field at the top of the inspector, and ⌘K only moves focus to it.** Thinking puts an amber edge on the field and a "Reading the photo…" line with Cancel under it. Errors (no key, offline, refusal, nothing to change) appear inline under the field, never as alerts.
-  Why: there's no panel to open or close, so a keyboard action that is used often never animates.
-  <!-- 2026-11-30 -->
+- **AI assist has its own inspector tab, beside Adjust; ⌘K switches to it and focuses the field.** The tab holds one conversation card (your requests as bubbles with a speech corner, Claude's replies beside the AI assist mark, Amount, a follow-up field that grows to four lines, and the footer "Not applied yet" with Discard and Apply) and, apart from it, "Worth trying next". Tabs switch instantly. Errors appear inline in the card, never as alerts. Suggestions stay on the sliders in Adjust as ghost thumbs.
+  Why: the Assist area had melted into the histogram and sliders, and its Apply sat at the far bottom; a card in its own tab keeps the whole task in one place (board "Assist panel directions", refined B).
+  <!-- 2026-12-02: "I like B - assist card best", then the refined-B comments; this replaces the 2026-11-30 rule "Ask is a pill field at the top of the inspector" -->
+
+- **Pins on the photo are things worth trying next, never an explanation of the edit already made.** Each pin has a row in "Worth trying next", linked both ways (hover lights the other; click opens the note), and is not in the preview. Try sends it as the next request and builds on the unapplied draft, so one Apply commits everything as one step. Thumbs on replies and suggestions go to the local Assist log; a thumbs-down hides a suggestion with Undo and optional reasons. Show on photo (M) hides the pins, not the rows.
+  Why: notes explaining a finished edit added little and felt disconnected from the panel; suggestions that aren't in the thread keep the conversation clean ("the chat and the recommendations should be separate").
+  <!-- 2026-12-02: board comments; Try before Apply: "1 is better" (builds on the draft) -->
 
 - **Every feature that proposes settings uses this one pattern:** describe an edit, edit coach, match across a set, learn my style, fitted presets and auto crop and perspective. Apply removes the ghosts, the thumbs tween into place in inspector order (stagger 0/30/55/75/90 ms, 220 ms `FX.M.easeOut`), and a toast with Undo fades in as the last one lands. Discard is instant.
   Why: one proposal state, learned once; the user sees the change, then chooses it.

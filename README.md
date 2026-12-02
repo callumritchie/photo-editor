@@ -59,15 +59,16 @@ generates or replaces pixels ([why](docs/research/AI_FEATURES.md)).
 
 | On this Mac (free) | With Claude (your own API key) |
 |---|---|
-| **Photo analysis** with Apple Vision: faces and eyes, focus, aesthetics, scene labels, text, horizon. It pauses while you edit. | **Describe an edit** (`⌘K` in Develop): "warmer, lift the shadows" becomes suggested values on the sliders, each with a ✓. |
-| **Culling:** badges and filters for closed eyes, soft focus and the best of a burst; **Lineup** (`N`) to compare 2–8 photos; **Find Similar Shots** to stack bursts. | **Follow-ups** in a thread per photo ("a bit less", "keep the sky"), chips with next steps, and Subtler / Stronger / Amount. |
+| **Photo analysis** with Apple Vision: faces and eyes, focus, aesthetics, scene labels, text, horizon. It pauses while you edit. | **Describe an edit** in the AI assist tab (`⌘K`): "warmer, lift the shadows" becomes suggested values on the sliders, each with a ✓. |
+| **Culling:** badges and filters for closed eyes, soft focus and the best of a burst; **Lineup** (`N`) to compare 2–8 photos; **Find Similar Shots** to stack bursts. | **Follow-ups** in a thread per photo ("a bit less", "keep the sky"), with Subtler / Stronger / Amount. **Worth trying next:** up to three numbered suggestions on the photo that the answer didn't make; **Try** sends one. |
 | **Match Exposure and Colour** across a set. | **What would improve this?** Up to three observations grounded in measured clipping and brightness, each tied to its section. |
 | **Masks:** Subject, Sky, Face, Eyes and Lips; **Object** (SAM 2.1 Small, click to add) and **Distance Range** (Depth Anything V2 Small), both Apache-2.0 Core ML models downloaded from Settings. | **Ask about part of the photo:** drag a box and it snaps to the object; Whole · Part · Detail (`[` `]`) narrows it to, say, the eyes or a jacket. "Make this the focus" can return a mask and a crop. |
 | **Fitted presets** that find a preset's subject or sky again in each photo. **Straighten, Fix Verticals, Suggest Crop.** **Auto (my style)** learnt from your own edits. | **Auto collections described in words:** "eyes-closed rejects from Tuesday" becomes ordinary rule rows with a live count. |
 
 **Reviewing an answer:**
-- `Y` splits the photo into now and suggested, with a draggable divider. `\` shows the original.
-- Numbered notes on the photo point to what changed (`M` hides them).
+- `Y` splits the photo into now and this answer, with a draggable divider. `\` shows the original.
+- Numbered pins mark what's worth trying next, each linked to its row in the panel (`M` hides them).
+- Thumbs up or down on replies and suggestions go in the local Assist log, for the evals.
 - Nothing changes until you press **Apply**, and every answer is one undo step.
 
 **What leaves your Mac:**
@@ -195,7 +196,7 @@ The [guide](docs/GUIDE.md) covers every feature, the full `pe` command line and 
 |---|---|---|---|
 | `⌘K` | Describe an edit | `\` | Show the original |
 | `Return` | Send, or apply when the field is empty | `Y` | Before and after split |
-| `Esc` | Discard, then back (crop, zoom, Develop) | `M` | Show or hide notes on the photo |
+| `Esc` | Discard, then back (crop, zoom, Develop) | `M` | Show or hide the numbered pins |
 | `R` | Crop | `[` / `]` | Narrow / widen a selection |
 | `Z` | 1:1 zoom | `W` | White-balance picker |
 | `⌘Z` / `⇧⌘Z` | Undo / redo | `T` / `J` | Targeted adjustment / clipping |

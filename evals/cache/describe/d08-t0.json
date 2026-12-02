@@ -1,5 +1,5 @@
 {
-  "fingerprint": "c2ff71581301616d29682f8640fe7605ab8106997ced1f87ca4945d0f7167c24",
+  "fingerprint": "e877a2d8e06fc235adf61d2dd7140da9b74355a6ac4664e2710d426de5c34a5f",
   "asShot": [
     5044.9424,
     -35.744198
@@ -21,12 +21,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"changes\":[{\"key\":\"blacks\",\"value\":40},{\"key\":\"contrast\",\"value\":-20},{\"key\":\"saturation\",\"value\":-18},{\"key\":\"highlights\",\"value\":-20},{\"key\":\"grading.shadows.hue\",\"value\":200},{\"key\":\"grading.shadows.saturation\",\"value\":25},{\"key\":\"grading.highlights.hue\",\"value\":45},{\"key\":\"grading.highlights.saturation\",\"value\":20},{\"key\":\"grain.amount\",\"value\":30},{\"key\":\"grain.size\",\"value\":30}],\"explanation\":\"Lifted the blacks, softened contrast and colour, added a teal-and-warm split tone and grain for a faded film feel.\",\"followUps\":[\"Brighter blue on the packet\",\"Keep the green leaves natural\",\"Soften the background more\"],\"notes\":[{\"point\":{\"x\":0.85,\"y\":0.3},\"text\":\"Black of the packet turns a lifted, faded grey.\"},{\"point\":{\"x\":0.3,\"y\":0.5},\"text\":\"Toy colours soften and pick up film grain.\"}]}",
+        "text": "{\"changes\":[{\"key\":\"blacks\",\"value\":45},{\"key\":\"shadows\",\"value\":25},{\"key\":\"contrast\",\"value\":-20},{\"key\":\"saturation\",\"value\":-20},{\"key\":\"parametric.shadows\",\"value\":30},{\"key\":\"grading.shadows.hue\",\"value\":200},{\"key\":\"grading.shadows.saturation\",\"value\":25},{\"key\":\"grading.highlights.hue\",\"value\":45},{\"key\":\"grading.highlights.saturation\",\"value\":20},{\"key\":\"grain.amount\",\"value\":30}],\"explanation\":\"Lifted the blacks and shadows, softened contrast and colour, added a teal-warm split tone and grain for a faded film look.\",\"followUps\":[\"Warm up the highlights\",\"Deeper blue on the packet\",\"Add a soft vignette\"],\"notes\":[{\"point\":{\"x\":0.2,\"y\":0.2},\"text\":\"The grey wall is flat and slightly cool; warm it a little\"},{\"point\":{\"x\":0.75,\"y\":0.35},\"text\":\"The red logo panel is the focal point; keep its red rich\"}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChdEyfAwumRgWaumTdVYM",
+    "id": "msg_011ChdUGJWj5LGADjDhpuwWr",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -39,7 +39,7 @@
         "ephemeral_5m_input_tokens": 0
       },
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 2273,
+      "cache_read_input_tokens": 2351,
       "inference_geo": "global",
       "input_tokens": 3484,
       "iterations": [
@@ -49,14 +49,14 @@
             "ephemeral_5m_input_tokens": 0
           },
           "cache_creation_input_tokens": 0,
-          "cache_read_input_tokens": 2273,
+          "cache_read_input_tokens": 2351,
           "input_tokens": 3484,
           "model": null,
-          "output_tokens": 342,
+          "output_tokens": 352,
           "type": "message"
         }
       ],
-      "output_tokens": 342,
+      "output_tokens": 352,
       "output_tokens_details": {
         "thinking_tokens": 0
       },
