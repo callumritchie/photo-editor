@@ -714,6 +714,111 @@ pub fn report(results: &[CaseResult], spent: f64, model: &str) -> String {
     s
 }
 
+/// For review (error-discovery): a before and after preview per photo case, from the cached answers.
+/// The after applies the last answer's slider changes; masks are not rendered, so selection cases get
+/// the selection (amber) and any suggested crop (white) drawn on instead. Writes `<id>-before.jpg` and
+/// `<id>-after.jpg` into `out` and returns how many cases it rendered. Needs `fixtures/raw`.
+pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
+    std::fs::create_dir_all(out)?;
+    let dry = Config {
+        live: false,
+        key: String::new(),
+        max_spend: 0.0,
+        cases_dir: cfg.cases_dir.clone(),
+        cache_dir: cfg.cache_dir.clone(),
+        raw_dir: cfg.raw_dir.clone(),
+        model: cfg.model.clone(),
+    };
+    let (results, _) = run(&dry, &[Suite::Describe, Suite::Selection, Suite::Coach])?;
+    let mut all: Vec<PhotoCase> = vec![];
+    for s in [Suite::Describe, Suite::Selection, Suite::Coach] {
+        all.extend(cases::photo_cases(&cfg.cases_dir, s)?);
+    }
+    let mut n = 0;
+    for r in results.iter().filter(|r| r.status == Status::Scored) {
+        let Some(case) = all.iter().find(|c| c.id == r.id) else {
+            continue;
+        };
+        let path = cfg.raw_dir.join(&case.photo);
+        let frame = pe_raw::decode_file(&path)?;
+        let as_shot = pe_pipeline::wb::temperature_of(&frame.xyz_to_cam, frame.wb);
+        let req = Request {
+            prompt: String::new(),
+            settings: Settings::default(),
+            as_shot_temperature: as_shot.map(|a| a.0),
+            as_shot_tint: as_shot.map(|a| a.1),
+            model: cfg.model.clone(),
+            history: vec![],
+            selection: None,
+        };
+        // The last answer's changes (describe/selection keep a list of turns; the coach one proposal).
+        let last = if r.trace.is_array() {
+            r.trace.as_array().and_then(|a| a.last()).cloned()
+        } else {
+            Some(r.trace["proposal"].clone())
+        };
+        let changes: Vec<pe_assist::Change> = last
+            .as_ref()
+            .and_then(|p| p["changes"].as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| {
+                        Some(pe_assist::Change {
+                            key: c["key"].as_str()?.into(),
+                            label: c["label"].as_str().unwrap_or("").into(),
+                            section: c["section"].as_str().unwrap_or("").into(),
+                            from: c["from"].as_f64()? as f32,
+                            to: c["to"].as_f64()? as f32,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let before = pe_assist::preview_jpeg(&frame, &req.settings)
+            .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
+        let mut after = pe_assist::preview_jpeg(&frame, &pe_assist::apply(&req, &changes))
+            .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
+        if let Some(s) = &case.selection {
+            after = outline(&after, s.bounds)?;
+            if let Some(c) = last
+                .as_ref()
+                .and_then(|p| serde_json::from_value::<Rect>(p["crop"].clone()).ok())
+            {
+                after =
+                    outline_colour(&after, [c.left, c.top, c.right, c.bottom], [255, 255, 255])?;
+            }
+        }
+        std::fs::write(out.join(format!("{}-before.jpg", case.id)), before)?;
+        std::fs::write(out.join(format!("{}-after.jpg", case.id)), after)?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+fn outline_colour(jpeg: &[u8], b: [f32; 4], rgb: [u8; 3]) -> anyhow::Result<Vec<u8>> {
+    let mut img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)?.to_rgb8();
+    let (w, h) = (img.width() as f32, img.height() as f32);
+    let (x0, y0) = ((b[0] * w) as u32, (b[1] * h) as u32);
+    let (x1, y1) = (
+        ((b[2] * w) as u32).min(img.width() - 1),
+        ((b[3] * h) as u32).min(img.height() - 1),
+    );
+    let c = image::Rgb(rgb);
+    for t in 0..2 {
+        for x in x0..=x1 {
+            img.put_pixel(x, (y0 + t).min(y1), c);
+            img.put_pixel(x, y1.saturating_sub(t).max(y0), c);
+        }
+        for y in y0..=y1 {
+            img.put_pixel((x0 + t).min(x1), y, c);
+            img.put_pixel(x1.saturating_sub(t).max(x0), y, c);
+        }
+    }
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85).encode_image(&img)?;
+    Ok(out.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

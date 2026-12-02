@@ -226,6 +226,17 @@ enum EvalCmd {
     Traces { file: Option<PathBuf> },
     /// Score Auto (my style) by leave-one-out on a copy of a catalog (the catalog is not changed).
     Style { catalog: PathBuf },
+    /// Render before/after previews for the latest run (or --run) and start the review app.
+    Review {
+        #[arg(long)]
+        run: Option<PathBuf>,
+        #[arg(long, default_value = "evals")]
+        dir: PathBuf,
+        #[arg(long, default_value = "fixtures/raw")]
+        raw: PathBuf,
+        #[arg(long, default_value = "claude-sonnet-5-5")]
+        model: String,
+    },
 }
 
 fn eval(cmd: EvalCmd) -> Result<()> {
@@ -330,6 +341,44 @@ fn eval(cmd: EvalCmd) -> Result<()> {
                     amount_sum / amount_n as f64 * 100.0
                 );
             }
+            Ok(())
+        }
+        EvalCmd::Review {
+            run,
+            dir,
+            raw,
+            model,
+        } => {
+            let run = match run {
+                Some(r) => r,
+                None => {
+                    let mut runs: Vec<PathBuf> = std::fs::read_dir(dir.join("runs"))?
+                        .filter_map(|e| e.ok().map(|e| e.path()))
+                        .filter(|p| p.join("traces.jsonl").exists())
+                        .collect();
+                    runs.sort();
+                    runs.pop().context("no runs yet: pe eval run first")?
+                }
+            };
+            let cfg = pe_evals::Config {
+                cases_dir: dir.join("cases"),
+                cache_dir: dir.join("cache"),
+                raw_dir: raw,
+                model,
+                live: false,
+                key: String::new(),
+                max_spend: 0.0,
+            };
+            let n = pe_evals::previews(&cfg, &run.join("img"))?;
+            eprintln!(
+                "rendered {n} before/after pair(s) into {}",
+                run.join("img").display()
+            );
+            println!(
+                "python3 {} {}",
+                dir.join("review/server.py").display(),
+                run.display()
+            );
             Ok(())
         }
         EvalCmd::Style { catalog } => {

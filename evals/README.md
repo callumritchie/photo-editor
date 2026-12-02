@@ -21,7 +21,11 @@ pe eval run                         # replay cached answers: free, no key, no ra
 pe eval run --suite describe --live # ask Claude for missing or stale cases (needs ANTHROPIC_API_KEY)
 pe eval traces                      # summarise your own Assist log
 pe eval style ~/Pictures/Fixtone.pecat  # score Auto (my style) on a temporary copy of your catalog
+pe eval review                      # before/after previews for the latest run, then:
+python3 evals/review/server.py evals/runs/<run>   # the review app on http://localhost:8791
 ```
+
+**The review app** (error-discovery) shows each case: the before and after previews (masks aren't rendered, so selections show their box and suggested crop instead), the conversation, and the code checks. Select any of Claude's text and type a note; notes sit in the margin. **Overview** shows every case at a glance. **Failure modes** groups your notes into modes, and lists Claude's suggestions for you to accept or dismiss. Notes are saved in `<run>/error_discovery_data/` as you go.
 
 - A run writes `runs/<time>/summary.md` (pass rates, failures) and `traces.jsonl` (each answer with its checks). Both are git-ignored.
 - `cargo test -p pe-evals` replays the cache. A case whose request changed since it was cached (prompt, schema, slider table) reports "needs a live run" and doesn't fail the test. A failing case that is still being worked on goes in `known-failures.txt`, one id per line.
