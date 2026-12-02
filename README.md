@@ -134,6 +134,17 @@ Measured on a MacBook Air (M1, 8 GB) with other apps open. Every number, its com
 | 1:1 zoom on a 24 MP raw | 124 ms for the first view, 13 ms to re-render after a slider change |
 | Object mask (SAM 2.1 Small on CPU and GPU) | about 5 s once per photo, then about 0.4 s per click |
 
+What changed along the way: each row compares before and after on the same day and machine. The rows were measured
+under different conditions, so they can't be compared with each other or with the table above.
+
+| Change | Before | After | Measured |
+|---|---|---|---|
+| Develop pipeline moved to the GPU (9 MP preview of a 36 MP raw) | 108–201 ms on the CPU | 12–15 ms | 25 Nov, `bbc5b1b` |
+| GPU pipeline warmed up when a photo opens | first render 80 ms | 16 ms | 25 Nov, `8cd13ca` |
+| Histogram and colour readout moved off the main thread; inspector sections redraw only when their own values change | drag median 16.5 ms, p95 54 ms | median 8.3 ms, p95 13–15 ms | 29 Nov, `906ff10` |
+| Background analysis pauses while Develop renders, not only while the mouse is down | drag median 18.1 ms | 10.6–11.2 ms | 30 Nov, `37783bc` |
+| Assist views kept out of slider updates | Assist added about 1.5 ms per drag tick | 0.3–1.4 ms | 2 Dec, `67280ca` |
+
 How it stays responsive:
 - The GPU pipeline is tested against the CPU reference.
 - The histogram and colour conversion run off the main thread.
