@@ -23,6 +23,8 @@ struct AISettingsView: View {
     @State private var savedKey = ClaudeKey.saved
     @State private var model = ClaudeModel.selected
     @State private var confirmReset = false
+    @State private var keepLog = AssistTraceLog.enabled
+    @State private var logSize = AssistTraceLog.sizeDescription
     @ObservedObject private var models = ModelStore.shared
 
     var body: some View {
@@ -71,6 +73,25 @@ struct AISettingsView: View {
                     .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("Claude") }
+
+            Section {
+                Toggle(isOn: $keepLog) {
+                    Text("Keep a log of Assist requests on this Mac")
+                    Text("What you asked, Claude's answer and whether you applied it, for checking how well Assist works (evals). No images, no key, no folder names. It never leaves this Mac.")
+                        .font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .onChange(of: keepLog) { _, on in AssistTraceLog.enabled = on }
+                LabeledContent {
+                    HStack(spacing: 8) {
+                        Button("Show in Finder") { AssistTraceLog.reveal() }
+                        Button("Clear") { AssistTraceLog.clear(); logSize = "Empty" }
+                    }
+                } label: {
+                    Text("Log")
+                    Text(logSize).font(FX.T.caption).foregroundStyle(FX.C.textSecondary)
+                }
+            } header: { Text("Assist log") }
 
             Section {
                 ForEach(ModelStore.all) { m in ModelRow(info: m, store: models) }

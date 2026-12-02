@@ -252,6 +252,7 @@ struct CollectionSheetView: View {
         }
         describing = true
         describeNote = nil
+        let t0 = Date()
         Task {
             let raw: String = await Task.detached(priority: .userInitiated) {
                 guard let p = pe_assist_rules_json(core.handlePointer, key, text, model) else { return "{}" }
@@ -259,6 +260,8 @@ struct CollectionSheetView: View {
                 return String(cString: p)
             }.value
             describing = false
+            AssistTraceLog.request(kind: "collection", imageId: nil, fileName: nil, prompt: text, model: model, answer: raw,
+                                   latency: Date().timeIntervalSince(t0))
             struct Answer: Decodable { let name: String; let rules: RuleSetModel; let count: Int; let costUsd: Double }
             struct Failure: Decodable { let error: String }
             let data = Data(raw.utf8)
