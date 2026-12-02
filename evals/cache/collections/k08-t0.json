@@ -1,17 +1,18 @@
 {
-  "fingerprint": "a86dc5a6b5919fffc48ac5c8adf5cada5e2f626166785113ce21158082cc7be4",
+  "fingerprint": "b44f59bfe99d6cba7f2895df2dd26815ed37ed9cb13f3017c8ef13b050aeaab7",
   "asShot": null,
+  "aspect": null,
   "stats": null,
   "response": {
     "container": null,
     "content": [
       {
-        "text": "{\"match\":\"all\",\"name\":\"Soft Focus Portraits\",\"rules\":[{\"field\":\"subject\",\"op\":\"contains\",\"value\":\"person\",\"value2\":null},{\"field\":\"softFocus\",\"op\":\"is\",\"value\":true,\"value2\":null}]}",
+        "text": "{\"match\":\"all\",\"name\":\"Soft focus portraits\",\"rules\":[{\"field\":\"subject\",\"op\":\"contains\",\"value\":\"person\",\"value2\":null},{\"field\":\"softFocus\",\"op\":\"is\",\"value\":true,\"value2\":null}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChcpWD23VCEbE8bBKg5BR",
+    "id": "msg_011ChdFDqN1uhVYE9ns58AhE",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -24,9 +25,9 @@
         "ephemeral_5m_input_tokens": 0
       },
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 966,
+      "cache_read_input_tokens": 961,
       "inference_geo": "global",
-      "input_tokens": 816,
+      "input_tokens": 825,
       "iterations": [
         {
           "cache_creation": {
@@ -34,14 +35,14 @@
             "ephemeral_5m_input_tokens": 0
           },
           "cache_creation_input_tokens": 0,
-          "cache_read_input_tokens": 966,
-          "input_tokens": 816,
+          "cache_read_input_tokens": 961,
+          "input_tokens": 825,
           "model": null,
-          "output_tokens": 78,
+          "output_tokens": 76,
           "type": "message"
         }
       ],
-      "output_tokens": 78,
+      "output_tokens": 76,
       "output_tokens_details": {
         "thinking_tokens": 0
       },
