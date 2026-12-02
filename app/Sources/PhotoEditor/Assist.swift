@@ -115,6 +115,8 @@ final class MarkerState: ObservableObject {
     @Published var hovered: Int?
     @Published var open: Int?
     @Published var visible = true
+    /// Markers that have made their entrance: showing them again (M) is instant, as keyboard actions are.
+    var entered: Set<String> = []
 }
 
 private struct MarkerLiveKey: EnvironmentKey { static let defaultValue: MarkerState? = nil }

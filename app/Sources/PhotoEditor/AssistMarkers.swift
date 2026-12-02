@@ -180,6 +180,9 @@ private struct MarkerPin: View {
         .scaleEffect(shown || reduceMotion ? 1 : 0.9)
         .opacity(shown ? 1 : 0)
         .onAppear {
+            // Enter once per answer; when M shows them again they are simply there.
+            guard !live.entered.contains(marker.key) else { shown = true; return }
+            live.entered.insert(marker.key)
             let a: Animation = reduceMotion ? .easeOut(duration: 0.15) : .timingCurve(0.23, 1, 0.32, 1, duration: 0.18).delay(delay)
             withAnimation(a) { shown = true }
         }
