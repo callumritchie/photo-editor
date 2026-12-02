@@ -1,5 +1,5 @@
 {
-  "fingerprint": "f7b7d35e4c4b4aec4f2937af6ea75061be6ff3f1caf3f30c54bb8046bde64f18",
+  "fingerprint": "7f70acbea3384f8dac15321c2d3be19c9ed98ebd2beb9265da01214bb9440680",
   "asShot": null,
   "aspect": null,
   "stats": null,
@@ -7,12 +7,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"match\":\"all\",\"name\":\"Recent Closed Eyes\",\"rules\":[{\"field\":\"eyesClosed\",\"op\":\"is\",\"value\":true,\"value2\":null},{\"field\":\"captureDate\",\"op\":\"inLast\",\"value\":30,\"value2\":null}]}",
+        "text": "{\"match\":\"all\",\"name\":\"Recent closed-eye shots\",\"rules\":[{\"field\":\"eyesClosed\",\"op\":\"is\",\"value\":true,\"value2\":null},{\"field\":\"captureDate\",\"op\":\"inLast\",\"value\":30,\"value2\":null}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChdFD8vAWEsVeD8Q6wMhJ",
+    "id": "msg_011ChdLwwKSTg3jrTCQywUYQ",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,

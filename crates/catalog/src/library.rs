@@ -1,5 +1,5 @@
-//! Library organisation: collections and groups, auto collections, hierarchical keywords, virtual
-//! copies and stacks.
+//! Library organisation: collections and groups, auto collections, hierarchical keywords,
+//! versions and stacks.
 
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -284,7 +284,7 @@ impl Catalog {
             ],
         )?;
         if n == 0 {
-            return Err(invalid("not a auto collection"));
+            return Err(invalid("not an auto collection"));
         }
         // Reject rules that (through collection references) refer back to this collection.
         let probe = RuleSet {
@@ -301,7 +301,7 @@ impl Catalog {
                 "UPDATE collections SET rules = ?2 WHERE id = ?1",
                 params![id, previous],
             )?;
-            return Err(invalid("a auto collection cannot include itself"));
+            return Err(invalid("an auto collection cannot include itself"));
         }
         Ok(())
     }
