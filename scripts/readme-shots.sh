@@ -75,6 +75,9 @@ shot library  PE_START_INDEX="$HERO" PE_SNAPSHOT_DELAY=8
 shot masks    PE_START_MODE=develop PE_START_INDEX="$RIVER" PE_ADD_MASK=linear PE_SNAPSHOT_DELAY=20
 shot crop     PE_START_MODE=develop PE_START_INDEX="$COAST" PE_START_CROP=1 PE_SNAPSHOT_DELAY=20
 shot keywords PE_SHOW_KEYWORDS=1 PE_START_INDEX="$RIVER" PE_SNAPSHOT_DELAY=8
+# A real Sonnet 5.5 answer for this photo, saved once (no request is made here).
+shot assist   PE_START_MODE=develop PE_START_INDEX="$RIVER" PE_ASSIST_FIXTURE="$PWD/scripts/fixtures/assist-river.json" \
+  PE_START_ASSIST="brighter and more vivid, bring out the clouds" PE_SPLIT_X=0.45 PE_SNAPSHOT_DELAY=14
 
 echo "gif:"
 open -n -W --env PE_CATALOG="$LIB" --env PE_WINDOW_SIZE=1280x800 --env PE_START_MODE=develop --env PE_START_INDEX="$HERO" \

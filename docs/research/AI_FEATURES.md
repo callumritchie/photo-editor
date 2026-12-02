@@ -1,6 +1,6 @@
 # AI-native and AI-enhanced features: research and shortlist
 
-Status: research, November 2026. No code yet. Each shortlisted feature gets its own plan before it is built.
+Status: research from November 2026, kept as the record of why each feature was chosen. Most of the shortlist has since been built (see `docs/ROADMAP.md`, M11, and `docs/GUIDE.md`, Assist).
 
 ## The boundary: an editor, not a pixel generator
 

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "36cb184c191a153786df60b38edbb39b8147ab8fb0389fdcced311c54046a335",
+  "fingerprint": "7aebcd3b69348b55a7e510ed79aa199dc49b2b4031dfd09ff1d59e479782edc6",
   "asShot": null,
   "aspect": null,
   "stats": null,
@@ -7,12 +7,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"match\":\"all\",\"name\":\"R6 Picks\",\"rules\":[{\"field\":\"flag\",\"op\":\"is\",\"value\":\"picked\",\"value2\":null},{\"field\":\"camera\",\"op\":\"is\",\"value\":\"Canon EOS R6\",\"value2\":null}]}",
+        "text": "{\"match\":\"all\",\"name\":\"Canon R6 picks\",\"rules\":[{\"field\":\"flag\",\"op\":\"is\",\"value\":\"picked\",\"value2\":null},{\"field\":\"camera\",\"op\":\"contains\",\"value\":\"Canon EOS R6\",\"value2\":null}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChdFCvnQi5NnjidyLjSNG",
+    "id": "msg_011ChdLwoDXpgEPBfm3HxRXE",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -38,11 +38,11 @@
           "cache_read_input_tokens": 961,
           "input_tokens": 823,
           "model": null,
-          "output_tokens": 79,
+          "output_tokens": 82,
           "type": "message"
         }
       ],
-      "output_tokens": 79,
+      "output_tokens": 82,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

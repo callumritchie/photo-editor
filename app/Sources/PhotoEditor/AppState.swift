@@ -109,7 +109,7 @@ final class AppState: ObservableObject {
         // PE_AI_FILTER=eyesClosed|softFocus|bestPick|notAnalysed (UI snapshots).
         if let f = envs["PE_AI_FILTER"] { aiFilter = f; reload() }
         showKeywords = envs["PE_SHOW_KEYWORDS"] != nil
-        // PE_EDIT_COLLECTION=<id>: open a auto collection's rule editor (UI snapshots).
+        // PE_EDIT_COLLECTION=<id>: open an auto collection's rule editor (UI snapshots).
         if let cid = Int64(envs["PE_EDIT_COLLECTION"] ?? ""), let c = collections.first(where: { $0.id == cid }) {
             collectionSheet = .edit(c)
         }
