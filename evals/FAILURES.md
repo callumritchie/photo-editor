@@ -47,6 +47,53 @@ These were bugs in our own code (`check_crop` in `crates/assist/src/lib.rs`), fo
 - Total spent on the three runs: $1.30.
 - Each case ran once. Claude isn't deterministic, so a single pass doesn't show the fix holds every time. When a mode matters, re-run its cases a few times: delete their cache files and run `--live --suite …`.
 
+## Your review of run 3 (18 notes, 7 suggestions: 6 accepted, 1 dismissed)
+
+### F5. The explanation describes a change that wasn't made
+- **What:** the explanation names a slider that didn't change.
+- **Examples:** d17 "dropped the extra contrast"; s08 "nudged tint".
+- **Fix:** the prompt now says to mention only sliders this answer changes, or an earlier change it is keeping.
+- **Check:** `explanation matches changes`. It skips clauses that say a slider was left, kept or untouched, or that describe the photo ("deep shadows").
+
+### F6. Follow-ups don't fit the photo
+- **What:** follow-ups about skin tones on a painting or a still life (d07, d18). In general they read as a tour of app features, not the next improvement (your note on d12).
+- **Fix:** the prompt now asks for the next improvements a photographer would recommend, about what is actually in the photo.
+- **Check:** `follow-ups fit the photo`. No skin, portrait or people words unless the case is marked `people`.
+
+### F7. The coach judges sharpness from a small preview
+- **What:** the coach suggested +40 sharpening after judging softness on a 1024 px preview (c02, c04).
+- **Fix:** sharpening and noise reduction are no longer among the coach's sliders.
+
+### F8. "Square" wasn't square
+- **What:** "crop square" came back as a tall crop (s04). The crop helper treated named ratios as fractions of the preview, not pixels.
+- **Fix:** the preview's aspect ratio is now sent with the request (by the app, and stored in the eval cache), and named ratios are exact in pixels. Unit test: `named_ratios_are_exact_in_pixels`.
+
+### F9. Edits too subtle to see
+- **What:** you found global edits too subtle on d03 "make it pop", d06 "tone down the greens a little", and the coach on c03 and c04. The prompt's "prefer small, natural moves" was the likely cause: your taste is bolder.
+- **Fix:** the prompts now ask for changes visible at a glance, scaled to the wording ("a touch" gentle, no qualifier clear, "pop" bold).
+- **Check:** `pe eval review` measures each after against its before (the mean colour change; selections measured inside the box) and compares it with a minimum that depends on the wording. The minimums were fitted to your 12 labels: small 2.5, none 4, strong 8, vague look 12, coach 10. They separate your labels perfectly, but 12 labels is too few to trust, and the selection minimum (5) has no labels yet.
+- **Correction:** your notes on s01, s03, s05 and s06 were made on previews that didn't render masks, so their afters were identical by construction. The previews render masks now, and those four need another look.
+
+### F1 again: the Temperature direction came back (run 4)
+- **What:** after the prompt fixes, run 4 had d01 "cooled from 3745 K to 5200 K", and the coach still warmed c06. Prompt wording wasn't enough against Claude's sense that Kelvin is the colour of the light.
+- **Fix (structural):** Claude no longer sees Kelvin. White balance is offered as **Warmth**, −100…+100, where 0 is the current setting and positive is warmer. Fixtone converts it to Temperature (1.5 mired per unit), and older answers in Kelvin are still accepted. Unit test: `warmth_is_offered_instead_of_kelvin_and_converted_back`.
+- **Check:** coach `cast corrected the right way`. On a warm photo, the coach must not raise Temperature.
+
+### Checking the checks (run 4)
+Of run 4's 9 failures, 5 were false alarms from the new checks:
+- "deep shadows" describes the photo, not a slider;
+- colour-mixer saturation (`hsl.saturation.3`) counts as saturation;
+- "leaving the highlights … alone" means it was kept;
+- "rock face" and a toy's face aren't people.
+
+All five were fixed, with unit tests. Also, d07's limit of 25 saturation came from me, not from you, so it went up to 35 in line with F9.
+
+## Run 4 ($0.44): 37 of 46 (5 of the 9 failures were check false alarms)
+## Run 5 ($0.44): 46 of 46 on every check
+- Spent on five runs: $2.17.
+- Visibility: 22 of 26 visible enough. The ones flagged are d06 (2.4 against 2.5, borderline), the coach on c03 (3.9 against 10), and the selections s08 and s09 (2.0 and 2.5 against a provisional 5).
+
 ## Still to review with you
 
-These code checks only cover what we thought to check. The next step is the error-discovery review: read a sample of answers (both runs plus your Assist log) and note anything that's wrong in ways no check covers, such as moves that are too large, explanations that don't match the changes, or follow-up chips that aren't useful. New modes get added here.
+- Look at run 5 in the review app: whether the afters now look right, whether the follow-ups are useful, and the four selection cases you couldn't judge before. Your new labels will tell us whether the visibility minimums hold.
+- Once you've used Assist for a while, review your own Assist log the same way.

@@ -81,6 +81,8 @@ impl CaseResult {
 struct Entry {
     fingerprint: String,
     as_shot: Option<(f32, f32)>,
+    #[serde(default)]
+    aspect: Option<f32>,
     stats: Option<PreviewStats>,
     response: Value,
 }
@@ -112,6 +114,8 @@ struct Photo {
     jpeg: Vec<u8>,
     stats: PreviewStats,
     as_shot: Option<(f32, f32)>,
+    /// Width / height of the preview.
+    aspect: Option<f32>,
 }
 
 impl Runner<'_> {
@@ -141,10 +145,14 @@ impl Runner<'_> {
             jpeg = outline(&jpeg, s.bounds)?;
         }
         let stats = pe_assist::stats_from_jpeg(&jpeg).unwrap_or_default();
+        let aspect = image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg)
+            .ok()
+            .map(|i| i.width() as f32 / i.height().max(1) as f32);
         Ok(Photo {
             jpeg,
             stats,
             as_shot,
+            aspect,
         })
     }
 
@@ -154,7 +162,12 @@ impl Runner<'_> {
         path: &Path,
         cached: Option<&Entry>,
         fp: String,
-        live_body: impl FnOnce() -> anyhow::Result<(Value, Option<PreviewStats>, Option<(f32, f32)>)>,
+        live_body: impl FnOnce() -> anyhow::Result<(
+            Value,
+            Option<PreviewStats>,
+            Option<(f32, f32)>,
+            Option<f32>,
+        )>,
         suite: Suite,
     ) -> Result<(Value, bool), Status> {
         if let Some(e) = cached.filter(|e| e.fingerprint == fp) {
@@ -174,12 +187,14 @@ impl Runner<'_> {
                 self.cfg.max_spend
             )));
         }
-        let (body, stats, as_shot) = live_body().map_err(|e| Status::Error(e.to_string()))?;
+        let (body, stats, as_shot, aspect) =
+            live_body().map_err(|e| Status::Error(e.to_string()))?;
         let resp =
             pe_assist::post(&self.cfg.key, &body).map_err(|e| Status::Error(e.to_string()))?;
         let entry = Entry {
             fingerprint: fp,
             as_shot,
+            aspect,
             stats,
             response: resp.clone(),
         };
@@ -240,6 +255,7 @@ impl Runner<'_> {
                 model: self.cfg.model.clone(),
                 history: history.clone(),
                 selection: selection.clone(),
+                preview_aspect: None,
             };
             let fp = fingerprint(&pe_assist::body(&req, None));
             let needs_photo = photo.is_none();
@@ -258,6 +274,7 @@ impl Runner<'_> {
                     pe_assist::body(&req, Some(&p.jpeg)),
                     Some(p.stats),
                     p.as_shot,
+                    p.aspect,
                 ))
             };
             let resp = match self.answer(&path, cached.as_ref(), fp, live, suite) {
@@ -275,6 +292,11 @@ impl Runner<'_> {
                     result.status = s;
                     return result;
                 }
+            };
+            // The preview's shape, for exact named crop ratios (not part of the request Claude sees).
+            let req = Request {
+                preview_aspect: self.load(&path).and_then(|e| e.aspect),
+                ..req
             };
             let p = match pe_assist::parse(&req, &resp) {
                 Ok(p) => p,
@@ -319,6 +341,15 @@ impl Runner<'_> {
             pass: true,
             detail: String::new(),
         });
+        // Checks every answer gets, from the review (FAILURES.md F5, F6).
+        let mut changed: Vec<String> = turn_deltas.iter().flat_map(|t| t.keys().cloned()).collect();
+        changed.extend(p.local.iter().chain(&p.inverse).map(|c| c.key.clone()));
+        result
+            .outcomes
+            .push(checks::check_explanation(&p.explanation, &changed));
+        result
+            .outcomes
+            .push(checks::check_follow_ups(&p.follow_ups, case.people));
         if suite == Suite::Describe || e.local.is_none() && e.inverse.is_none() && e.crop.is_none()
         {
             result
@@ -420,6 +451,7 @@ impl Runner<'_> {
             model: self.cfg.model.clone(),
             history: vec![],
             selection: None,
+            preview_aspect: None,
         };
         let fp = fingerprint(&pe_assist::coach_body(&req, None));
         let raw_dir = self.cfg.raw_dir.clone();
@@ -432,6 +464,7 @@ impl Runner<'_> {
                 pe_assist::coach_body(&req, Some(&p.jpeg)),
                 Some(p.stats),
                 p.as_shot,
+                p.aspect,
             ))
         };
         let resp = match self.answer(&path, cached.as_ref(), fp, live, Suite::Coach) {
@@ -482,6 +515,9 @@ impl Runner<'_> {
             &deltas,
             &c.proposal.explanation,
         ));
+        result
+            .outcomes
+            .push(checks::check_coach_temperature(&st, &deltas));
         result.trace = serde_json::to_value(&c).unwrap_or_default();
         result
     }
@@ -504,7 +540,7 @@ impl Runner<'_> {
             &path,
             cached.as_ref(),
             fp,
-            || Ok((body.clone(), None, None)),
+            || Ok((body.clone(), None, None, None)),
             Suite::Collections,
         ) {
             Ok((r, fresh)) => {
@@ -715,8 +751,9 @@ pub fn report(results: &[CaseResult], spent: f64, model: &str) -> String {
 }
 
 /// For review (error-discovery): a before and after preview per photo case, from the cached answers.
-/// The after applies the last answer's slider changes; masks are not rendered, so selection cases get
-/// the selection (amber) and any suggested crop (white) drawn on instead. Writes `<id>-before.jpg` and
+/// The after applies the last answer's slider changes and, for selections, its masks on a soft ellipse
+/// filling the box; the selection (amber) and any suggested crop (white) are drawn on. Also writes
+/// `visible.json`: how different each after looks (`mean_difference`). Writes `<id>-before.jpg` and
 /// `<id>-after.jpg` into `out` and returns how many cases it rendered. Needs `fixtures/raw`.
 pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
     std::fs::create_dir_all(out)?;
@@ -729,14 +766,36 @@ pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
         raw_dir: cfg.raw_dir.clone(),
         model: cfg.model.clone(),
     };
-    let (results, _) = run(&dry, &[Suite::Describe, Suite::Selection, Suite::Coach])?;
+    let _ = dry;
+    // The run's own answers (its traces.jsonl), so the images always match what was reviewed; the
+    // cache may hold newer answers by now.
+    let run_dir = out
+        .parent()
+        .ok_or_else(|| anyhow::anyhow!("previews go in <run>/img"))?;
+    let traces = std::fs::read_to_string(run_dir.join("traces.jsonl"))?;
+    let results: Vec<(Suite, String, Value)> = traces
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|t| t["status"] == "Scored")
+        .filter_map(|t| {
+            let suite = Suite::parse(t["suite"].as_str()?)?.first().copied()?;
+            (suite != Suite::Collections).then(|| {
+                (
+                    suite,
+                    t["id"].as_str().unwrap_or("").to_string(),
+                    t["answer"].clone(),
+                )
+            })
+        })
+        .collect();
     let mut all: Vec<PhotoCase> = vec![];
     for s in [Suite::Describe, Suite::Selection, Suite::Coach] {
         all.extend(cases::photo_cases(&cfg.cases_dir, s)?);
     }
     let mut n = 0;
-    for r in results.iter().filter(|r| r.status == Status::Scored) {
-        let Some(case) = all.iter().find(|c| c.id == r.id) else {
+    let mut visible: Vec<Value> = vec![];
+    for (suite, id, trace) in &results {
+        let Some(case) = all.iter().find(|c| &c.id == id) else {
             continue;
         };
         let path = cfg.raw_dir.join(&case.photo);
@@ -750,12 +809,13 @@ pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
             model: cfg.model.clone(),
             history: vec![],
             selection: None,
+            preview_aspect: None,
         };
         // The last answer's changes (describe/selection keep a list of turns; the coach one proposal).
-        let last = if r.trace.is_array() {
-            r.trace.as_array().and_then(|a| a.last()).cloned()
+        let last = if trace.is_array() {
+            trace.as_array().and_then(|a| a.last()).cloned()
         } else {
-            Some(r.trace["proposal"].clone())
+            Some(trace["proposal"].clone())
         };
         let changes: Vec<pe_assist::Change> = last
             .as_ref()
@@ -776,8 +836,48 @@ pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
             .unwrap_or_default();
         let before = pe_assist::preview_jpeg(&frame, &req.settings)
             .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
-        let mut after = pe_assist::preview_jpeg(&frame, &pe_assist::apply(&req, &changes))
+        let mut settings = pe_assist::apply(&req, &changes);
+        // A selection's masks, as the app makes them for a plain box: a soft ellipse filling it (the
+        // object outline isn't available here), plus its inverse for the "around it" changes.
+        if let (Some(s), Some(p)) = (&case.selection, last.as_ref()) {
+            let b = s.bounds;
+            let shape = json!({"type": "radial", "cx": (b[0] + b[2]) / 2.0, "cy": (b[1] + b[3]) / 2.0,
+                               "rx": (b[2] - b[0]) / 2.0, "ry": (b[3] - b[1]) / 2.0, "angle": 0.0, "feather": 0.5});
+            let mut masks = vec![];
+            for (field, invert) in [("local", false), ("inverse", true)] {
+                let adjust: serde_json::Map<String, Value> = p[field]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|c| Some((c["key"].as_str()?.to_string(), c["to"].clone())))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if !adjust.is_empty() {
+                    masks.push(json!({"id": format!("eval-{field}"), "name": field, "enabled": true, "amount": 100.0,
+                                      "components": [{"mode": "add", "invert": invert, "shape": shape}], "adjust": adjust}));
+                }
+            }
+            if !masks.is_empty() {
+                let mut v = serde_json::to_value(&settings)?;
+                v["masks"] = Value::Array(masks);
+                settings = serde_json::from_value(v)?;
+            }
+        }
+        let mut after = pe_assist::preview_jpeg(&frame, &settings)
             .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
+        let whole = mean_difference(&before, &after, None)?;
+        let inside = case
+            .selection
+            .as_ref()
+            .map(|s| mean_difference(&before, &after, Some(s.bounds)))
+            .transpose()?;
+        let need = min_visible(case, *suite);
+        let shown = inside.unwrap_or(whole);
+        visible.push(
+            json!({"id": case.id, "whole": whole, "selection": inside, "needs": need,
+                            "tooSubtle": need.is_some_and(|n| shown < n)}),
+        );
         if let Some(s) = &case.selection {
             after = outline(&after, s.bounds)?;
             if let Some(c) = last
@@ -792,7 +892,69 @@ pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
         std::fs::write(out.join(format!("{}-after.jpg", case.id)), after)?;
         n += 1;
     }
+    std::fs::write(
+        out.join("visible.json"),
+        serde_json::to_vec_pretty(&visible)?,
+    )?;
     Ok(n)
+}
+
+/// How visible a case's change should be (mean colour difference, `mean_difference`), by what was asked;
+/// None where no change, or a smaller one, is the right answer. Fitted to the 12 labelled cases of the
+/// first review (FAILURES.md F9): a first guess until more labels validate it.
+pub fn min_visible(case: &PhotoCase, suite: Suite) -> Option<f64> {
+    let t = case.tuple.as_str();
+    if suite == Suite::Coach {
+        return Some(10.0);
+    }
+    if suite == Suite::Selection {
+        // Crops change nothing inside the selection; mask changes are judged inside it (provisional).
+        return if t.starts_with("crop") {
+            None
+        } else {
+            Some(5.0)
+        };
+    }
+    if t.contains("already") || t.contains("impossible") || t.contains("followUp-less") {
+        return None;
+    }
+    Some(if t.contains("small") {
+        2.5
+    } else if t.contains("vague") || t.contains("look") {
+        12.0
+    } else if t.contains("strong") {
+        8.0
+    } else {
+        4.0
+    })
+}
+
+/// How different two previews look: the mean of |ΔR|+|ΔG|+|ΔB| / 3 over the frame (or a box of it),
+/// in 0-255 levels. About 2 is at the edge of noticing side by side; 6+ is plainly visible.
+pub fn mean_difference(a: &[u8], b: &[u8], area: Option<[f32; 4]>) -> anyhow::Result<f64> {
+    let a = image::load_from_memory_with_format(a, image::ImageFormat::Jpeg)?.to_rgb8();
+    let b = image::load_from_memory_with_format(b, image::ImageFormat::Jpeg)?.to_rgb8();
+    anyhow::ensure!(a.dimensions() == b.dimensions(), "previews differ in size");
+    let (w, h) = (a.width() as f32, a.height() as f32);
+    let [l, t, r, bt] = area.unwrap_or([0.0, 0.0, 1.0, 1.0]);
+    let (x0, y0, x1, y1) = (
+        (l * w) as u32,
+        (t * h) as u32,
+        ((r * w) as u32).min(a.width()),
+        ((bt * h) as u32).min(a.height()),
+    );
+    let (mut sum, mut n) = (0f64, 0u64);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let (p, q) = (a.get_pixel(x, y).0, b.get_pixel(x, y).0);
+            sum += (0..3)
+                .map(|i| (p[i] as f64 - q[i] as f64).abs())
+                .sum::<f64>()
+                / 3.0;
+            n += 1;
+        }
+    }
+    Ok(if n == 0 { 0.0 } else { sum / n as f64 })
 }
 
 fn outline_colour(jpeg: &[u8], b: [f32; 4], rgb: [u8; 3]) -> anyhow::Result<Vec<u8>> {

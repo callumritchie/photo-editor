@@ -374,6 +374,33 @@ fn eval(cmd: EvalCmd) -> Result<()> {
                 "rendered {n} before/after pair(s) into {}",
                 run.join("img").display()
             );
+            // The visibility check (provisional thresholds, evals/FAILURES.md F9).
+            let vis: Vec<serde_json::Value> =
+                serde_json::from_slice(&std::fs::read(run.join("img/visible.json"))?)?;
+            let subtle: Vec<String> = vis
+                .iter()
+                .filter(|v| v["tooSubtle"] == true)
+                .map(|v| {
+                    format!(
+                        "{} ({:.1} < {:.1})",
+                        v["id"].as_str().unwrap_or("?"),
+                        v["selection"]
+                            .as_f64()
+                            .unwrap_or(v["whole"].as_f64().unwrap_or(0.0)),
+                        v["needs"].as_f64().unwrap_or(0.0)
+                    )
+                })
+                .collect();
+            let scored = vis.iter().filter(|v| !v["needs"].is_null()).count();
+            eprintln!(
+                "visible enough: {}/{scored}{}",
+                scored - subtle.len(),
+                if subtle.is_empty() {
+                    String::new()
+                } else {
+                    format!("; too subtle: {}", subtle.join(", "))
+                }
+            );
             println!(
                 "python3 {} {}",
                 dir.join("review/server.py").display(),
@@ -613,6 +640,7 @@ fn main() -> Result<()> {
                 model,
                 history: vec![],
                 selection: None,
+                preview_aspect: None,
             };
             let jpeg = pe_assist::preview_jpeg(&frame, &req.settings);
             let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();

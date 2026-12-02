@@ -377,6 +377,121 @@ fn value_matches(want: Option<&Value>, got: &Value) -> bool {
     }
 }
 
+/// Sliders an explanation may name, by the words it would use.
+const NAMED: [(&str, &str); 14] = [
+    ("exposure", "exposure"),
+    ("contrast", "contrast"),
+    ("highlights", "highlights"),
+    ("shadows", "shadows"),
+    ("whites", "whites"),
+    ("blacks", "blacks"),
+    ("texture", "texture"),
+    ("clarity", "clarity"),
+    ("dehaze", "dehaze"),
+    ("vibrance", "vibrance"),
+    ("saturation", "saturation"),
+    ("tint", "tint"),
+    ("vignette", "vignette"),
+    ("grain", "grain"),
+];
+
+/// The explanation describes only changes that were made (in this answer or an earlier turn, globally or
+/// on a mask). Clauses that say a slider was left alone ("left", "kept", "untouched") don't count.
+/// FAILURES.md F5: "dropped the extra contrast" with no contrast change.
+pub fn check_explanation(explanation: &str, changed: &[String]) -> Outcome {
+    let lower = explanation.to_lowercase();
+    for clause in lower.split([';', ',', '.', '—']) {
+        let keeps = [
+            "left ",
+            "kept",
+            "keep",
+            "untouched",
+            "unchanged",
+            "held",
+            "without",
+            "leave",
+            "leaving",
+            "alone",
+            "no ",
+            "not ",
+            "exactly where",
+            "preserv",
+            "protect",
+            // Describing the photo, not a slider ("deep shadows", "already dark").
+            "already",
+            "deep ",
+        ]
+        .iter()
+        .any(|w| clause.contains(w));
+        if keeps {
+            continue;
+        }
+        for (word, key) in NAMED {
+            let named = clause
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == word);
+            // A key counts by name anywhere in its path ("hsl.saturation.3" is saturation).
+            if named && !changed.iter().any(|k| k.split('.').any(|part| part == key)) {
+                return fail(
+                    "explanation matches changes",
+                    format!("names {word}, which didn't change: {explanation:?}"),
+                );
+            }
+        }
+    }
+    ok("explanation matches changes")
+}
+
+/// Follow-ups are about what's in the photo: no skin, faces or people unless it shows people.
+/// FAILURES.md F6: "Keep the skin tones natural" on a painting.
+pub fn check_follow_ups(follow_ups: &[String], people: bool) -> Outcome {
+    if people {
+        return ok("follow-ups fit the photo");
+    }
+    let bad: Vec<&String> = follow_ups
+        .iter()
+        .filter(|f| {
+            // Whole words: "rock face" or a toy's face are not people.
+            let l = f.to_lowercase();
+            l.split(|c: char| !c.is_alphanumeric()).any(|w| {
+                [
+                    "skin",
+                    "portrait",
+                    "person",
+                    "people",
+                    "smile",
+                    "complexion",
+                ]
+                .contains(&w)
+            })
+        })
+        .collect();
+    if bad.is_empty() {
+        ok("follow-ups fit the photo")
+    } else {
+        fail("follow-ups fit the photo", format!("{bad:?}"))
+    }
+}
+
+/// The coach corrects a measured cast in the right direction. FAILURES.md F1: "cool the white balance"
+/// while raising Temperature.
+pub fn check_coach_temperature(stats: &PreviewStats, deltas: &BTreeMap<String, f64>) -> Outcome {
+    let t = d(deltas, "temperature");
+    if stats.warm_lean > 15.0 && t > 0.0 {
+        return fail(
+            "cast corrected the right way",
+            format!("warm lean {:+.1}, temperature {t:+.0}", stats.warm_lean),
+        );
+    }
+    if stats.warm_lean < -15.0 && t < 0.0 {
+        return fail(
+            "cast corrected the right way",
+            format!("cool lean {:+.1}, temperature {t:+.0}", stats.warm_lean),
+        );
+    }
+    ok("cast corrected the right way")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -528,6 +643,79 @@ mod tests {
         assert!(check_coach(&unknown, &st, &["Tone"])
             .iter()
             .any(|o| !o.pass));
+    }
+
+    #[test]
+    fn explanation_names_only_real_changes() {
+        let changed = vec!["vibrance".to_string(), "saturation".to_string()];
+        assert!(
+            !check_explanation(
+                "Halved the vibrance and dropped the extra contrast.",
+                &changed
+            )
+            .pass
+        );
+        assert!(check_explanation("Halved the vibrance; contrast left as it was.", &changed).pass);
+        assert!(
+            check_explanation(
+                "Left contrast exactly where it is at 0; no other sliders needed changing.",
+                &[]
+            )
+            .pass
+        );
+        let local = vec!["temperature".to_string(), "saturation".to_string()];
+        assert!(
+            !check_explanation(
+                "Cooled the reflection and nudged tint to remove orange.",
+                &local
+            )
+            .pass
+        );
+        // Run 4's false alarms.
+        assert!(check_explanation("The photo is already dark and moody, with deep shadows and a muted palette, so I've left every slider alone.", &[]).pass);
+        assert!(
+            check_explanation(
+                "Reduced green and yellow saturation.",
+                &["hsl.saturation.3".into()]
+            )
+            .pass
+        );
+        assert!(
+            check_explanation(
+                "Lifted the shadows while leaving the highlights and white balance alone.",
+                &["shadows".into()]
+            )
+            .pass
+        );
+        assert!(
+            check_follow_ups(
+                &[
+                    "Add clarity to the rock face".into(),
+                    "Sharpen the plush's face".into()
+                ],
+                false
+            )
+            .pass
+        );
+        assert!(
+            check_explanation(
+                "Added grain and a vignette.",
+                &["grain.amount".into(), "vignette.amount".into()]
+            )
+            .pass
+        );
+    }
+
+    #[test]
+    fn follow_ups_and_coach_temperature() {
+        assert!(!check_follow_ups(&["Keep the skin tones natural".into()], false).pass);
+        assert!(check_follow_ups(&["Keep the skin tones natural".into()], true).pass);
+        let warm = PreviewStats {
+            warm_lean: 18.0,
+            ..Default::default()
+        };
+        assert!(!check_coach_temperature(&warm, &deltas(&[("temperature", 538.0)])).pass);
+        assert!(check_coach_temperature(&warm, &deltas(&[("temperature", -300.0)])).pass);
     }
 
     #[test]
