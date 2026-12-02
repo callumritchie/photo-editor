@@ -1,0 +1,63 @@
+{
+  "fingerprint": "5dc98a429909e5c8be9716b27c8bbd5d346832eb3609de9c8a719a3f3ce428fa",
+  "asShot": [
+    5331.3687,
+    -5.879764
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": null,
+    "shadowClipPoint": null,
+    "meanLuma": 110.13789,
+    "warmLean": -24.793882,
+    "greenLean": -2.9363594
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"temperature\",\"value\":5750},{\"key\":\"tint\",\"value\":-2}],\"explanation\":\"Warmed by about 400 K and eased the green tint slightly so the river and trees stay natural.\",\"followUps\":[\"Keep the sky deep blue\",\"Warmer on the hillside only\",\"Lift the shadows on the bank\"],\"notes\":[{\"point\":{\"x\":0.2,\"y\":0.45},\"text\":\"Bare trees and bank pick up a gentler golden tone.\"},{\"point\":{\"x\":0.45,\"y\":0.75},\"text\":\"The river loses a little of its cool grey.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq4ivWWq3LU7q6hEUa2",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3464,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3464,
+          "model": null,
+          "output_tokens": 202,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 202,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

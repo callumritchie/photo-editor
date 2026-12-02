@@ -1,0 +1,69 @@
+{
+  "fingerprint": "9ff0ec9f819332c2946160989a71ab26929734040ba8cca07206dc6415f7d566",
+  "asShot": [
+    8557.479,
+    -15.549018
+  ],
+  "stats": {
+    "highlightClipPct": 0.05833638,
+    "shadowClipPct": 0.00214472,
+    "highlightClipPoint": {
+      "x": 0.6563276,
+      "y": 0.07954872
+    },
+    "shadowClipPoint": {
+      "x": 0.08175223,
+      "y": 0.4714495
+    },
+    "meanLuma": 73.2574,
+    "warmLean": 9.211761,
+    "greenLean": 14.091217
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"vibrance\",\"value\":30},{\"key\":\"saturation\",\"value\":8},{\"key\":\"contrast\",\"value\":10},{\"key\":\"hsl.saturation.5\",\"value\":15}],\"explanation\":\"Raised vibrance and a touch of saturation and contrast so the greens and the blue boat stand out without looking overcooked.\",\"followUps\":[\"Deeper blue boat\",\"Lusher greens\",\"Brighter shadows on the water\"],\"notes\":[{\"point\":{\"x\":0.55,\"y\":0.85},\"text\":\"The blue boat gains richer colour.\"},{\"point\":{\"x\":0.25,\"y\":0.6},\"text\":\"The foliage and water plants look lusher.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq8mpk7RRV55dTvWH2P",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3462,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3462,
+          "model": null,
+          "output_tokens": 228,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 228,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

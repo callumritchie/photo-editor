@@ -1,0 +1,66 @@
+{
+  "fingerprint": "0d150675c532ba4d8acdddd6074550390720a7831a6126d794da0aa1251a8fa3",
+  "asShot": [
+    5136.3706,
+    -12.523066
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0025736638,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.34228516,
+      "y": 0.9612006
+    },
+    "meanLuma": 90.60692,
+    "warmLean": -12.056468,
+    "greenLean": -0.05533714
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"highlights\",\"value\":-55},{\"key\":\"whites\",\"value\":-25},{\"key\":\"exposure\",\"value\":-0.15},{\"key\":\"dehaze\",\"value\":10},{\"key\":\"hsl.luminance.5\",\"value\":-20},{\"key\":\"hsl.saturation.5\",\"value\":15},{\"key\":\"shadows\",\"value\":20}],\"explanation\":\"Pulled back the highlights and whites and darkened the blues to restore cloud detail and sky depth; lifted shadows to compensate.\",\"followUps\":[\"Darker, moodier clouds\",\"Brighten the dune grass\",\"Warmer light on the dunes\"],\"notes\":[{\"point\":{\"x\":0.25,\"y\":0.18},\"text\":\"The bright cumulus gets its detail back here.\"},{\"point\":{\"x\":0.8,\"y\":0.1},\"text\":\"Deeper blue and cloud contrast in the upper sky.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq5Q5iPSVYnxJ3rPwxx",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3470,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3470,
+          "model": null,
+          "output_tokens": 297,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 297,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

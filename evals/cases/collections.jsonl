@@ -5,6 +5,6 @@
 {"id":"k05","text":"everything shot at ISO 3200 or above","expect":{"rules":[{"field":"iso","ops":["ge","gt"],"value":[3200,3199]}]}}
 {"id":"k06","text":"photos of birds","expect":{"rules":[{"field":["keyword","subject"],"ops":["is","contains","startsWith"],"value":"bird"}],"match":["all","any"]}}
 {"id":"k07","text":"raw files I haven't edited yet","expect":{"rules":[{"field":"edited","ops":["is"],"value":false}],"maxRules":2}}
-{"id":"k08","text":"portraits with soft focus","expect":{"rules":[{"field":"softFocus","ops":["is"],"value":true},{"field":"faces","ops":["gt","ge","notEmpty"]}]}}
+{"id":"k08","text":"portraits with soft focus","expect":{"rules":[{"field":"softFocus","ops":["is"],"value":true},{"field":["faces","subject"],"ops":["gt","ge","notEmpty","contains","is"]}]}}
 {"id":"k09","text":"Spain holiday shots that are in my Portfolio","expect":{"rules":[{"field":"keyword","ops":["is","contains"],"value":"spain"},{"field":"collection","ops":["is"]}]}}
 {"id":"k10","text":"photos my mum would like","expect":{"rules":[],"notPossible":true}}

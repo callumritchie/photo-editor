@@ -1,0 +1,69 @@
+{
+  "fingerprint": "4cf19f3f53ce312c1c95563fadff068dc91e192315ef5568d2a341d3c5ce0883",
+  "asShot": [
+    5044.9424,
+    -35.744198
+  ],
+  "stats": {
+    "highlightClipPct": 0.43000254,
+    "shadowClipPct": 0.06257446,
+    "highlightClipPoint": {
+      "x": 0.55714494,
+      "y": 0.9795275
+    },
+    "shadowClipPoint": {
+      "x": 0.9076933,
+      "y": 0.9797919
+    },
+    "meanLuma": 110.48689,
+    "warmLean": 20.336622,
+    "greenLean": 7.916042
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0.4,\"right\":1,\"top\":0.0,\"use\":true},\"explanation\":\"Cropped to a tall square-ish frame on the packet; the full height is kept so the label isn't cut.\",\"followUps\":[\"Keep a little more room on the left\",\"Brighten the blue label\",\"Soften the toys in the background\"],\"inverse\":[],\"local\":[],\"notes\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcqAcnbBdrmwW8Gg4GNo",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2694,
+      "inference_geo": "global",
+      "input_tokens": 3987,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2694,
+          "input_tokens": 3987,
+          "model": null,
+          "output_tokens": 141,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 141,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

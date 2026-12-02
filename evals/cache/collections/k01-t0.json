@@ -1,0 +1,52 @@
+{
+  "fingerprint": "ca7b0740c3819010f1bf69cfbbf80ae4fb5662e67d3e2b4bd1c3418d0e83af4d",
+  "asShot": null,
+  "stats": null,
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"match\":\"all\",\"name\":\"Five-star photos\",\"rules\":[{\"field\":\"rating\",\"op\":\"is\",\"value\":5,\"value2\":null}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcpVEamh4Y67pCCpcDjU",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 966
+      },
+      "cache_creation_input_tokens": 966,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "global",
+      "input_tokens": 813,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 966
+          },
+          "cache_creation_input_tokens": 966,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 813,
+          "model": null,
+          "output_tokens": 48,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 48,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

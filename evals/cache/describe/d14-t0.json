@@ -1,0 +1,66 @@
+{
+  "fingerprint": "86370d8b98789b84b72c11a2348a4ddff717b8b37ce008e8b4518f9b0b3b1559",
+  "asShot": [
+    4974.656,
+    -2.5315406
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.07220557,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.45581475,
+      "y": 0.84858257
+    },
+    "meanLuma": 86.49524,
+    "warmLean": 20.116056,
+    "greenLean": -1.5828193
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"temperature\",\"value\":5500},{\"key\":\"tint\",\"value\":2}],\"explanation\":\"Warmed by about 500 K and nudged the tint slightly magenta to keep the grey concrete from going green.\",\"followUps\":[\"Keep the concrete neutral\",\"Deeper terracotta tones\",\"Make the grass less green\"],\"notes\":[{\"point\":{\"x\":0.5,\"y\":0.45},\"text\":\"The terracotta figures take on a richer, warmer glow.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq7aW5W3URWLFw2Wysi",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3461,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3461,
+          "model": null,
+          "output_tokens": 164,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 164,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

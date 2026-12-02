@@ -1,0 +1,66 @@
+{
+  "fingerprint": "5f43ad10027fdd4b6f1723b38a303e5909fc78fbcc9871ed3b421318d2f604c1",
+  "asShot": [
+    4462.429,
+    -11.8178835
+  ],
+  "stats": {
+    "highlightClipPct": 0.12682445,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": {
+      "x": 0.19625762,
+      "y": 0.043311194
+    },
+    "shadowClipPoint": null,
+    "meanLuma": 111.16881,
+    "warmLean": 0.32723045,
+    "greenLean": 1.3772315
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"contrast\",\"value\":30},{\"key\":\"blacks\",\"value\":-10}],\"explanation\":\"Raised contrast and deepened the blacks slightly; the flat, hazy scene gains depth without clipping.\",\"followUps\":[\"Brighten the grass a little\",\"Add more clarity to the branches\",\"Cut the blue cast in the sky\"],\"notes\":[{\"point\":{\"x\":0.8,\"y\":0.25},\"text\":\"Pine needles gain separation from the hazy background.\"},{\"point\":{\"x\":0.4,\"y\":0.8},\"text\":\"The path and bare earth get more depth.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq7xi4Y7w3X4d8NfLxj",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3462,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3462,
+          "model": null,
+          "output_tokens": 202,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 202,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

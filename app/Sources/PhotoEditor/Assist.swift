@@ -375,6 +375,12 @@ extension DevelopModel {
                                                         history: logged.history, selection: logged.selection, settings: logged.settings,
                                                         model: logged.model, answer: raw, latency: Date().timeIntervalSince(t0))
                 ClaudeSpend.record(dollars: p.costUsd)
+                // An empty answer to a follow-up ("keep the skin natural" when nothing more is needed) keeps the
+                // suggestions showing: the reply goes in the thread (evals/FAILURES.md, F2).
+                if followUp && p.isEmpty, assist.phase == .result, let current = assist.proposal, !current.isEmpty {
+                    assist.turns.append(AssistTurn(prompt: prompt, explanation: p.explanation, changes: current.changes, selection: selection?.label))
+                    return
+                }
                 // A follow-up answer is the whole proposal again (from the photo's settings), so it replaces
                 // the last one; ticks you turned off stay off only for values that didn't change.
                 let previous = Dictionary((assist.proposal?.changes ?? []).map { ($0.key, $0.to) }, uniquingKeysWith: { $1 })

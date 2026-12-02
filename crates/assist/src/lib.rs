@@ -327,7 +327,9 @@ fn schema_for(allowed: &[ParamSpec], selection: bool) -> Value {
 const SELECTION_RULES: &str = "The photographer selected part of the photo (outlined in amber in the preview) \
 and the request is about it. Sliders in the table change the whole photo; for the selection use local (a new mask \
 on it) and for everything else use inverse (a mask on the rest). Prefer local and inverse to the global sliders \
-for this request, and leave global sliders alone unless the request is about the whole photo. To reframe, set \
+for this request, and leave global sliders alone unless the request is about the whole photo. Requests to \
+centre it, put it in the middle, give it more or less room, or reframe around it are crops, even without the \
+word \"crop\". To reframe, set \
 crop.use to true and give the new crop as fractions of the preview from its top-left; keep the preview's shape \
 (a crop with equal width and height fractions) unless another aspect is asked for. Otherwise crop.use is false.";
 
@@ -399,6 +401,9 @@ Rules:\n\
 - Change only what the request needs, and prefer small, natural moves a careful photographer would make. \
 Leave other sliders alone.\n\
 - Temperature and tint switch white balance to custom; when you change one, think about the other.\n\
+- Temperature is the editor's white balance setting, not the colour of the light: a higher value makes the photo \
+warmer (more orange), a lower value cooler (bluer). To remove an orange or yellow cast, lower it; to remove a \
+blue cast, raise it. Tint: higher is more magenta, lower more green.\n\
 - Look at the preview: if the request is already satisfied, return no changes.\n\
 - If the request isn't something these sliders can do (removing objects, replacing the sky, changing \
 the content), return no changes and say why in the explanation.\n\
@@ -411,15 +416,23 @@ the app has those.\n\
 point: x and y as fractions of the image from its top-left corner, 0 to 1. Return none when the change is even \
 across the photo.\n\
 - In a conversation, every answer is the complete proposal measured from the current values in the slider table, \
-not a change on top of your previous answer: repeat earlier changes you still want.";
+not a change on top of your previous answer: repeat earlier changes you still want. If a follow-up needs \
+nothing new (\"keep the skin natural\" when the earlier change already does), repeat the previous changes \
+unchanged rather than returning none; return none only when asked to undo everything.";
 
 fn slider_table(allowed: &[ParamSpec], req: &Request) -> String {
     let mut s = String::from("key | label | section | min | max | default | current\n");
     for p in allowed {
         let cur = current(req, &p.key).unwrap_or(p.default);
+        // Spell out the white-balance directions where Claude reads the numbers (FAILURES.md, F1).
+        let label = match p.key.as_str() {
+            "temperature" => format!("{} (higher = warmer)", p.label),
+            "tint" => format!("{} (higher = more magenta)", p.label),
+            _ => p.label.clone(),
+        };
         s += &format!(
             "{} | {} | {} | {} | {} | {} | {}\n",
-            p.key, p.label, p.section, p.min, p.max, p.default, cur
+            p.key, label, p.section, p.min, p.max, p.default, cur
         );
     }
     s
@@ -584,11 +597,25 @@ pub fn check_crop(req: &Request, left: f32, top: f32, right: f32, bottom: f32) -
         }
     }
     let (mut w, mut h) = (r.width().max(0.2), r.height().max(0.2));
+    // Big enough to hold the selection with a little room (evals: FAILURES.md, F4).
+    let need = req.selection.as_ref().map_or(0.2, |s| {
+        (s.bounds.width().max(s.bounds.height()) * 1.05).clamp(0.2, 1.0)
+    });
     if !names_shape {
-        let side = w.max(h).min(1.0);
+        // The preview's shape from the crop's shorter side (Claude often trims only two edges), grown to
+        // hold the selection.
+        let side = w.min(h).max(need).min(1.0);
         (w, h) = (side, side);
     }
-    // Centred where asked, then moved (not shrunk) back inside the photo.
+    if centre {
+        // Asked to centre: shrink until it fits centred, as long as it still holds the selection.
+        let room = 2.0 * cx.min(1.0 - cx).min(cy).min(1.0 - cy);
+        if room >= need && w.max(h) > room {
+            let k = room / w.max(h);
+            (w, h) = (w * k, h * k);
+        }
+    }
+    // Then moved (not shrunk) back inside the photo.
     let l = (cx - w / 2.0).clamp(0.0, 1.0 - w);
     let t = (cy - h / 2.0).clamp(0.0, 1.0 - h);
     (w < 0.98 || h < 0.98).then_some(Rect {
@@ -797,6 +824,7 @@ Rules:
 - Tie each observation to the panel section whose sliders address it, and give its evidence: highlightClipping or shadowClipping when clipping is the point, otherwise none.
 - Give each observation a point: where on the photo it is, as x and y fractions of the image from its top-left corner (0 to 1). Use -1, -1 when it is about the whole photo.
 - Suggest absolute slider values inside their ranges; change only what your observations call for, with the restraint of a careful photographer.
+- Temperature is the editor's white balance setting, not the colour of the light: a higher value makes the photo warmer (more orange), a lower value cooler. A warm lean or orange cast is corrected by lowering it.
 - If nothing stands out, return no observations and no changes.";
 
 /// Request body for the coach (no network).
@@ -817,8 +845,13 @@ pub fn coach_body(req: &Request, jpeg: Option<&[u8]>) -> Value {
         );
     }
     content.push(json!({"type": "text", "text": format!(
-        "Statistics of this preview: highlights clipped {:.1}% of pixels, shadows clipped {:.1}%, mean luma {:.0}/255, warm lean {:+.1}, green lean {:+.1}.\n\nSliders (current values are this photo's):\n{}\nWhat would improve this photo?",
-        stats.highlight_clip_pct, stats.shadow_clip_pct, stats.mean_luma, stats.warm_lean, stats.green_lean,
+        "Statistics of this preview: highlights clipped {:.1}% of pixels, shadows clipped {:.1}%, mean luma {:.0}/255, warm lean {:+.1} ({}), green lean {:+.1}.\n\nSliders (current values are this photo's):\n{}\nWhat would improve this photo?",
+        stats.highlight_clip_pct, stats.shadow_clip_pct, stats.mean_luma, stats.warm_lean,
+        // The direction next to the number: Claude read "warm" and raised Temperature (FAILURES.md, F1).
+        if stats.warm_lean > 15.0 { "an orange cast: lower Temperature to correct it" }
+        else if stats.warm_lean < -15.0 { "a blue cast: raise Temperature to correct it" }
+        else { "neutral" },
+        stats.green_lean,
         slider_table(&allowed, req))}));
     let keys: Vec<&str> = allowed.iter().map(|p| p.key.as_str()).collect();
     let schema = json!({
@@ -1303,9 +1336,36 @@ mod tests {
     fn crops_keep_the_shape_and_centre_on_the_selection() {
         let r = selected("centre the crop on this");
         let c = check_crop(&r, 0.0, 0.1, 0.6, 0.6).unwrap();
+        // The shorter side (0.5), grown to hold the 0.5-tall selection with 5% room.
         assert!(
-            (c.width() - 0.6).abs() < 1e-5 && (c.height() - 0.6).abs() < 1e-5,
-            "equal fractions keep the shape"
+            (c.width() - 0.525).abs() < 1e-5 && (c.height() - 0.525).abs() < 1e-5,
+            "equal fractions keep the shape: {c:?}"
+        );
+        // Only the sides trimmed (eval s10): still a crop, not squared up to the whole frame.
+        let sides = check_crop(&r, 0.2, 0.0, 0.8, 1.0).unwrap();
+        assert!((sides.width() - 0.6).abs() < 1e-5, "{sides:?}");
+        // Too big to centre (eval s02): shrunk until it fits centred, still holding the selection.
+        let big = Request {
+            selection: Some(Selection {
+                bounds: Rect {
+                    left: 0.43,
+                    top: 0.32,
+                    right: 0.83,
+                    bottom: 0.95,
+                },
+                label: String::new(),
+            }),
+            ..r.clone()
+        };
+        let b = check_crop(&big, 0.05, 0.05, 1.0, 1.0).unwrap();
+        let (bx, by) = b.centre();
+        assert!(
+            (bx - 0.63).abs() < 1e-4 && (by - 0.635).abs() < 1e-4,
+            "centred: {b:?}"
+        );
+        assert!(
+            b.top <= 0.32 && b.bottom >= 0.95,
+            "holds the selection: {b:?}"
         );
         let (cx, cy) = c.centre();
         assert!(
@@ -1335,11 +1395,17 @@ mod tests {
         };
         let c3 = check_crop(&wide, 0.1, 0.2, 0.9, 0.65).unwrap();
         assert!((c3.height() - 0.45).abs() < 1e-5, "a named shape is kept");
+        // Not asked to centre, the whole photo is no crop; asked to centre, it becomes a centred one.
+        let around = Request {
+            prompt: "more room around this".into(),
+            ..r.clone()
+        };
         assert_eq!(
-            check_crop(&r, 0.0, 0.0, 1.0, 1.0),
+            check_crop(&around, 0.0, 0.0, 1.0, 1.0),
             None,
             "the whole photo is no crop"
         );
+        assert!(check_crop(&r, 0.0, 0.0, 1.0, 1.0).is_some());
     }
 
     #[test]
@@ -1437,7 +1503,7 @@ mod tests {
         let text = b["messages"][0]["content"][1]["text"].as_str().unwrap();
         assert!(text.ends_with("Request: warmer"));
         assert!(
-            text.contains("temperature | Temperature | White Balance | 2000 | 25000 | 5500 | 5200")
+            text.contains("temperature | Temperature (higher = warmer) | White Balance | 2000 | 25000 | 5500 | 5200")
         );
     }
 

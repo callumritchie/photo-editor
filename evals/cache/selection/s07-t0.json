@@ -1,0 +1,69 @@
+{
+  "fingerprint": "a31f71a8062b229c86566ef3a0d0f19ebf6b31d8f66f0d0f05a5944910f74d9d",
+  "asShot": [
+    8557.479,
+    -15.549018
+  ],
+  "stats": {
+    "highlightClipPct": 0.21861845,
+    "shadowClipPct": 0.00214472,
+    "highlightClipPoint": {
+      "x": 0.5705339,
+      "y": 0.99839497
+    },
+    "shadowClipPoint": {
+      "x": 0.08175223,
+      "y": 0.4714495
+    },
+    "meanLuma": 73.50298,
+    "warmLean": 10.551225,
+    "greenLean": 13.952982
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0,\"right\":1,\"top\":0,\"use\":false},\"explanation\":\"Lifted the exposure and shadows on the canoe only, with a touch of whites so the blue stays clean.\",\"followUps\":[\"Make the blue richer\",\"Darken the water around it\",\"Add texture to the planks\"],\"inverse\":[],\"local\":[{\"key\":\"exposure\",\"value\":0.6},{\"key\":\"shadows\",\"value\":25},{\"key\":\"whites\",\"value\":10}],\"notes\":[{\"point\":{\"x\":0.52,\"y\":0.85},\"text\":\"Planks and hull open up here.\"},{\"point\":{\"x\":0.42,\"y\":0.88},\"text\":\"Left hull side gets lighter.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcqBCQfQcfRk8XRr5KNX",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2694,
+      "inference_geo": "global",
+      "input_tokens": 3986,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2694,
+          "input_tokens": 3986,
+          "model": null,
+          "output_tokens": 242,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 242,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

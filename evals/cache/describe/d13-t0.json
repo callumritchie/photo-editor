@@ -1,0 +1,63 @@
+{
+  "fingerprint": "5008bc11b5c2523126f43f2c3fd7c1c2cab945e03660efaf749f1076b1ea242f",
+  "asShot": [
+    5331.3687,
+    -5.879764
+  ],
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0,
+    "highlightClipPoint": null,
+    "shadowClipPoint": null,
+    "meanLuma": 110.13789,
+    "warmLean": -24.793882,
+    "greenLean": -2.9363594
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"saturation\",\"value\":-100},{\"key\":\"contrast\",\"value\":25},{\"key\":\"exposure\",\"value\":-0.3},{\"key\":\"highlights\",\"value\":-30},{\"key\":\"shadows\",\"value\":-15},{\"key\":\"blacks\",\"value\":-20},{\"key\":\"clarity\",\"value\":20},{\"key\":\"dehaze\",\"value\":10},{\"key\":\"hsl.luminance.5\",\"value\":-45},{\"key\":\"hsl.luminance.4\",\"value\":-30},{\"key\":\"vignette.amount\",\"value\":-25}],\"explanation\":\"Removed colour, darkened the sky via blue luminance, and added contrast, clarity and a vignette for a brooding mood.\",\"followUps\":[\"Add some film grain\",\"Make the sky darker\",\"Brighten the clouds\"],\"notes\":[{\"point\":{\"x\":0.6,\"y\":0.1},\"text\":\"Darkened blue sky gives the clouds more drama.\"},{\"point\":{\"x\":0.2,\"y\":0.3},\"text\":\"Clarity brings out the rock face texture.\"},{\"point\":{\"x\":0.4,\"y\":0.75},\"text\":\"Water turns to a moody mid-grey.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcq7Hi3bVnRvjgpTXzmm",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2074,
+      "inference_geo": "global",
+      "input_tokens": 3463,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2074,
+          "input_tokens": 3463,
+          "model": null,
+          "output_tokens": 381,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 381,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}
