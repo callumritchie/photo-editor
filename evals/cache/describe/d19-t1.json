@@ -24,12 +24,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"changes\":[{\"key\":\"warmth\",\"value\":-30}],\"explanation\":\"Kept the clear cooling from Warmth; there are no people in this photo, so no skin tones to protect.\",\"followUps\":[\"Brighten the shadows on the wall\",\"Keep the worktop marble warm\",\"Add crispness to the chrome\"],\"notes\":[{\"point\":{\"x\":0.55,\"y\":0.85},\"text\":\"Worktop loses some of its orange cast here.\"},{\"point\":{\"x\":0.4,\"y\":0.3},\"text\":\"Wall turns a cleaner, cooler white.\"}]}",
+        "text": "{\"changes\":[{\"key\":\"warmth\",\"value\":-30}],\"explanation\":\"Kept the clear cooling from Warmth; there are no people in this photo, so no skin tones are affected.\",\"followUps\":[\"Deeper shadows on the worktop\",\"Keep the marble warm\",\"Brighter chrome highlights\"],\"notes\":[{\"point\":{\"x\":0.5,\"y\":0.85},\"text\":\"The worktop loses most of its orange cast here.\"},{\"point\":{\"x\":0.4,\"y\":0.4},\"text\":\"The wall turns from cream to a cooler neutral.\"}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011Chcsvh9UaEUvKhVmrbaUP",
+    "id": "msg_011ChctZBx6ZkBYAWko1vLWx",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -39,27 +39,27 @@
     "usage": {
       "cache_creation": {
         "ephemeral_1h_input_tokens": 0,
-        "ephemeral_5m_input_tokens": 3461
+        "ephemeral_5m_input_tokens": 0
       },
-      "cache_creation_input_tokens": 3461,
-      "cache_read_input_tokens": 2273,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 5734,
       "inference_geo": "global",
       "input_tokens": 165,
       "iterations": [
         {
           "cache_creation": {
             "ephemeral_1h_input_tokens": 0,
-            "ephemeral_5m_input_tokens": 3461
+            "ephemeral_5m_input_tokens": 0
           },
-          "cache_creation_input_tokens": 3461,
-          "cache_read_input_tokens": 2273,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 5734,
           "input_tokens": 165,
           "model": null,
-          "output_tokens": 192,
+          "output_tokens": 190,
           "type": "message"
         }
       ],
-      "output_tokens": 192,
+      "output_tokens": 190,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

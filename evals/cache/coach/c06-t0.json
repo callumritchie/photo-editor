@@ -18,12 +18,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":0.45},{\"key\":\"shadows\",\"value\":30},{\"key\":\"contrast\",\"value\":12},{\"key\":\"warmth\",\"value\":-8}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Tone\",\"text\":\"The mural is dull and dark, with mean luma only 68/255 and no clipping at either end.\"},{\"evidence\":\"none\",\"point\":{\"x\":0.5,\"y\":0.85},\"section\":\"Tone\",\"text\":\"The dark red-brown background is murky and swallows detail, so lifting the shadows would help.\"},{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"White Balance\",\"text\":\"A slight orange lean of +18 warms the blues and greens, so cool it a touch.\"}]}",
+        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":0.45},{\"key\":\"shadows\",\"value\":25},{\"key\":\"contrast\",\"value\":12},{\"key\":\"warmth\",\"value\":-8}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Tone\",\"text\":\"The painting is dark overall, with mean luma 68/255 and no clipping at either end.\"},{\"evidence\":\"none\",\"point\":{\"x\":0.5,\"y\":0.85},\"section\":\"Tone\",\"text\":\"The deep red-brown background at the bottom is heavy and loses detail; lift the shadows.\"},{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"White Balance\",\"text\":\"A warm lean of +18 gives the blues and greens a slightly muddy orange cast.\"}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011Chct1BFGvydMt1uagbNaY",
+    "id": "msg_011ChctZbm4mWWP6Y7RrpyDk",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
