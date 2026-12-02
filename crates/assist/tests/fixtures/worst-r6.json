@@ -1,0 +1,108 @@
+{
+  "changes": [
+    {
+      "key": "temperature",
+      "label": "Temperature",
+      "section": "White Balance",
+      "from": 4974.656,
+      "to": 5620
+    },
+    {
+      "key": "tint",
+      "label": "Tint",
+      "section": "White Balance",
+      "from": -2.53,
+      "to": 9
+    },
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "section": "Tone",
+      "from": 0.6,
+      "to": 0.85
+    },
+    {
+      "key": "contrast",
+      "label": "Contrast",
+      "section": "Tone",
+      "from": 25,
+      "to": -12
+    },
+    {
+      "key": "highlights",
+      "label": "Highlights",
+      "section": "Tone",
+      "from": 0,
+      "to": -100
+    },
+    {
+      "key": "shadows",
+      "label": "Shadows",
+      "section": "Tone",
+      "from": 0,
+      "to": 100
+    },
+    {
+      "key": "whites",
+      "label": "Whites",
+      "section": "Tone",
+      "from": 0,
+      "to": -55
+    },
+    {
+      "key": "blacks",
+      "label": "Blacks",
+      "section": "Tone",
+      "from": 0,
+      "to": 30
+    },
+    {
+      "key": "texture",
+      "label": "Texture",
+      "section": "Presence",
+      "from": 0,
+      "to": 22
+    },
+    {
+      "key": "vibrance",
+      "label": "Vibrance",
+      "section": "Presence",
+      "from": 30,
+      "to": -8
+    }
+  ],
+  "explanation": "Warmed the white balance by about 650 K and nudged tint towards magenta to counter the green cast from the grass outside the rail, lifted the shadows and blacks so the clay under the rail opens up, and pulled highlights and whites down hard so the wet floor tiles stop glaring.",
+  "model": "claude-opus-5-5",
+  "costUsd": 0.1234,
+  "followUps": [
+    "Keep the floor tiles neutral but the clay warm",
+    "Bring the greens in the background down a lot",
+    "Undo"
+  ],
+  "notes": [
+    {
+      "text": "The wet floor tiles in the bottom-right corner lose their glare and pick up texture where they were clipping before.",
+      "point": {
+        "x": 0.97,
+        "y": 0.95
+      }
+    },
+    {
+      "text": "The rail's reflection darkens.",
+      "point": {
+        "x": 0.98,
+        "y": 0.97
+      }
+    },
+    {
+      "text": "The far corner of the step warms slightly; the grass outside stays green.",
+      "point": {
+        "x": 0.96,
+        "y": 0.99
+      }
+    }
+  ],
+  "local": [],
+  "inverse": [],
+  "crop": null
+}

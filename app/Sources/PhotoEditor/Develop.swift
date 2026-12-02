@@ -8,7 +8,10 @@ final class DevelopModel: ObservableObject {
     let core: Core
     private let onCommitted: (Int64) -> Void
 
-    @Published var settings = DevelopSettings()
+    @Published var settings = DevelopSettings() {
+        // Showing the original is a look, not a mode: any edit goes back to the photo you're editing.
+        didSet { if compare == .original, settings != oldValue { compare = .off } }
+    }
     @Published private(set) var state: DevelopState?
     @Published private(set) var image: NSImage?
     @Published private(set) var loading = true
@@ -56,7 +59,7 @@ final class DevelopModel: ObservableObject {
         guard zoomed, let preview else { return }
         if zoomRendering { zoomPending = true; return }
         zoomRendering = true
-        let s = settings
+        let s = compare == .original ? DevelopSettings() : settings
         let vp = viewport
         let centre = zoomCenter
         Task {
@@ -95,7 +98,12 @@ final class DevelopModel: ObservableObject {
     /// Pointer position over the shown image, in fractions of it (nil when outside).
     var hoverPoint: CGPoint? { get { onPhoto.hoverPoint } set { onPhoto.hoverPoint = newValue } }
     var wbHover: (temperature: Double, tint: Double)? { get { onPhoto.wbHover } set { onPhoto.wbHover = newValue } }
-    var analysis: DisplayAnalysis? { get { onPhoto.analysis } set { onPhoto.analysis = newValue } }
+    var analysis: DisplayAnalysis? {
+        get { onPhoto.analysis }
+        set { onPhoto.analysis = newValue; analysisChips = Self.analysisPromptChips(newValue) }
+    }
+    /// Assist's starting chips from the display analysis (see `analysisPromptChips`).
+    private(set) var analysisChips: [String] = []
     var targetDrag: TargetDrag?
     var analysisTask: Task<Void, Never>?
     var hoverSampleTask: Task<Void, Never>?
@@ -108,9 +116,33 @@ final class DevelopModel: ObservableObject {
     /// Settings shown instead of the photo's own while hovering a preset.
     private var presetPreview: DevelopSettings?
     /// Describe-an-edit request and suggestions (Assist.swift).
-    @Published var assist = AssistState()
+    @Published var assist = AssistState() {
+        didSet {
+            if (assist.phase == .result) != (oldValue.phase == .result) { syncAssistCompare(showing: assist.phase == .result) }
+            if assist.phase == .result && oldValue.phase != .result { selectionLive.popoverOpen = false }
+            if assist.generation != oldValue.generation { markerLive.open = nil; markerLive.hovered = nil; markerLive.visible = true }
+        }
+    }
     /// The photo previewed with the accepted suggestions while they are showing.
     var assistPreview: DevelopSettings? { didSet { requestRender() } }
+
+    // Compare (Compare.swift).
+    @Published var compare: CompareMode = .off {
+        didSet { if compare != oldValue { requestRender(); if zoomed { requestZoomRender() } } }
+    }
+    let compareLive = CompareState()
+    /// Markers on the photo for Assist answers (AssistMarkers.swift).
+    let markerLive = MarkerState()
+    /// Part of the photo selected to ask about (AssistSelection.swift).
+    @Published var selection: AssistSelection? { didSet { selectionVersion &+= 1 } }
+    /// Bumped on every selection change, so the selection overlay can skip slider ticks.
+    private(set) var selectionVersion = 0
+    let selectionLive = SelectionLive()
+    /// Left of the divider in Split; rendered only when its settings change.
+    @Published private(set) var beforeImage: NSImage?
+    private var beforeRendered: DevelopSettings?
+    /// The compare mode to return to when suggestions are applied or discarded.
+    var compareBeforeAssist: CompareMode?
     /// The preset applied by the latest history step made here (marked in the list); cleared by any other edit.
     @Published private(set) var appliedPreset: Int64?
     /// A just-applied preset is not previewed again until the pointer leaves its row: a preview on top of
@@ -225,16 +257,21 @@ final class DevelopModel: ObservableObject {
         guard let preview else { return }
         if rendering { pending = true; return }
         rendering = true
-        var s = assistPreview ?? presetPreview ?? settings
+        var s = compare == .original ? DevelopSettings() : (assistPreview ?? presetPreview ?? settings)
         if cropping { s.crop = .full }
         let overlayIndex = (maskEditing && showOverlay) ? selectedMask : nil
+        // The before image renders only when its own settings change (not on every slider tick).
+        let before: DevelopSettings? = compare == .split && !cropping && !maskEditing ? beforeSettings : nil
+        let renderBefore = before.map { $0 != beforeRendered || beforeImage == nil } ?? false
         Task {
             let t0 = Date()
-            let (img, overlay) = await Task.detached(priority: .userInitiated) {
-                (preview.render(s), overlayIndex.flatMap { preview.maskOverlay(s, index: $0) })
+            let (img, overlay, beforeImg) = await Task.detached(priority: .userInitiated) {
+                (preview.render(s), overlayIndex.flatMap { preview.maskOverlay(s, index: $0) },
+                 renderBefore ? before.flatMap { preview.render($0) } : nil)
             }.value
             lastRenderMs = Int(Date().timeIntervalSince(t0) * 1000)
             if let img { image = img; if !zoomed { requestAnalysis() } }
+            if let beforeImg { beforeImage = beforeImg; beforeRendered = before }
             maskOverlay = overlay
             if zoomed { requestZoomRender() }
             rendering = false
@@ -386,7 +423,10 @@ struct DevelopPanel: View {
             }
             LiveHistogram(live: model.onPhoto, image: model.image, exif: exif, clipping: $model.showClipping)
             if !model.cropping { onPhotoBar.padding(.bottom, 4) }
+            // The sliders scroll and give way last-in-line, so nothing above them (or Apply below) is pushed
+            // past the window; the Assist area keeps within its own share (AskField).
             sectionsScroll.environment(\.sliderProposals, model.sliderProposals)
+                .layoutPriority(-1)
             if model.assist.phase == .result { AssistBar(model: model) }
         }
         // Suggestions open the sections they touch (instantly: sections never animate open).
@@ -402,6 +442,12 @@ struct DevelopPanel: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if !model.cropping {
+                        AlsoChangesList(extras: model.assist.phase == .result ? model.extraSuggestions : [], off: model.assist.off) { [weak model] in
+                            model?.toggleSuggestion($0)
+                        }
+                        .equatable()
+                    }
                     header
                     if model.cropping { cropTool } else { sections }
                 }
@@ -968,6 +1014,7 @@ struct DevelopPanel: View {
                      isModified: modified, onReset: onReset, accessory: accessory, content: content)
             .environment(\.sectionNotes, model.sectionNotes[title] ?? [])
             .environment(\.showEvidence, { model.showClipping.toggle() })
+            .environment(\.markerLive, model.markerLive)
     }
 
     /// Band rows a targeted drag will move, tinted by their share (no motion: it follows the pointer).

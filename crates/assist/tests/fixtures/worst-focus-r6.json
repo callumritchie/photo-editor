@@ -1,0 +1,104 @@
+{
+  "changes": [
+    {
+      "key": "temperature",
+      "label": "Temperature",
+      "section": "White Balance",
+      "from": 4974.656,
+      "to": 5300
+    }
+  ],
+  "explanation": "Made the small area the focus.",
+  "model": "claude-opus-5-5",
+  "costUsd": 0.031,
+  "followUps": [],
+  "notes": [
+    {
+      "text": "Here.",
+      "point": {
+        "x": 0.99,
+        "y": 0.02
+      }
+    }
+  ],
+  "local": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": 1.25
+    },
+    {
+      "key": "contrast",
+      "label": "Contrast",
+      "to": 35
+    },
+    {
+      "key": "highlights",
+      "label": "Highlights",
+      "to": -60
+    },
+    {
+      "key": "shadows",
+      "label": "Shadows",
+      "to": 45
+    },
+    {
+      "key": "whites",
+      "label": "Whites",
+      "to": 20
+    },
+    {
+      "key": "blacks",
+      "label": "Blacks",
+      "to": -15
+    },
+    {
+      "key": "texture",
+      "label": "Texture",
+      "to": 30
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "to": 40
+    },
+    {
+      "key": "dehaze",
+      "label": "Dehaze",
+      "to": 12
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": 25
+    }
+  ],
+  "inverse": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": -1.5
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": -60
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "to": -30
+    },
+    {
+      "key": "temperature",
+      "label": "Temperature",
+      "to": -20
+    }
+  ],
+  "crop": {
+    "left": 0.62,
+    "top": 0.0,
+    "right": 1.0,
+    "bottom": 0.38
+  }
+}

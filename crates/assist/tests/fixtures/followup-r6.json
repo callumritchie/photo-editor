@@ -1,0 +1,47 @@
+{
+  "changes": [
+    {
+      "key": "temperature",
+      "label": "Temperature",
+      "section": "White Balance",
+      "from": 4974.656,
+      "to": 5150.0
+    },
+    {
+      "key": "tint",
+      "label": "Tint",
+      "section": "White Balance",
+      "from": -2.53,
+      "to": 2.0
+    },
+    {
+      "key": "highlights",
+      "label": "Highlights",
+      "section": "Tone",
+      "from": 0.0,
+      "to": -35.0
+    },
+    {
+      "key": "shadows",
+      "label": "Shadows",
+      "section": "Tone",
+      "from": 0.0,
+      "to": 30.0
+    },
+    {
+      "key": "whites",
+      "label": "Whites",
+      "section": "Tone",
+      "from": 0.0,
+      "to": -10.0
+    }
+  ],
+  "explanation": "Kept the shadows lifted but pulled the warmth back to 5150 K so the floor tiles read grey again.",
+  "model": "claude-opus-5-5",
+  "costUsd": 0.006,
+  "followUps": [
+    "A touch brighter",
+    "More texture in the clay",
+    "Cooler wall"
+  ]
+}

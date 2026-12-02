@@ -448,6 +448,7 @@ func labelColor(_ l: String) -> Color {
 
 struct LoupeView: View {
     @EnvironmentObject var state: AppState
+    @State private var height: CGFloat = 800
 
     var body: some View {
         if let model = state.developSession() {
@@ -459,6 +460,7 @@ struct LoupeView: View {
                     .padding(.trailing, FX.S.inspectorWidth + inset * 2)
                     .padding(.bottom, FX.S.dockHeight + inset * 2)
                 DevelopPanel(model: model)
+                    .environment(\.inspectorHeight, height - FX.S.panelInset * 2)
                     .frame(width: FX.S.inspectorWidth)
                     .fxPanel()
                     .padding(inset)
@@ -469,6 +471,9 @@ struct LoupeView: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
             }
             .id(model.item.id)
+            .background(GeometryReader { g in
+                Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { _, h in height = h }
+            })
         }
     }
 }
@@ -495,17 +500,51 @@ struct LoupeImage: View {
                                 MaskCanvas(model: model)
                             }
                             if !model.maskEditing && !model.cropping && model.image != nil {
-                                // Click to zoom to 1:1 at that point.
+                                // Drag a box to ask Assist about part of the photo (⌥ keeps the box as drawn);
+                                // a click narrows a selection, or zooms to 1:1 at that point.
                                 GeometryReader { g in
+                                    let frac = { (p: CGPoint) in CGPoint(x: p.x / g.size.width, y: p.y / g.size.height) }
                                     Color.clear.contentShape(Rectangle())
-                                        .onTapGesture { p in
-                                            model.setZoom(true, at: CGPoint(x: p.x / g.size.width, y: p.y / g.size.height))
-                                        }
+                                        .gesture(DragGesture(minimumDistance: 0)
+                                            .onChanged { v in
+                                                if hypot(v.translation.width, v.translation.height) > 4 {
+                                                    model.selectionDragChanged(start: frac(v.startLocation), current: frac(v.location))
+                                                }
+                                            }
+                                            .onEnded { v in
+                                                let flags = NSEvent.modifierFlags
+                                                if hypot(v.translation.width, v.translation.height) <= 4 {
+                                                    if !model.selectionClick(at: frac(v.location), add: flags.contains(.shift), subtract: flags.contains(.option)) {
+                                                        model.setZoom(true, at: frac(v.location))
+                                                    }
+                                                } else {
+                                                    model.selectionDragEnded(start: frac(v.startLocation), end: frac(v.location), plain: flags.contains(.option))
+                                                }
+                                            })
                                 }
                             }
                             if !model.maskEditing && !model.cropping, let shown = model.image {
                                 // On-photo tools; with no tool it only tracks hover and lets clicks through.
                                 OnPhotoOverlay(model: model, image: shown)
+                            }
+                            if model.compare == .split && !model.maskEditing && !model.cropping, let before = model.beforeImage {
+                                let labels = model.compareLabels
+                                CompareSplitOverlay(live: model.compareLive, before: before,
+                                                    beforeLabel: labels.before, afterLabel: labels.after)
+                                    .equatable()
+                            }
+                            if model.compare != .original && !model.maskEditing && !model.cropping && model.image != nil {
+                                if !DevFlags.perfOff.contains("selection") {
+                                    AssistSelectionOverlay(model: model, version: model.selectionVersion, isResult: model.assist.phase == .result,
+                                                           thinking: model.assist.phase == .thinking,
+                                                           crop: model.assist.phase == .result && !model.assist.off.contains("crop") ? model.assist.proposal?.crop : nil,
+                                                           live: model.selectionLive)
+                                        .equatable()
+                                }
+                                if !DevFlags.perfOff.contains("markers") { AssistMarkersOverlay(markers: model.assistMarkers, live: model.markerLive, compare: model.compareLive,
+                                                     clippingOn: model.showClipping, avoid: model.selection?.viewBox,
+                                                     bottomBand: model.compare == .split ? 30 : 0) { [weak model] in model?.showClipping.toggle() }
+                                    .equatable() }
                             }
                             if model.cropping && model.image != nil {
                                 CropOverlay(
@@ -516,6 +555,7 @@ struct LoupeImage: View {
                                     onCommit: { model.commit(label: "Crop") })
                             }
                         }
+                        .overlay(alignment: .top) { if model.compare == .original { OriginalPill() } }
                         .padding(16).padding(.bottom, 36)
                 } else {
                     ProgressView()
@@ -528,6 +568,7 @@ struct LoupeImage: View {
                 Spacer(minLength: 8)
                 if currentRating > 0 { RatingView(rating: currentRating) }
                 if model.zoomed { Text("1:1").font(FX.T.micro).foregroundStyle(FX.C.accent) }
+                if model.image != nil && !model.cropping && !model.maskEditing && !DevFlags.perfOff.contains("compare") { CompareControl(model: model) }
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
                         .font(FX.T.value).foregroundStyle(FX.C.textTertiary)
@@ -545,6 +586,10 @@ struct LoupeImage: View {
         .focusEffectDisabled()
         .onAppear { focused = true }
         .onKeyPress(.escape) {
+            // Assist peels one layer at a time: the open note, the popover, then the selection.
+            if model.markerLive.open != nil { model.markerLive.open = nil; return .handled }
+            if model.selectionLive.popoverOpen { model.selectionLive.popoverOpen = false; return .handled }
+            if model.selection != nil && model.assist.phase != .result { model.clearSelection(); return .handled }
             if model.tool != .none { model.setTool(model.tool) }  // puts the tool away
             else if model.zoomed { model.setZoom(false) }
             else if model.cropping { model.cropping = false }
@@ -562,6 +607,25 @@ struct LoupeImage: View {
         .onKeyPress("t") { toolKey { model.setTool(.targeted) } }
         .onKeyPress("j") { toolKey { model.showClipping.toggle() } }
         .onKeyPress("z") { model.setZoom(!model.zoomed); return .handled }
+        // Compare: \ shows the original, Y splits before and after.
+        .onKeyPress("\\") { toolKey { model.toggleOriginal() } }
+        .onKeyPress("y") { toolKey { model.toggleSplit() } }
+        // [ and ] narrow or widen the selection (Whole · Part · Detail).
+        .onKeyPress("[") {
+            guard let sel = model.selection, !sel.plain else { return .ignored }
+            model.setSelectionLevel(sel.level + 1); return .handled
+        }
+        .onKeyPress("]") {
+            guard let sel = model.selection, !sel.plain else { return .ignored }
+            model.setSelectionLevel(sel.level - 1); return .handled
+        }
+        // M shows or hides Assist's markers on the photo (only while there are some).
+        .onKeyPress("m") {
+            guard !model.assistMarkers.isEmpty else { return .ignored }
+            model.markerLive.visible.toggle()
+            if !model.markerLive.visible { model.markerLive.open = nil }
+            return .handled
+        }
         .onKeyPress(.leftArrow) { state.move(by: -1); return .handled }
         .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
         .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
@@ -587,6 +651,8 @@ struct LoupeImage: View {
                 fallback = await Task.detached { Core.quickImage(path: path, orientation: o, longEdge: 2560) }.value ?? fallback
             }
             await model.load()
+            model.applyCompareEnvIfRequested()
+            model.applySelectionEnvIfRequested()
             model.perfDragIfRequested()
             model.loadAssistFixtureIfRequested()
             if ProcessInfo.processInfo.environment["PE_START_STYLE"] != nil { model.autoMyStyle() }
