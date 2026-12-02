@@ -899,21 +899,15 @@ pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
     Ok(n)
 }
 
-/// How visible a case's change should be (mean colour difference, `mean_difference`), by what was asked;
-/// None where no change, or a smaller one, is the right answer. Fitted to the 12 labelled cases of the
-/// first review (FAILURES.md F9): a first guess until more labels validate it.
+/// How visible a describe answer's change should be (mean colour difference, `mean_difference`), by what
+/// was asked; None where no change, or a smaller one, is the right answer, and for the coach and selections.
+/// Fitted to the review labels (FAILURES.md F9). The second review showed the pixel measure doesn't track
+/// what you see for coach and selection edits (the coach on c03 at 3.9 looked fine, c04 at 6.7 too subtle;
+/// a selection at 7 still looked too subtle), so those are reported, not judged.
 pub fn min_visible(case: &PhotoCase, suite: Suite) -> Option<f64> {
     let t = case.tuple.as_str();
-    if suite == Suite::Coach {
-        return Some(10.0);
-    }
-    if suite == Suite::Selection {
-        // Crops change nothing inside the selection; mask changes are judged inside it (provisional).
-        return if t.starts_with("crop") {
-            None
-        } else {
-            Some(5.0)
-        };
+    if suite != Suite::Describe {
+        return None;
     }
     if t.contains("already") || t.contains("impossible") || t.contains("followUp-less") {
         return None;
