@@ -1,0 +1,67 @@
+{
+  "fingerprint": "c94368007afcc599ff69e1208ea1c9fac3ae0280ade3c1c34546fef9ba5a4942",
+  "asShot": [
+    5136.3706,
+    -12.523066
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0025736638,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.34228516,
+      "y": 0.9612006
+    },
+    "meanLuma": 90.60692,
+    "warmLean": -12.056468,
+    "greenLean": -0.05533714
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"exposure\",\"value\":0.5},{\"key\":\"shadows\",\"value\":35},{\"key\":\"highlights\",\"value\":-15}],\"explanation\":\"Raised exposure and opened the shadows to brighten the dunes; pulled the highlights so the clouds keep their detail.\",\"followUps\":[\"Warmer light on the grass\",\"Deeper blue in the sky\",\"Crisper dune grass texture\"],\"notes\":[{\"point\":{\"x\":0.3,\"y\":0.85},\"text\":\"Foreground grass and shaded dunes are visibly lighter.\"},{\"point\":{\"x\":0.25,\"y\":0.2},\"text\":\"Cloud highlights are held back so they don't blow out.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcsuaEyuQzsRtHLYTVdM",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2273,
+      "inference_geo": "global",
+      "input_tokens": 3465,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2273,
+          "input_tokens": 3465,
+          "model": null,
+          "output_tokens": 230,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 230,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

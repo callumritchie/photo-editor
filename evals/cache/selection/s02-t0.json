@@ -1,0 +1,70 @@
+{
+  "fingerprint": "6a7262491454850f8d9dd826cf16f71ae6b05a2cd5ea3ed9aafb252cdaa49616",
+  "asShot": [
+    4974.656,
+    -2.5315406
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.29697222,
+    "shadowClipPct": 0.070489794,
+    "highlightClipPoint": {
+      "x": 0.6864089,
+      "y": 0.94872844
+    },
+    "shadowClipPoint": {
+      "x": 0.45581475,
+      "y": 0.84858257
+    },
+    "meanLuma": 86.81585,
+    "warmLean": 21.43062,
+    "greenLean": -1.6265162
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0.2,\"right\":1,\"top\":0.2,\"use\":true},\"explanation\":\"Reframed the crop so the selected terracotta animals sit in the middle of the frame, keeping the photo's shape.\",\"followUps\":[\"Deeper terracotta tones\",\"Calm the grey wall\",\"Bring out clay texture\"],\"inverse\":[],\"local\":[],\"notes\":[{\"point\":{\"x\":0.63,\"y\":0.64},\"text\":\"The selected animals now sit at the centre of the frame.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcswXECvDxhdF7o3ULBq",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2893,
+      "inference_geo": "global",
+      "input_tokens": 3992,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2893,
+          "input_tokens": 3992,
+          "model": null,
+          "output_tokens": 185,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 185,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

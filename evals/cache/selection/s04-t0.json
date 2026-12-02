@@ -1,0 +1,70 @@
+{
+  "fingerprint": "35f029e7b34a1e6ad657ca1c571a75e826652ce8840bb8f5849f2bb9705aedf0",
+  "asShot": [
+    5044.9424,
+    -35.744198
+  ],
+  "aspect": 1.5014663,
+  "stats": {
+    "highlightClipPct": 0.43000254,
+    "shadowClipPct": 0.06257446,
+    "highlightClipPoint": {
+      "x": 0.55714494,
+      "y": 0.9795275
+    },
+    "shadowClipPoint": {
+      "x": 0.9076933,
+      "y": 0.9797919
+    },
+    "meanLuma": 110.48689,
+    "warmLean": 20.336622,
+    "greenLean": 7.916042
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0.4,\"right\":1,\"top\":0.1,\"use\":true},\"explanation\":\"Cropped to a square around the packet, keeping it on the right with the plush toys' edge as context.\",\"followUps\":[\"Brighten the packet's blue\",\"Soften the background toys\",\"Sharpen the lettering\"],\"inverse\":[],\"local\":[],\"notes\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011Chcsx1pfEM1a8etGLT6sz",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2893,
+      "inference_geo": "global",
+      "input_tokens": 3991,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2893,
+          "input_tokens": 3991,
+          "model": null,
+          "output_tokens": 137,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 137,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

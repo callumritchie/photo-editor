@@ -1,0 +1,67 @@
+{
+  "fingerprint": "173a1c450cff5617d9d6deb73550e71b3f2b48830b226bdf1c41bee894fb3408",
+  "asShot": [
+    5044.9424,
+    -35.744198
+  ],
+  "aspect": 1.5014663,
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.063147224,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.9080432,
+      "y": 0.97984034
+    },
+    "meanLuma": 109.79681,
+    "warmLean": 18.17825,
+    "greenLean": 8.126418
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"blacks\",\"value\":40},{\"key\":\"contrast\",\"value\":-20},{\"key\":\"saturation\",\"value\":-18},{\"key\":\"parametric.shadows\",\"value\":30},{\"key\":\"grading.shadows.hue\",\"value\":200},{\"key\":\"grading.shadows.saturation\",\"value\":20},{\"key\":\"grading.highlights.hue\",\"value\":45},{\"key\":\"grading.highlights.saturation\",\"value\":18},{\"key\":\"grain.amount\",\"value\":30},{\"key\":\"grain.size\",\"value\":30}],\"explanation\":\"Lifted the blacks and shadows, softened contrast and colour, added split toning and grain for a faded film feel.\",\"followUps\":[\"Deeper blue on the packet\",\"Keep the logo red punchy\",\"Cleaner white background\"],\"notes\":[{\"point\":{\"x\":0.75,\"y\":0.75},\"text\":\"Black side of the packet turns a milky, lifted grey.\"},{\"point\":{\"x\":0.15,\"y\":0.5},\"text\":\"Toys lose some punch and gain a soft film cast.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcssdhHgUhWDS4eLKfjS",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2273,
+      "inference_geo": "global",
+      "input_tokens": 3469,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2273,
+          "input_tokens": 3469,
+          "model": null,
+          "output_tokens": 346,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 346,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

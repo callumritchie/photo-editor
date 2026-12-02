@@ -1,0 +1,70 @@
+{
+  "fingerprint": "f018f7f9eaf2ead8f47f32756cdb522fc4403d6903e8ae2c6ad886f658e17c2c",
+  "asShot": [
+    3744.8198,
+    -11.481323
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.0062911785,
+    "shadowClipPct": 0.09865712,
+    "highlightClipPoint": {
+      "x": 0.98077947,
+      "y": 0.42399842
+    },
+    "shadowClipPoint": {
+      "x": 0.5642628,
+      "y": 0.31261805
+    },
+    "meanLuma": 87.92797,
+    "warmLean": 52.779163,
+    "greenLean": 0.4158825
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"warmth\",\"value\":-30},{\"key\":\"exposure\",\"value\":0.5},{\"key\":\"shadows\",\"value\":30},{\"key\":\"contrast\",\"value\":10}],\"observations\":[{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"White Balance\",\"text\":\"A strong orange cast (warm lean +52.8) tints the walls and worktop; cool it down.\"},{\"evidence\":\"none\",\"point\":{\"x\":-1,\"y\":-1},\"section\":\"Tone\",\"text\":\"The scene is dark, with a mean luma of 88/255; lift exposure and open the shadows.\"},{\"evidence\":\"none\",\"point\":{\"x\":0.55,\"y\":0.3},\"section\":\"Tone\",\"text\":\"Contrast is flat on the chrome dryer, so a little more punch would help it stand out.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChctZNV745C3pcmQxCnBk",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1787,
+      "inference_geo": "global",
+      "input_tokens": 3325,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 1787,
+          "input_tokens": 3325,
+          "model": null,
+          "output_tokens": 274,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 274,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

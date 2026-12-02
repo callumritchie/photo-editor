@@ -3,3 +3,5 @@
 /out/
 *.part
 .DS_Store
+/evals/runs/
+/evals/local/

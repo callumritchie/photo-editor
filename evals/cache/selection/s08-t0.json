@@ -1,0 +1,70 @@
+{
+  "fingerprint": "7f65f210f820325486791d9f994dba371b722ec77c2933b15c3e47759b34ee0a",
+  "asShot": [
+    3744.8198,
+    -11.481323
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.23792093,
+    "shadowClipPct": 0.09622644,
+    "highlightClipPoint": {
+      "x": 0.95158607,
+      "y": 0.5818082
+    },
+    "shadowClipPoint": {
+      "x": 0.5642234,
+      "y": 0.3129336
+    },
+    "meanLuma": 88.2423,
+    "warmLean": 53.640762,
+    "greenLean": 0.35437867
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0,\"right\":1,\"top\":0,\"use\":false},\"explanation\":\"Cooled the selected mirror reflection and eased its saturation to reduce the orange; the rest is untouched.\",\"followUps\":[\"Cool the marble counter slightly\",\"Brighten the wall a touch\",\"Add clarity to the hairdryer\"],\"inverse\":[],\"local\":[{\"key\":\"temperature\",\"value\":-35},{\"key\":\"saturation\",\"value\":-20}],\"notes\":[{\"point\":{\"x\":0.85,\"y\":0.55},\"text\":\"The warm counter reflection loses its orange cast.\"},{\"point\":{\"x\":0.88,\"y\":0.2},\"text\":\"Wall in the mirror looks more neutral.\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcsxtTS9mK75ysP8YfZN",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2893,
+      "inference_geo": "global",
+      "input_tokens": 3989,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2893,
+          "input_tokens": 3989,
+          "model": null,
+          "output_tokens": 252,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 252,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

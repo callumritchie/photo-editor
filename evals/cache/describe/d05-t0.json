@@ -1,0 +1,67 @@
+{
+  "fingerprint": "c93554d9090fd081ce59ce1c9cd720190776764f4e9d27529ec69cd049c8fbdc",
+  "asShot": [
+    5136.3706,
+    -12.523066
+  ],
+  "aspect": 1.4992679,
+  "stats": {
+    "highlightClipPct": 0.0,
+    "shadowClipPct": 0.0025736638,
+    "highlightClipPoint": null,
+    "shadowClipPoint": {
+      "x": 0.34228516,
+      "y": 0.9612006
+    },
+    "meanLuma": 90.60692,
+    "warmLean": -12.056468,
+    "greenLean": -0.05533714
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[{\"key\":\"highlights\",\"value\":-60},{\"key\":\"whites\",\"value\":-30},{\"key\":\"dehaze\",\"value\":12},{\"key\":\"hsl.luminance.5\",\"value\":-25},{\"key\":\"hsl.saturation.5\",\"value\":20}],\"explanation\":\"Pulled back highlights and whites to recover cloud detail, and deepened the blues so the sky regains depth.\",\"followUps\":[\"Brighten the dune grass\",\"Lift the shadows in the foreground\",\"Add warmth to the grass\"],\"notes\":[{\"point\":{\"x\":0.25,\"y\":0.17},\"text\":\"Bright cloud regains shape and detail\"},{\"point\":{\"x\":0.7,\"y\":0.06},\"text\":\"Blue sky deepens\"}]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcsrohWcTc3n92BfL7VA",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2273,
+      "inference_geo": "global",
+      "input_tokens": 3474,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2273,
+          "input_tokens": 3474,
+          "model": null,
+          "output_tokens": 249,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 249,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

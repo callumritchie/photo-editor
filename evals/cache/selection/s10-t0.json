@@ -1,0 +1,70 @@
+{
+  "fingerprint": "3967ad12af2f0b7738849e84bddb5e59a3ba9a634eb6247dcc5dd422acd97d79",
+  "asShot": [
+    4708.937,
+    -47.824738
+  ],
+  "aspect": 1.5014663,
+  "stats": {
+    "highlightClipPct": 0.19244868,
+    "shadowClipPct": 0.20003779,
+    "highlightClipPoint": {
+      "x": 0.57978904,
+      "y": 0.7290345
+    },
+    "shadowClipPoint": {
+      "x": 0.4389431,
+      "y": 0.58307314
+    },
+    "meanLuma": 64.092125,
+    "warmLean": 11.296403,
+    "greenLean": 11.379761
+  },
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0.2,\"right\":0.8,\"top\":0,\"use\":true},\"explanation\":\"Reframed so the log and colour checker sit centred in the frame; no sliders were changed.\",\"followUps\":[\"Neutralise the green tint\",\"Deepen the greens a little\",\"Add texture to the bark\"],\"inverse\":[],\"local\":[],\"notes\":[]}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "id": "msg_011ChcsyXXcjoJDnxnb1WRaH",
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2893,
+      "inference_geo": "global",
+      "input_tokens": 3994,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2893,
+          "input_tokens": 3994,
+          "model": null,
+          "output_tokens": 135,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 135,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}
