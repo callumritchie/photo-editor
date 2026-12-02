@@ -1,5 +1,5 @@
 //! Photo catalog: a folder `Name.pecat/` holding `catalog.sqlite` (records), `thumbs.sqlite` (grid
-//! thumbnails) and `previews.sqlite` (cached loupe previews; safe to delete).
+//! thumbnails) and `previews.sqlite` (cached full-size previews; safe to delete).
 
 pub mod analysis;
 pub mod develop;
@@ -85,7 +85,7 @@ pub struct ImageRow {
     pub exposure_time: Option<f64>,
     pub f_number: Option<f64>,
     pub focal_length: Option<f64>,
-    /// Virtual copy: its name ("Copy 1"); `None` for an original.
+    /// Version: its name ("Copy 1"); `None` for an original.
     pub copy_name: Option<String>,
     pub master_id: Option<i64>,
     pub stack_id: Option<i64>,
@@ -123,7 +123,7 @@ pub enum Sort {
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Query {
-    /// Photos in this collection (smart collections are evaluated).
+    /// Photos in this collection (auto collections are evaluated).
     pub collection_id: Option<i64>,
     /// Photos with this keyword or one below it.
     pub keyword_id: Option<i64>,

@@ -151,7 +151,7 @@ struct ModeSwitcher: View {
     var body: some View {
         HStack(spacing: 0) {
             segment("Library", .grid, shortcut: "G")
-            segment("Develop", .loupe, shortcut: "D").disabled(!canDevelop)
+            segment("Develop", .single, shortcut: "D").disabled(!canDevelop)
         }
         .padding(3)
         .background(Capsule().fill(FX.C.glassControl))
@@ -259,7 +259,7 @@ struct RatingView: View {
     }
 }
 
-/// Small dark chip on a photo (stack count, virtual copy, edited, missing).
+/// Small dark chip on a photo (stack count, version, edited, missing).
 struct PhotoBadge<Content: View>: View {
     var tint: Color = FX.C.textPrimary
     @ViewBuilder var content: Content

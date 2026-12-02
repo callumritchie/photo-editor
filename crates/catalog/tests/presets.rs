@@ -1,4 +1,4 @@
-//! Presets: editing, our file format, XMP import, amount, applying to many photos and at
+//! Presets: editing, our file format, XMP develop preset import, amount, applying to many photos and at
 //! import.
 use std::path::Path;
 
@@ -274,7 +274,7 @@ fn xmp_develop_presets_map_onto_our_settings() {
         Group::Exposure,
         Group::Contrast,
         Group::Shadows,
-        Group::Presence,
+        Group::Definition,
         Group::Color,
         Group::ColorMixer,
         Group::ColorGrading,

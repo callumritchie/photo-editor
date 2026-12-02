@@ -1083,7 +1083,7 @@ pub fn place_clipping(observations: &mut [Observation], st: &PreviewStats) {
     }
 }
 
-// ---- natural-language smart collections -------------------------------------------------------------
+// ---- natural-language auto collections -------------------------------------------------------------
 
 /// What the library holds, so rules use real names.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1098,7 +1098,7 @@ pub struct Vocabulary {
     pub subjects: Vec<String>,
 }
 
-/// Claude's rules for a smart collection: unchecked JSON (the catalog validates it) and a name.
+/// Claude's rules for a auto collection: unchecked JSON (the catalog validates it) and a name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RulesAnswer {
@@ -1125,7 +1125,7 @@ aperture | number (f-number) | is lt le gt ge between empty notEmpty | \n\
 shutterSpeed | number (seconds) | is lt le gt ge between empty notEmpty | \n\
 captureDate | date YYYY-MM-DD | is lt gt between inLast | inLast takes a number of days\n\
 edited | boolean | is | true when develop settings differ from the defaults\n\
-virtualCopy | boolean | is | \n\
+version | boolean | is | true for an extra version of a photo (not the original)\n\
 collection | number (collection id) | is isNot | \n\
 faces | number | is lt le gt ge between | from photo analysis\n\
 eyesClosed | boolean | is | from photo analysis\n\
@@ -1142,7 +1142,7 @@ names (keywords, cameras, lenses, collections) when the description refers to th
 today. Match \"all\" unless the description says \"or\". Give a short, natural collection name in British \
 English. If the description can't be expressed with these fields, return no rules and name it \"Not possible\".";
 
-/// Request body for a smart collection described in words (no network).
+/// Request body for a auto collection described in words (no network).
 pub fn rules_body(text: &str, vocab: &Vocabulary, today: &str, model: &str) -> Value {
     let field_names = [
         "rating",
@@ -1161,7 +1161,7 @@ pub fn rules_body(text: &str, vocab: &Vocabulary, today: &str, model: &str) -> V
         "shutterSpeed",
         "captureDate",
         "edited",
-        "virtualCopy",
+        "version",
         "collection",
         "faces",
         "eyesClosed",
@@ -1269,7 +1269,7 @@ pub fn parse_rules(model_requested: &str, resp: &Value) -> Result<RulesAnswer, A
     })
 }
 
-/// Ask for smart-collection rules. Blocking.
+/// Ask for auto-collection rules. Blocking.
 pub fn describe_collection(
     key: &str,
     text: &str,

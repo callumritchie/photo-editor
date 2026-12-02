@@ -26,7 +26,7 @@ bool pe_catalog_set_label(PeCatalog *h, const int64_t *ids, size_t count, const 
 /* Grid thumbnail JPEG; never blocks on a render (stale/placeholder returned, render queued). */
 uint8_t *pe_catalog_thumbnail(PeCatalog *h, int64_t id, size_t *out_len);
 
-/* Background renders: cached 2048 px loupe previews and edited thumbnails. */
+/* Background renders: cached 2048 px full-size previews and edited thumbnails. */
 typedef void (*PeRenderedFn)(void *ctx, int64_t image_id, bool thumbnail_changed);
 uint8_t *pe_catalog_preview(PeCatalog *h, int64_t id, bool queue_if_stale, size_t *out_len, bool *out_fresh);
 void pe_catalog_request_renders(PeCatalog *h, const int64_t *ids, size_t count, bool urgent);
@@ -67,7 +67,7 @@ char *pe_assist_describe_json(const char *key, const char *request_json, const u
 /* Edit coach: same request (prompt ignored); returns {"observations":[{"text","section","evidence"}],"proposal":{...}}
    or {"error","kind"}. Blocking. */
 char *pe_assist_coach_json(const char *key, const char *request_json, const uint8_t *jpeg, size_t jpeg_len);
-/* Smart collection from a description: returns {"name","rules","count","model","costUsd"} (rules already validated
+/* Auto collection from a description: returns {"name","rules","count","model","costUsd"} (rules already validated
    by the catalog) or {"error","kind"}. Blocking. */
 char *pe_assist_rules_json(PeCatalog *h, const char *key, const char *text, const char *model);
 /* Settings JSON with accepted changes applied (temperature/tint make white balance custom). */

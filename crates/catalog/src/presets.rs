@@ -1,9 +1,9 @@
-//! Editing presets, our preset file format, and importing XMP presets.
+//! Editing presets, our preset file format, and importing XMP develop presets.
 //!
 //! **`.pepreset`** (our own, exact): JSON `{"format": "photo-editor-preset", "version": 1, "name",
 //! "folder"?, "groups", "settings"}` where `settings` holds only the included groups' keys.
 //!
-//! **`.xmp` presets** (best effort): the `crs:` values of the XMP description are mapped
+//! **XMP develop presets** (best effort): the `crs:` values of the XMP description are mapped
 //! onto our settings by this project's own table ([`map_xmp`]). Our controls are implemented
 //! differently, so the result looks similar rather than identical; values with no counterpart are
 //! reported back.
@@ -194,7 +194,7 @@ impl Catalog {
         Ok(serde_json::to_string_pretty(&v).expect("json") + "\n")
     }
 
-    /// Import a preset file (ours or an XMP); `file_name` names it when the file does not.
+    /// Import a preset file (ours or an XMP develop preset); `file_name` names it when the file does not.
     /// A name already in use gets a number.
     pub fn import_preset(&mut self, text: &str, file_name: &str) -> Result<ImportedPreset> {
         let fallback = std::path::Path::new(file_name)
@@ -279,7 +279,7 @@ pub fn parse_ours(text: &str) -> Result<(Option<String>, Vec<Group>, Settings)> 
     Ok((name, groups, settings.clamped()))
 }
 
-// --- XMP presets ---------------------------------------------------------------------
+// --- XMP develop presets -------------------------------------------------------------------------
 
 /// The `crs:` values of an XMP preset.
 #[derive(Debug, Clone, Default)]
@@ -541,7 +541,7 @@ fn friendly(key: &str) -> String {
     } else if starts("GrainSize") {
         "Grain size"
     } else if starts("Retouch") || starts("Spot") {
-        "Spot removal"
+        "Spot healing"
     } else if starts("Mask")
         || starts("Gradient")
         || starts("CircularGradient")
@@ -550,7 +550,7 @@ fn friendly(key: &str) -> String {
     {
         "Local adjustments"
     } else if key == "ToneCurve" || key.ends_with("2010") || key.ends_with("2012Legacy") {
-        "Settings from an older process version"
+        "Settings from older editor versions"
     } else if starts("Auto") {
         "Auto settings"
     } else {
@@ -622,9 +622,9 @@ pub fn map_xmp(x: &XmpPreset) -> XmpMapping {
         ("Shadows2012", Group::Shadows, &mut s.shadows),
         ("Whites2012", Group::Whites, &mut s.whites),
         ("Blacks2012", Group::Blacks, &mut s.blacks),
-        ("Texture", Group::Presence, &mut s.texture),
-        ("Clarity2012", Group::Presence, &mut s.clarity),
-        ("Dehaze", Group::Presence, &mut s.dehaze),
+        ("Texture", Group::Definition, &mut s.texture),
+        ("Clarity2012", Group::Definition, &mut s.clarity),
+        ("Dehaze", Group::Definition, &mut s.dehaze),
         ("Vibrance", Group::Color, &mut s.vibrance),
         ("Saturation", Group::Color, &mut s.saturation),
     ] {

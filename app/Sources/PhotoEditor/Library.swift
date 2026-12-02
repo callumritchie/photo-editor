@@ -15,8 +15,8 @@ struct CollectionsSection: View {
                 Spacer()
                 Menu {
                     Button("New Collection…") { state.collectionSheet = .create(kind: "collection", parentId: nil) }
-                    Button("New Smart Collection…") { state.collectionSheet = .create(kind: "smart", parentId: nil) }
-                    Button("New Collection Set…") { state.collectionSheet = .create(kind: "set", parentId: nil) }
+                    Button("New Auto Collection…") { state.collectionSheet = .create(kind: "smart", parentId: nil) }
+                    Button("New Collection Group…") { state.collectionSheet = .create(kind: "set", parentId: nil) }
                 } label: { Image(systemName: "plus") }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
@@ -59,7 +59,7 @@ struct CollectionsSection: View {
     @ViewBuilder private func menu(_ c: CollectionItem) -> some View {
         if c.kind == "set" {
             Button("New Collection Inside…") { state.collectionSheet = .create(kind: "collection", parentId: c.id) }
-            Button("New Smart Collection Inside…") { state.collectionSheet = .create(kind: "smart", parentId: c.id) }
+            Button("New Auto Collection Inside…") { state.collectionSheet = .create(kind: "smart", parentId: c.id) }
             Button("New Set Inside…") { state.collectionSheet = .create(kind: "set", parentId: c.id) }
             Divider()
         }
@@ -336,7 +336,7 @@ struct CollectionSheetView: View {
 
     private var title: String {
         switch sheet {
-        case .create(let k, _): return k == "smart" ? "New Smart Collection" : k == "set" ? "New Collection Set" : "New Collection"
+        case .create(let k, _): return k == "smart" ? "New Auto Collection" : k == "set" ? "New Collection Group" : "New Collection"
         case .edit(let c): return "Rules for “\(c.name)”"
         case .rename: return "Rename"
         }
@@ -467,7 +467,7 @@ struct PhotoContextMenu: View {
             ForEach(state.presets.filter { $0.folder.isEmpty }) { p in Button(p.name) { state.applyPreset(p.id, to: ids) } }
         }
         Divider()
-        Button("Create Virtual Copy") { state.createVirtualCopies(ids) }
+        Button("New Version") { state.createVersions(ids) }
         Divider()
         if ids.count > 1 { Button("Group into Stack") { state.stack(ids) } }
         if item.stackId != nil {
@@ -487,7 +487,7 @@ struct ThumbBadges: View {
     var body: some View {
         HStack(spacing: 4) {
             if item.masterId != nil {
-                PhotoBadge { Image(systemName: "doc.on.doc") }.help(item.copyName ?? "Virtual copy")
+                PhotoBadge { Image(systemName: "doc.on.doc") }.help(item.copyName ?? "Version")
             }
             if item.stackId != nil && item.stackPosition == 0 {
                 Button { state.toggleStack(item) } label: {

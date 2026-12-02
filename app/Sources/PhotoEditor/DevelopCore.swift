@@ -270,7 +270,7 @@ extension Core {
         let unmapped: [String]
     }
 
-    /// Import `.pepreset` or `.xmp` text.
+    /// Import `.pepreset` or XMP develop preset text.
     func importPreset(text: String, fileName: String) throws -> ImportedPreset {
         try decodeOwned(pe_catalog_import_preset(handlePointer, text, fileName))
     }

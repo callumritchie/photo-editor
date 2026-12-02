@@ -93,7 +93,7 @@ struct PhotoEditorApp: App {
                 Button("Import Photos…") { state.showImport = true }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Build Previews") { state.buildPreviews() }
-                    .help("Render loupe previews for the selected photos (or all shown) in the background")
+                    .help("Render full-size previews for the selected photos (or all shown) in the background")
                 Button("Export…") { state.showExport = true }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(state.exportTargets.isEmpty)
@@ -116,7 +116,7 @@ struct PhotoEditorApp: App {
                     .disabled(state.copiedSettings == nil)
                 Divider()
                 // ⌘K asks Assist in Develop (where the Ask field is) and opens keywords in Library.
-                if state.mode == .loupe {
+                if state.mode == .single {
                     Button("Describe an Edit…") { state.askFocusRequest += 1 }
                         .keyboardShortcut("k", modifiers: .command)
                     Button("Keywords…") { state.showKeywords.toggle() }
@@ -124,7 +124,7 @@ struct PhotoEditorApp: App {
                     Button("Keywords…") { state.showKeywords.toggle() }
                         .keyboardShortcut("k", modifiers: .command)
                 }
-                Button("Create Virtual Copy") { state.createVirtualCopies(state.exportTargets) }
+                Button("New Version") { state.createVersions(state.exportTargets) }
                     .keyboardShortcut("'", modifiers: .command)
                     .disabled(state.exportTargets.isEmpty)
                 Button("Group into Stack") { state.stack(state.exportTargets) }
@@ -134,7 +134,7 @@ struct PhotoEditorApp: App {
                     .keyboardShortcut("g", modifiers: [.command, .shift])
                     .disabled(state.exportTargets.isEmpty)
                 Divider()
-                Button("Survey") { state.enterSurvey() }
+                Button("Lineup") { state.enterLineup() }
                     .help("Compare 2-8 photos side by side (N)")
                     .disabled(state.images.count < 2)
                 Button("Match Exposure and Colour…") { state.showMatch = true }
@@ -164,10 +164,10 @@ struct ContentView: View {
             SidebarView()
         } detail: {
             Group {
-                if state.mode == .loupe, state.focusedItem != nil {
-                    LoupeView()
-                } else if state.mode == .survey, state.surveyIds.count >= 2 {
-                    SurveyView()
+                if state.mode == .single, state.focusedItem != nil {
+                    SingleView()
+                } else if state.mode == .lineup, state.lineupIds.count >= 2 {
+                    LineupView()
                 } else {
                     GridView()
                 }
@@ -177,7 +177,7 @@ struct ContentView: View {
                 ToolbarItem(placement: .navigation) { titleBlock }
                 ToolbarItem(placement: .principal) {
                     ModeSwitcher(mode: Binding(get: { state.mode },
-                                               set: { $0 == .loupe ? state.enterDevelop() : (state.mode = .grid) }),
+                                               set: { $0 == .single ? state.enterDevelop() : (state.mode = .grid) }),
                                  canDevelop: !state.images.isEmpty)
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -228,7 +228,7 @@ struct ContentView: View {
             }
             Button("Cancel", role: .cancel) { state.confirmRemove = nil }
         } message: {
-            Text("\(state.confirmRemove?.count ?? 0) photo(s) will be removed from the library with their edits. The files on disk are not touched. Removing an original also removes its virtual copies.")
+            Text("\(state.confirmRemove?.count ?? 0) photo(s) will be removed from the library with their edits. The files on disk are not touched. Removing an original also removes its versions.")
         }
         .sheet(isPresented: $state.showImport) { ImportSheet() }
         .sheet(isPresented: $state.showExport) { ExportSheet() }
@@ -242,9 +242,9 @@ struct ContentView: View {
 
     /// Where am I: the photo in Develop, the source in Library (count in its own slot).
     @ViewBuilder private var titleBlock: some View {
-        if state.mode == .survey {
-            WindowTitle(name: "Survey", source: state.sourceTitle, count: "\(state.surveyIds.count) photos")
-        } else if state.mode == .loupe, let item = state.focusedItem {
+        if state.mode == .lineup {
+            WindowTitle(name: "Lineup", source: state.sourceTitle, count: "\(state.lineupIds.count) photos")
+        } else if state.mode == .single, let item = state.focusedItem {
             let i = (state.images.firstIndex { $0.id == item.id } ?? 0) + 1
             WindowTitle(name: item.displayName, source: state.sourceTitle, count: "\(i) of \(state.images.count.formatted())")
         } else {
@@ -310,7 +310,7 @@ struct GridView: View {
                     ForEach(state.images) { item in
                         ThumbCell(item: item, selected: state.selection.contains(item.id))
                             .id(item.id)
-                            .onTapGesture(count: 2) { state.select(item.id); state.mode = .loupe }
+                            .onTapGesture(count: 2) { state.select(item.id); state.mode = .single }
                             .onTapGesture {
                                 let mods = NSEvent.modifierFlags
                                 state.select(item.id, extend: mods.contains(.shift), toggle: mods.contains(.command))
@@ -343,8 +343,8 @@ struct GridView: View {
             .onKeyPress(.rightArrow) { state.move(by: 1); return .handled }
             .onKeyPress(.upArrow) { state.move(by: -columns); return .handled }
             .onKeyPress(.downArrow) { state.move(by: columns); return .handled }
-            .onKeyPress(.return) { if state.focused != nil { state.mode = .loupe }; return .handled }
-            .onKeyPress(.space) { if state.focused != nil { state.mode = .loupe }; return .handled }
+            .onKeyPress(.return) { if state.focused != nil { state.mode = .single }; return .handled }
+            .onKeyPress(.space) { if state.focused != nil { state.mode = .single }; return .handled }
             .onKeyPress { press in state.handleKey(press.characters) ? .handled : .ignored }
             .onChange(of: state.focused) { _, id in
                 // No animation: focus moves by arrow keys, and keyboard actions never animate.
@@ -444,9 +444,9 @@ func labelColor(_ l: String) -> Color {
     }
 }
 
-// MARK: - Loupe
+// MARK: - Single photo
 
-struct LoupeView: View {
+struct SingleView: View {
     @EnvironmentObject var state: AppState
     @State private var height: CGFloat = 800
 
@@ -456,7 +456,7 @@ struct LoupeView: View {
             ZStack(alignment: .topTrailing) {
                 FX.C.canvas
                 // The photo is padded clear of both panels: glass never covers the image.
-                LoupeImage(model: model)
+                SingleImage(model: model)
                     .padding(.trailing, FX.S.inspectorWidth + inset * 2)
                     .padding(.bottom, FX.S.dockHeight + inset * 2)
                 DevelopPanel(model: model)
@@ -478,7 +478,7 @@ struct LoupeView: View {
     }
 }
 
-struct LoupeImage: View {
+struct SingleImage: View {
     @EnvironmentObject var state: AppState
     @ObservedObject var model: DevelopModel
     @FocusState private var focused: Bool

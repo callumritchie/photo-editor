@@ -1,9 +1,9 @@
-//! Previews: thumbnails and loupe previews, and the stores that cache them.
+//! Previews: thumbnails and full-size previews, and the stores that cache them.
 //!
 //! Two levels, each a JPEG keyed by what it shows:
 //! - grid thumbnails (512 px, `thumbs.sqlite`): the camera's embedded preview for unedited photos
 //!   ([`EMBEDDED`]), otherwise a render keyed by the develop-settings digest;
-//! - loupe previews (2048 px, `previews.sqlite`): always a render, keyed by the settings digest, with a
+//! - full-size previews (2048 px, `previews.sqlite`): always a render, keyed by the settings digest, with a
 //!   size budget and least-recently-used eviction.
 //!
 //! [`render_previews`] produces both levels from one decode, on the GPU when one is available.
@@ -229,10 +229,10 @@ impl ThumbStore {
     }
 }
 
-/// Long edge of loupe previews, in pixels.
+/// Long edge of full-size previews, in pixels.
 pub const PREVIEW_LONG_EDGE: u32 = 2048;
 
-/// A loupe preview and grid thumbnail rendered together: (width, height, JPEG) each.
+/// A full-size preview and grid thumbnail rendered together: (width, height, JPEG) each.
 pub struct Rendered {
     pub preview: (u32, u32, Vec<u8>),
     pub thumb: (u32, u32, Vec<u8>),
@@ -288,7 +288,7 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
-/// SQLite store of loupe previews keyed by image id, with a size budget.
+/// SQLite store of full-size previews keyed by image id, with a size budget.
 pub struct PreviewStore {
     conn: Connection,
 }

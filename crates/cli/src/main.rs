@@ -60,7 +60,7 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// Run a library command (JSON): collections, keywords, virtual copies, stacks, e.g.
+    /// Run a library command (JSON): collections, keywords, versions, stacks, e.g.
     /// `pe library Lib.pecat --command '{"command":"addKeywords","imageIds":[1],"paths":["Birds"]}'`.
     Library {
         catalog: PathBuf,
@@ -90,7 +90,7 @@ enum Cmd {
         #[arg(long)]
         apply: bool,
     },
-    /// Turn a description into smart-collection rules with Claude (needs ANTHROPIC_API_KEY), e.g.
+    /// Turn a description into auto-collection rules with Claude (needs ANTHROPIC_API_KEY), e.g.
     /// `pe describe-collection Lib.pecat "beach photos with closed eyes from last summer"`.
     DescribeCollection {
         catalog: PathBuf,
@@ -103,7 +103,7 @@ enum Cmd {
     Eval(EvalCmd),
     /// List folders in a catalog with image counts.
     Folders { catalog: PathBuf },
-    /// List develop presets; import preset files (.pepreset or .xmp) or export one.
+    /// List develop presets; import preset files (.pepreset or XMP develop presets) or export one.
     Presets {
         catalog: PathBuf,
         /// Preset files to import.

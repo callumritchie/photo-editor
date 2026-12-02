@@ -59,14 +59,14 @@
     {
       "key": "texture",
       "label": "Texture",
-      "section": "Presence",
+      "section": "Definition & Color",
       "from": 0,
       "to": 22
     },
     {
       "key": "vibrance",
       "label": "Vibrance",
-      "section": "Presence",
+      "section": "Definition & Color",
       "from": 30,
       "to": -8
     }

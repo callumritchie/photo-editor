@@ -38,7 +38,7 @@ The style is the Fixtone Design System: dark Floating, glass over the flat `#161
 > - **Changes with no slider in view** (mask-local, colour mixer, crop) are listed in an "Also changes" block in a sticky bar at the bottom of the inspector. The bar also holds "5 of 6 suggestions", the cost chip, Discard (esc) and Apply n (↩).
 > - **The before/after divider** goes on the photo while suggestions are showing.
 > - **Apply:** the ghosts disappear, the real thumbs slide into place with the stagger in the Motion table, and a toast with Undo appears.
-> - **Every feature that proposes settings uses this same pattern** (coach, match across a set, learn my style, adaptive presets, auto crop/upright). It is built once as a slider "proposal" state plus the bottom bar, instead of a separate diff sheet.
+> - **Every feature that proposes settings uses this same pattern** (coach, match across a set, learn my style, fitted presets, auto crop and perspective). It is built once as a slider "proposal" state plus the bottom bar, instead of a separate diff sheet.
 > - **Risks to design for** (from the prototype): long proposals spread across a scrolling panel, and mask changes are easy to miss. So the bar needs "Next suggestion" (↓ from the Ask field scrolls to it), and a mask's suggestions must also show on its pin in the Masks panel.
 
 > **Decided 2026-11-30, the rest of Board A** (the user: "in the sections, settings and pill look fine"):
@@ -61,7 +61,7 @@ A Spotlight-style field anchored at the top-centre of the photo area, 520 px wid
 - **Motion:** it is opened from the keyboard (⌘K), hundreds of times a day, so it has **no open or close animation**. It appears and disappears instantly (emil-design-eng: never animate keyboard actions; Raycast does the same).
 - **Footer:** model name (e.g. "Opus 5.5") · estimated cost "~$0.05" · a privacy dot.
 
-### 2. Suggestion diff (shared by Describe, Coach, Match, Learn-my-style, Auto crop, Adaptive presets)
+### 2. Suggestion diff (shared by Describe, Coach, Match, Learn-my-style, Auto crop, Fitted presets)
 - **Header:** the source ("From: 'warmer, lift the shadows'" / "Edit coach" / "Matched to DSC_0412" / "Your style, 12 similar photos").
 - **Rows:** one per changed parameter: [toggle] Section › Name, old value → new value, signed delta chip. The toggle is on by default. A row's hover previews just that row.
   - Rows are grouped by panel section in inspector order, so the mapping is spatial (the order matches the Develop panel).
@@ -96,20 +96,20 @@ A Spotlight-style field anchored at the top-centre of the photo area, 520 px wid
 
 ## Decisions for Boards B and C (reliable and scalable)
 
-The rule used: every surface reuses an existing engine (the grid, stacks, the smart-collection query, the mask stack, the slider proposal) instead of adding a parallel one. Each must work at 120,000 photos, with nothing computed on the main thread.
+The rule used: every surface reuses an existing engine (the grid, stacks, the auto-collection query, the mask stack, the slider proposal) instead of adding a parallel one. Each must work at 120,000 photos, with nothing computed on the main thread.
 
 **Library (B)**
 - **Analysis data is one catalog table, queried like any other field.**
-  - Badges, AI filters, natural-language collections and Survey all read it through the existing rule engine (`rules.rs`).
+  - Badges, AI filters, natural-language collections and Lineup all read it through the existing rule engine (`rules.rs`).
   - New rule fields: eyes closed, soft focus, faces, aesthetics, analysed, label, text in photo.
   - The FilterBar's AI filters are ordinary rules, so they combine with every other filter for free.
 - **Badges:** at most two, plus a "+n" chip, drawn in `ThumbCell` from the same row data as flags. No motion.
 - **Bursts become stack proposals, not header rows in the grid.**
   - Header rows would break the uniform, virtualised grid.
-  - Instead, Library → "Find Similar Shots…" groups photos (feature-print distance plus capture-time gap) and shows a sheet: "37 groups, 412 photos. Stack Them / Review in Survey".
+  - Instead, Library → "Find Similar Shots…" groups photos (feature-print distance plus capture-time gap) and shows a sheet: "37 groups, 412 photos. Stack Them / Review in Lineup".
   - Stacking uses the existing stacks (M7), with the best pick as the cover.
   - The best pick carries the crown badge.
-- **Survey:** a new `ViewMode` (`N`) that tiles 2–8 photos with the existing renderer.
+- **Lineup:** a new `ViewMode` (`N`) that tiles 2–8 photos with the existing renderer.
   - Keyboard only in v1 (P/X/U, ←/→, ⌫); X removes instantly and the others reflow.
   - Drag-to-reorder is deferred: it adds risk and no culling value.
 - **Natural-language collections:** the model's output is a `RuleSet`. It is validated by the same parser as hand-made rules and shown as editable rows in the existing `RulesEditor`, with a live count from the real query. Invalid output is rejected, never shown.
@@ -123,10 +123,10 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
   - Clicks only send prompts to the cheap decoder, so each click is fast and there is no hover preview while the encoder is still running.
   - Include and exclude points can be edited.
   - The result is stored as an ordinary raster mask component.
-- **Depth range:** uses the same range control as the existing luminance and colour range masks, on a depth map stored as a raster. There is no new control type.
+- **Distance range:** uses the same range control as the existing brightness-range and colour-pick masks, on a depth map stored as a raster. There is no new control type.
 - **People parts:** only what Apple Vision provides reliably on device: Person, Face, Eyes, Lips (from person segmentation and face landmarks). Body skin, hair and clothes are deferred until there is a licensed parsing model.
-- **Adaptive presets:** a `Semantic{kind}` mask component that is resolved to a raster per photo when the preset is applied. The preset list shows an "adapts" glyph.
-- **Auto crop and upright:** proposals in the Crop section using the slider pattern (angle, aspect and upright mode as ghosts), plus a dashed ghost rectangle while the crop tool is open.
+- **Fitted presets:** a `Semantic{kind}` mask component that is resolved to a raster per photo when the preset is applied. The preset list shows an "fits" glyph.
+- **Auto crop and perspective:** proposals in the Crop section using the slider pattern (angle, aspect and perspective mode as ghosts), plus a dashed ghost rectangle while the crop tool is open.
 - **Learn my style:**
   - "Auto (my style)" produces an ordinary slider proposal.
   - It is enabled from 20 edited photos, and shows a confidence chip ("based on 12 similar photos").
@@ -140,13 +140,13 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
    - "similar ×6" stack hint.
 
    Badges must not cover the existing flag, rating or label chips (see `ThumbCell`, `Views.swift:329`).
-2. **Burst groups:** a group header row ("Burst · 14 photos · 2.3 s", "Best: DSC_0412", buttons Stack them / Open in Survey / Dismiss). Stack them uses the existing stacks.
-3. **Survey view** (a new `ViewMode`, key `N`): 2–8 photos fill the area at maximum size; the focused one has a 1 px `textPrimary` ring.
-   - Keys: P pick, X reject, U unflag, ←/→ focus, ⌫ removes from the survey.
+2. **Burst groups:** a group header row ("Burst · 14 photos · 2.3 s", "Best: DSC_0412", buttons Stack them / Open in Lineup / Dismiss). Stack them uses the existing stacks.
+3. **Lineup view** (a new `ViewMode`, key `N`): 2–8 photos fill the area at maximum size; the focused one has a 1 px `textPrimary` ring.
+   - Keys: P pick, X reject, U unflag, ←/→ focus, ⌫ removes from the lineup.
    - **Removed photos leave instantly, and the others reflow with a layout animation.** The removed photo must be taken out of the layout immediately, so the gap closes while it fades (choreograph: "an element that leaves must stop taking up space").
    - Each photo shows face crops with eye and focus badges (toggle with `F`).
 4. **FilterBar AI filters:** Eyes closed, Soft focus, Best picks, Has faces, Not yet analysed.
-5. **Natural-language smart collection:** in the New smart collection sheet, a text field "Describe the photos…".
+5. **Natural-language auto collection:** in the New auto collection sheet, a text field "Describe the photos…".
    - The result is shown **as the normal rule rows** (the existing `RulesEditor`, which can be edited) plus a live count ("214 photos").
    - The language model never hides the rules.
    - Cost chip.
@@ -162,14 +162,14 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
    - Points can be dragged; dragging a point off the photo, or Delete, removes it.
    - The mask edge is shown with **marching ants**, matching the existing mask overlay convention.
 2. **Depth-range mask:** two handles over a small depth histogram ("near ↔ far"), with feather on the handle edges and a live overlay while dragging.
-3. **People parts:** checkboxes under Select Subject: Face skin, Body skin, Eyes, Lips, Hair, Clothes. Each person found gets a chip ("Person 1", "Person 2") and "All people".
-4. **Adaptive preset marker:** in the preset list, a small "adapts" glyph on presets that contain subject, sky or person masks. The hover preview shows the masks being recomputed for this photo.
-5. **Auto crop and upright suggestion:**
+3. **People parts:** checkboxes under Subject: Face skin, Body skin, Eyes, Lips, Hair, Clothes. Each person found gets a chip ("Person 1", "Person 2") and "All people".
+4. **Fitted preset marker:** in the preset list, a small "fits" glyph on presets that contain subject, sky or person masks. The hover preview shows the masks being recomputed for this photo.
+5. **Auto crop and perspective suggestion:**
    - a **ghost overlay**: a faint dashed crop rectangle plus a straightened horizon line;
    - a chip "Suggested: 4:5, level horizon (−1.2°)" with Apply and Next suggestion;
-   - Upright options Auto / Level / Vertical / Full, each previewed in the diff.
+   - Perspective options (level, or level plus verticals), each previewed in the diff.
 6. **Learn-my-style card:**
-   - "Auto (my style)" sits next to the existing Auto in the Basic panel and shows a small confidence meter ("High: based on 12 similar photos you edited") with thumbnails of the nearest examples.
+   - "Auto (my style)" sits next to the existing Auto in the Tone section and shows a small confidence meter ("High: based on 12 similar photos you edited") with thumbnails of the nearest examples.
    - Below 20 edited photos it says "Edit 8 more photos to train your style".
 
 ## Motion and choreography
@@ -178,8 +178,8 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
 |---|---|---|---|---|
 | **Apply a diff** | The diff panel closes at once (keyboard ↩ or a click, so no exit animation) | The changed sliders **tween** from old to new values in inspector order, **staggered 0/30/55/75/90 ms** (shrinking gaps, not uniform); 220 ms `FX.M.easeOut`; at most 5 rows stagger, the rest move with the last | The photo re-renders as the values move (renders already stream) | Sliders and photo move **together**; the toast with Undo **fades in** as the last slider lands |
 | **Discard** | The panel disappears at once | — | — | Nothing else moves |
-| **Survey enters** (`N`) | The keyboard toggle is instant: no shared-element transition from the grid (it's used often) | — | — | — |
-| **Survey reject** (X) | The photo fades out, 150 ms | Neighbours reflow (layout animation, 200 ms `FX.M.easeOut`) | Start at the same moment | **Together** (the photo is taken out of the layout immediately) |
+| **Lineup enters** (`N`) | The keyboard toggle is instant: no shared-element transition from the grid (it's used often) | — | — | — |
+| **Lineup reject** (X) | The photo fades out, 150 ms | Neighbours reflow (layout animation, 200 ms `FX.M.easeOut`) | Start at the same moment | **Together** (the photo is taken out of the layout immediately) |
 | **Burst → stack** (a click) | Thumbnails fold into the cover (translate + scale 0.95, 200 ms) | The grid closes the gap | Together | The cover gets a "×14" chip that fades in |
 | **Badge appears** (from analysis) | **No motion** | — | — | Badges update often and in bulk |
 | **Analysis pill** | Fades in after 0.5 s of work (so it doesn't flash) and out 2 s after finishing | — | — | — |
@@ -200,7 +200,7 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
   - Esc during a drag returns the point to where it started.
   - Dragging off the photo removes the point, shown by the point fading to 40% once the pointer is outside.
 - **Depth handles:** track 1:1 with no momentum, rubber-band at 0 and 1, and ⌥ for fine adjustment (×0.25), matching the existing slider behaviour.
-- **Survey:** drag-to-reorder, where the others shift to make room. **No flick-to-reject**: on a Mac with a mouse, X is the gesture, and a swipe reject would add an unnecessary accidental-reject risk.
+- **Lineup:** drag-to-reorder, where the others shift to make room. **No flick-to-reject**: on a Mac with a mouse, X is the gesture, and a swipe reject would add an unnecessary accidental-reject risk.
 - **Before/after divider:** tracks 1:1 and stops hard at the edges (it shows a value, not a physical object).
 
 ## Worst cases each board must show (break-ui)
@@ -213,7 +213,7 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
 | Settings | Key invalid; key valid but out of credit; "Spent this month $0.00" and "$128.40"; a model download failed at 97%; 0 B free disk |
 | Badges | All four on one thumbnail at the smallest grid size (88 px); a non-photo (screenshot flagged as utility) |
 | Bursts | 1-photo "group" (not shown as a group); a 60-photo burst; two bursts back to back |
-| Survey | 1 photo; 8 portrait and landscape photos mixed; a photo with 30 faces (badges collapse to "28 of 30 eyes open"); 0 faces |
+| Lineup | 1 photo; 8 portrait and landscape photos mixed; a photo with 30 faces (badges collapse to "28 of 30 eyes open"); 0 faces |
 | NL collection | A query with no result (0 photos); an impossible rule ("photos taken tomorrow"); a query that maps to 9 rules |
 | Match | 1 photo selected (disabled, with the reason); 400 selected; reference with no face while "Match faces" is chosen |
 | Click-to-mask | Point on a black, clipped area; 20 points; a thin subject (a bicycle wheel) |
@@ -229,7 +229,7 @@ The rule used: every surface reuses an existing engine (the grid, stacks, the sm
 | Suggested crop | ghost overlay with a dashed outline, **fade in** |
 | Mask edge | **marching ants** (the line-drawing family) |
 | Burst into stack | **layout animation** + scale/translate into the cover |
-| Survey reflow | **layout animation** |
+| Lineup reflow | **layout animation** |
 | Before/after | **before/after slider** (a clip-path wipe) |
 | Badges | none: they appear without animation |
 
