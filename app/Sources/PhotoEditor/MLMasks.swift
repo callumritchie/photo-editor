@@ -183,15 +183,31 @@ final class ObjectSelector: @unchecked Sendable {
 
     /// Points in fractions of the frame; `include` false for ⌥-click (exclude).
     func mask(_ points: [(point: CGPoint, include: Bool)]) throws -> GreyRaster? {
-        guard !points.isEmpty else { return nil }
-        let n = NSNumber(value: points.count)
+        guard !points.isEmpty,
+              let (scores, masks) = try decode(points.map { (point: $0.point, label: $0.include ? 1 : 0) }) else { return nil }
+        var best = 0
+        for k in 0..<3 where scores[k].floatValue > scores[best].floatValue { best = k }
+        return raster(masks, best)
+    }
+
+    /// SAM's three nested masks for a prompt, largest first (whole, part, detail). Labels: 1 include,
+    /// 0 exclude, 2 and 3 a box's top-left and bottom-right corners. Points in fractions of the frame.
+    func masks(_ prompts: [(point: CGPoint, label: Int32)]) throws -> [GreyRaster] {
+        guard !prompts.isEmpty, let (_, masks) = try decode(prompts) else { return [] }
+        let all = (0..<3).map { raster(masks, $0) }
+        let area = { (r: GreyRaster) in r.bytes.reduce(0) { $0 + ($1 >= 128 ? 1 : 0) } }
+        return all.map { ($0, area($0)) }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+
+    private func decode(_ prompts: [(point: CGPoint, label: Int32)]) throws -> (MLMultiArray, MLMultiArray)? {
+        let n = NSNumber(value: prompts.count)
         // Float32 points (in 1024-pixel space) and Int32 labels, as Apple's reference app passes them.
         let pts = try MLMultiArray(shape: [1, n, 2], dataType: .float32)
         let labels = try MLMultiArray(shape: [1, n], dataType: .int32)
-        for (i, p) in points.enumerated() {
+        for (i, p) in prompts.enumerated() {
             pts[[0, NSNumber(value: i), 0]] = NSNumber(value: Float(p.point.x * 1024))
             pts[[0, NSNumber(value: i), 1]] = NSNumber(value: Float(p.point.y * 1024))
-            labels[[0, NSNumber(value: i)]] = NSNumber(value: p.include ? 1 : 0)
+            labels[[0, NSNumber(value: i)]] = NSNumber(value: p.label)
         }
         let prompt = try promptEncoder.prediction(from: MLDictionaryFeatureProvider(dictionary: ["points": pts, "labels": labels]))
         let out = try decoder.prediction(from: MLDictionaryFeatureProvider(dictionary: [
@@ -202,13 +218,15 @@ final class ObjectSelector: @unchecked Sendable {
             "dense_embedding": prompt.featureValue(for: "dense_embeddings")!]))
         guard let scores = out.featureValue(for: "scores")?.multiArrayValue,
               let masks = out.featureValue(for: "low_res_masks")?.multiArrayValue else { return nil }
-        var best = 0
-        for k in 0..<3 where scores[k].floatValue > scores[best].floatValue { best = k }
+        return (scores, masks)
+    }
+
+    private func raster(_ masks: MLMultiArray, _ k: Int) -> GreyRaster {
         let side = 256
         var bytes = [UInt8](repeating: 0, count: side * side)
         for y in 0..<side {
             for x in 0..<side {
-                let logit = masks[[0, NSNumber(value: best), NSNumber(value: y), NSNumber(value: x)]].floatValue
+                let logit = masks[[0, NSNumber(value: k), NSNumber(value: y), NSNumber(value: x)]].floatValue
                 // A soft edge around logit 0 (the usual cut), so the upscaled mask isn't stair-stepped.
                 bytes[y * side + x] = UInt8(max(0, min(255, (0.5 + logit * 0.25) * 255)))
             }

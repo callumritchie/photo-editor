@@ -58,6 +58,10 @@ Suspected duplicates are skipped. Imports are crash-safe and resumable. Progress
   - Geometry: perspective, and lens corrections. Automatic profiles for calibrated lenses (distortion, colour fringing and fall-off, from the Lensfun database), plus manual distortion, fringing and fall-off. DNGs get their built-in lens corrections.
 
   An edited section shows an amber dot and its own reset button.
+
+**Compare:** the Original · Split control under the photo.
+- **Original** (`\`) shows the photo with no edits at all, uncropped, labelled "Original, unedited". Any edit switches it off.
+- **Split** (`Y`) puts the original on the left of a divider and your edit on the right, with the same crop so the halves line up. Drag the line or its handle; the arrow keys move it in VoiceOver. While Assist suggestions are showing, Split turns on by itself and compares the photo now with the suggestion; Apply or Discard puts it back how it was. Split is off at 1:1.
 - **Filmstrip:** the floating dock along the bottom. Click a photo to switch to it; arrow keys move through it.
 
 **Sliders:**
@@ -128,6 +132,9 @@ AI in Fixtone suggests; you decide. Its output is always slider values, masks, f
 
 In Develop:
 - **Describe an edit** (⌘K): type what you want ("warmer, lift the shadows"). Claude's suggestions appear on the sliders themselves as amber markers with a ✓ to accept or reject each; sections with suggestions open, and the photo previews the accepted ones. **Apply** (↩) makes one history step; **Discard** (Esc) leaves everything as it was.
+- **Follow-ups:** each photo keeps a thread of what you asked. Type a follow-up ("a bit less", "keep the floor neutral") and Claude refines the same suggestion, knowing what came before; the photo is sent once, so follow-ups cost less. Chips under the field offer starting points from the photo (clipped highlights, a dark exposure, faces) and, once there's an answer, Claude's own next steps. **Subtler** and **Stronger** (and the **Amount** slider, 0–150%) scale the suggestion on this Mac without a request. ↩ sends what you typed; with the field empty, ↩ applies. The thread stays after Apply; Discard or **New** starts again.
+- **Notes on the photo:** where an answer changes one place most, or the coach notices something in one spot, a numbered amber marker sits there. Hover a marker and its line in the inspector lights up (and the other way round); click it for the note, with **Show clipping** where that's the point. Clipping notes sit where the clipping measurably is. **M** hides or shows the markers; they also hide while you move the compare divider and on the original.
+- **Ask about part of the photo:** drag a box on the photo. With the click-to-mask model downloaded it snaps to the object inside (⌥-drag keeps the box as drawn). A popover beside it offers "Ask about this…" and chips (Make this the focus, Centre the crop on this, Brighten this). **Whole · Part · Detail** (or `[` and `]`) picks how much of the object; click inside the selection to narrow to the part under the pointer, ⇧-click to add, ⌥-click to subtract; with faces in the photo, **Face**, **Eyes** and **Lips** select those. Claude can then suggest a new mask on the selection, a mask on everything around it, and a crop, listed under **Also changes** with their own ticks (the crop shows as a dashed outline). Apply makes them one history step; the masks are named "Assist: …" and stay editable in Masks. Esc closes the popover, then clears the selection. A click without a drag still zooms to 1:1.
 - **What would improve this?**: up to three observations, each shown under the section it affects (the eye button shows clipping on the photo), with suggested values on the sliders.
 - **Auto (my style)**: suggestions learnt from photos you've edited (on this Mac; needs at least 20), with how many similar photos it's based on and how confident it is.
 - **Match Exposure and Colour** (Photo menu, two or more selected): makes the others look like a reference, over faces or the whole photo. Only Exposure and White Balance change; photos of different scenes are flagged and left unticked.
@@ -200,6 +207,12 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_NO_ANALYSIS`, `PE_PERF_ANALYSIS` | Don't start background analysis; or keep analysing during a scripted drag (worst-case performance). |
 | `PE_START_MODE=survey` (+ `PE_SURVEY_COUNT`), `PE_AI_FILTER=eyesClosed\|…`, `PE_FIND_SIMILAR` | Start in Survey, with a culling filter, or with Find Similar Shots open. |
 | `PE_ASSIST_FIXTURE=<json>` (+ `PE_START_ASSIST`, `PE_ASSIST_APPLY`) | Show a saved Claude answer (`crates/assist/tests/fixtures/`), without a request, and optionally apply it. |
+| `PE_COMPARE=original\|split` (+ `PE_SPLIT_X=0.3`) | Open the loupe with Original or Split on, and the divider at that fraction. |
+| `PE_ASSIST_FIXTURE2=<json>` + `PE_ASSIST_FOLLOWUP=<text>` (+ `PE_ASSIST_AMOUNT=0.5`) | After `PE_ASSIST_FIXTURE`, answer a follow-up from a second saved answer, and set Amount. |
+| `PE_MARKER_OPEN=n` | With `PE_ASSIST_FIXTURE`, open marker n's note. |
+| `PE_ASSIST_SELECT=l,t,r,b` (+ `PE_ASSIST_SELECT_PLAIN=1`) | Start with that part of the photo selected (fractions of the shown photo), snapped to the object unless plain. |
+| `PE_ASSIST_TURNS=n` | With `PE_ASSIST_FIXTURE`, start with n earlier requests in the thread (worst-case checks; fixtures `worst-r6.json`, `worst-focus-r6.json`). |
+| `PE_PERF_OFF=thread,refine,chips,also,markers,selection,split,compare` | Leave those Assist pieces out, to bisect slider-drag cost with `PE_PERF_DRAG`. |
 | `PE_START_STYLE`, `PE_SHOW_SETTINGS`, `PE_NEW_SMART`, `PE_SHOW_MATCH=<n>` | Run Auto (my style), or open Settings › AI, a new smart collection or Match for the first n photos. |
 | `PE_DOWNLOAD_MODELS`, `PE_OBJECT_POINTS=x,y;…` | Download the on-device models; simulate clicks for Select Object. |
 | `PE_REDUCE_TRANSPARENCY`, `PE_INCREASE_CONTRAST` | Stand in for those system accessibility settings, to check the solid-panel and strong-edge fallbacks. |

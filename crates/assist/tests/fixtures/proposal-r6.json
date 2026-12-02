@@ -1,1 +1,63 @@
-{"changes":[{"key":"temperature","label":"Temperature","section":"White Balance","from":4974.656,"to":5400.0},{"key":"tint","label":"Tint","section":"White Balance","from":-2.53,"to":2.0},{"key":"highlights","label":"Highlights","section":"Tone","from":0.0,"to":-35.0},{"key":"shadows","label":"Shadows","section":"Tone","from":0.0,"to":30.0},{"key":"whites","label":"Whites","section":"Tone","from":0.0,"to":-10.0}],"explanation":"Warmed by about 400 K, lifted the shadows and pulled down highlights and whites to calm the bright floor tiles.","model":"claude-opus-5-5","costUsd":0.023607}
+{
+  "changes": [
+    {
+      "key": "temperature",
+      "label": "Temperature",
+      "section": "White Balance",
+      "from": 4974.656,
+      "to": 5400.0
+    },
+    {
+      "key": "tint",
+      "label": "Tint",
+      "section": "White Balance",
+      "from": -2.53,
+      "to": 2.0
+    },
+    {
+      "key": "highlights",
+      "label": "Highlights",
+      "section": "Tone",
+      "from": 0.0,
+      "to": -35.0
+    },
+    {
+      "key": "shadows",
+      "label": "Shadows",
+      "section": "Tone",
+      "from": 0.0,
+      "to": 30.0
+    },
+    {
+      "key": "whites",
+      "label": "Whites",
+      "section": "Tone",
+      "from": 0.0,
+      "to": -10.0
+    }
+  ],
+  "explanation": "Warmed by about 400 K, lifted the shadows and pulled down highlights and whites to calm the bright floor tiles.",
+  "model": "claude-opus-5-5",
+  "costUsd": 0.023607,
+  "followUps": [
+    "Keep the floor tiles neutral",
+    "Deeper reds on the clay",
+    "Softer contrast"
+  ],
+  "notes": [
+    {
+      "text": "The bright floor tiles calm down, so they stop pulling the eye.",
+      "point": {
+        "x": 0.84,
+        "y": 0.82
+      }
+    },
+    {
+      "text": "The clay warms; the grey wall stays neutral.",
+      "point": {
+        "x": 0.42,
+        "y": 0.45
+      }
+    }
+  ]
+}
