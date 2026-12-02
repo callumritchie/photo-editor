@@ -167,6 +167,8 @@ struct AssistState {
     var refining = false
     /// Subtler / Stronger and the Amount slider: scales every suggested change, 0...1.5. No request.
     var amount = 1.0
+    /// The local log entry for the suggestions showing, for their outcome (AssistTrace.swift).
+    var traceId: String?
 
     var accepted: [AssistChange] { proposal?.changes.filter { !off.contains($0.key) } ?? [] }
 }
@@ -231,6 +233,7 @@ extension DevelopModel {
         assist.generation += 1
         let g = assist.generation
         assist.phase = .thinking
+        let t0 = Date(), logged = (settings: settings.jsonObject, model: ClaudeModel.selected.rawValue)
         Task {
             let raw: String = await Task.detached(priority: .userInitiated) {
                 let p: UnsafeMutablePointer<CChar>? = jpeg.map { d in
@@ -245,6 +248,9 @@ extension DevelopModel {
             if let fail = try? JSONDecoder().decode(AssistFailure.self, from: data) {
                 assist.phase = .failed(Self.message(kind: fail.kind, detail: fail.error))
             } else if let c = try? JSONDecoder().decode(CoachResult.self, from: data) {
+                assist.traceId = AssistTraceLog.request(kind: "coach", imageId: item.id, fileName: item.name, prompt: assist.prompt,
+                                                        settings: logged.settings, model: logged.model, answer: raw,
+                                                        latency: Date().timeIntervalSince(t0))
                 ClaudeSpend.record(dollars: c.proposal.costUsd)
                 assist.proposal = c.proposal
                 assist.observations = c.observations
@@ -291,6 +297,11 @@ extension DevelopModel {
                                              explanation: "Your style, based on \(p.basedOn) similar photos you edited (\(p.confidence) confidence).",
                                              model: "on device", costUsd: 0, local: true)
             assist.turns.append(AssistTurn(prompt: assist.prompt, explanation: assist.proposal?.explanation ?? "", changes: changes))
+            let answer = (try? JSONSerialization.data(withJSONObject: ["changes": changes.map { ["key": $0.key, "from": $0.from, "to": $0.to] },
+                                                                        "basedOn": p.basedOn, "confidence": p.confidence, "costUsd": 0]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            assist.traceId = AssistTraceLog.request(kind: "style", imageId: id, fileName: item.name, prompt: assist.prompt,
+                                                    settings: settings.jsonObject, model: "on device", answer: answer, latency: 0)
             assist.phase = .result
             updateAssistPreview()
         }
@@ -340,6 +351,9 @@ extension DevelopModel {
         let g = assist.generation
         assist.prompt = prompt
         if followUp && assist.phase == .result { assist.refining = true } else { assist.phase = .thinking }
+        let t0 = Date()
+        let logged = (kind: followUp ? "followUp" : selection != nil ? "selection" : "describe", history: assist.turns.map(\.json),
+                      selection: selectionRequest, settings: settings.jsonObject, model: ClaudeModel.selected.rawValue)
         Task {
             let raw: String = await Task.detached(priority: .userInitiated) {
                 let p: UnsafeMutablePointer<CChar>? = jpeg.map { d in
@@ -355,6 +369,11 @@ extension DevelopModel {
             if let fail = try? JSONDecoder().decode(AssistFailure.self, from: data) {
                 assist.phase = .failed(Self.message(kind: fail.kind, detail: fail.error))
             } else if let p = try? JSONDecoder().decode(AssistProposal.self, from: data) {
+                // The answer it refines was followed up rather than applied or discarded.
+                if followUp { AssistTraceLog.outcome(assist.traceId, "followedUp", off: assist.off, amount: assist.amount) }
+                assist.traceId = AssistTraceLog.request(kind: logged.kind, imageId: item.id, fileName: item.name, prompt: prompt,
+                                                        history: logged.history, selection: logged.selection, settings: logged.settings,
+                                                        model: logged.model, answer: raw, latency: Date().timeIntervalSince(t0))
                 ClaudeSpend.record(dollars: p.costUsd)
                 // A follow-up answer is the whole proposal again (from the photo's settings), so it replaces
                 // the last one; ticks you turned off stay off only for values that didn't change.
@@ -454,6 +473,7 @@ extension DevelopModel {
         guard let new = proposedSettings(rasterId: rasterId, withCrop: true) else { return }
         clearSelection()
         let label = "Assist: \(assist.prompt)"
+        AssistTraceLog.outcome(assist.traceId, "applied", off: assist.off, amount: assist.amount)
         assistPreview = nil
         // The thread stays, so "now a touch warmer" still knows what came before.
         assist = AssistState(generation: assist.generation + 1, turns: assist.turns)
@@ -463,6 +483,7 @@ extension DevelopModel {
     }
 
     func discardAssist() {
+        if assist.phase == .result { AssistTraceLog.outcome(assist.traceId, "discarded", off: assist.off, amount: assist.amount) }
         assistPreview = nil
         assist = AssistState(generation: assist.generation + 1)
     }
@@ -496,6 +517,12 @@ extension DevelopModel {
         guard let p = try? JSONDecoder().decode(AssistProposal.self, from: data) else { return }
         assist.prompt = env["PE_START_ASSIST"] ?? "warmer, lift the shadows"
         assist.proposal = p
+        // With PE_TRACE_LOG set (tests only), saved answers are logged too, to exercise the log end to end.
+        if env["PE_TRACE_LOG"] != nil, let raw = String(data: data, encoding: .utf8) {
+            assist.traceId = AssistTraceLog.request(kind: "fixture", imageId: item.id, fileName: item.name, prompt: assist.prompt,
+                                                    selection: selectionRequest, settings: settings.jsonObject, model: p.model,
+                                                    answer: raw, latency: 0)
+        }
         assist.turns = [AssistTurn(prompt: assist.prompt, explanation: p.explanation, changes: p.changes, selection: selection?.label)]
         // PE_ASSIST_TURNS=n: n earlier requests in the thread (worst-case snapshots).
         if let n = Int(env["PE_ASSIST_TURNS"] ?? ""), n > 1 {
