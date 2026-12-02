@@ -1,5 +1,5 @@
 {
-  "fingerprint": "c93554d9090fd081ce59ce1c9cd720190776764f4e9d27529ec69cd049c8fbdc",
+  "fingerprint": "05c2d7172d02e8b469def039f99e94a6afbfad515c982fb637603ca91e9c8f2d",
   "asShot": [
     5136.3706,
     -12.523066
@@ -21,12 +21,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"changes\":[{\"key\":\"highlights\",\"value\":-60},{\"key\":\"whites\",\"value\":-30},{\"key\":\"dehaze\",\"value\":12},{\"key\":\"hsl.luminance.5\",\"value\":-25},{\"key\":\"hsl.saturation.5\",\"value\":20}],\"explanation\":\"Pulled back highlights and whites to recover cloud detail, and deepened the blues so the sky regains depth.\",\"followUps\":[\"Brighten the dune grass\",\"Lift the shadows in the foreground\",\"Add warmth to the grass\"],\"notes\":[{\"point\":{\"x\":0.25,\"y\":0.17},\"text\":\"Bright cloud regains shape and detail\"},{\"point\":{\"x\":0.7,\"y\":0.06},\"text\":\"Blue sky deepens\"}]}",
+        "text": "{\"changes\":[{\"key\":\"highlights\",\"value\":-60},{\"key\":\"whites\",\"value\":-35},{\"key\":\"exposure\",\"value\":-0.2},{\"key\":\"dehaze\",\"value\":15}],\"explanation\":\"Pulled back the highlights and whites and added dehaze so the cloud detail and blue return in the sky.\",\"followUps\":[\"Lift the shadows in the dune grass\",\"Warm the grass in the sidelight\",\"Add texture to the grass\"],\"notes\":[{\"point\":{\"x\":0.25,\"y\":0.15},\"text\":\"Bright cumulus regains its shape and detail.\"},{\"point\":{\"x\":0.8,\"y\":0.1},\"text\":\"Darker clouds gain depth and the blue deepens.\"}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChcsrohWcTc3n92BfL7VA",
+    "id": "msg_011ChdExaBXRmrQuGu5ZJzbs",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -41,7 +41,7 @@
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 2273,
       "inference_geo": "global",
-      "input_tokens": 3474,
+      "input_tokens": 3489,
       "iterations": [
         {
           "cache_creation": {
@@ -50,13 +50,13 @@
           },
           "cache_creation_input_tokens": 0,
           "cache_read_input_tokens": 2273,
-          "input_tokens": 3474,
+          "input_tokens": 3489,
           "model": null,
-          "output_tokens": 249,
+          "output_tokens": 238,
           "type": "message"
         }
       ],
-      "output_tokens": 249,
+      "output_tokens": 238,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

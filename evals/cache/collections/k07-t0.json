@@ -1,17 +1,18 @@
 {
-  "fingerprint": "bef1b6d7abd3ffbf95997a5cf353687ddd97a03f6d87b56f70839d6f2a4f20fc",
+  "fingerprint": "18b5eb3bf0f03f98c5972a20f989742dfecc336804e66b30c1327b371ba7bff7",
   "asShot": null,
+  "aspect": null,
   "stats": null,
   "response": {
     "container": null,
     "content": [
       {
-        "text": "{\"match\":\"all\",\"name\":\"Unedited raw files\",\"rules\":[{\"field\":\"fileType\",\"op\":\"is\",\"value\":\"raw\",\"value2\":null},{\"field\":\"edited\",\"op\":\"is\",\"value\":false,\"value2\":null}]}",
+        "text": "{\"match\":\"all\",\"name\":\"Unedited RAW files\",\"rules\":[{\"field\":\"fileType\",\"op\":\"is\",\"value\":\"raw\",\"value2\":null},{\"field\":\"edited\",\"op\":\"is\",\"value\":false,\"value2\":null}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChcpW37ixjbm3e8D5cqqu",
+    "id": "msg_011ChdFDf2QY572uZvMhQHyG",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -24,9 +25,9 @@
         "ephemeral_5m_input_tokens": 0
       },
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 966,
+      "cache_read_input_tokens": 961,
       "inference_geo": "global",
-      "input_tokens": 819,
+      "input_tokens": 828,
       "iterations": [
         {
           "cache_creation": {
@@ -34,14 +35,14 @@
             "ephemeral_5m_input_tokens": 0
           },
           "cache_creation_input_tokens": 0,
-          "cache_read_input_tokens": 966,
-          "input_tokens": 819,
+          "cache_read_input_tokens": 961,
+          "input_tokens": 828,
           "model": null,
-          "output_tokens": 74,
+          "output_tokens": 75,
           "type": "message"
         }
       ],
-      "output_tokens": 74,
+      "output_tokens": 75,
       "output_tokens_details": {
         "thinking_tokens": 0
       },
