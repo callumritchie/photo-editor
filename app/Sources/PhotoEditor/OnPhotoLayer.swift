@@ -1,4 +1,4 @@
-// On-photo tools: the layer over the shown photo (clipping overlay, pointer surface, loupe and HUD).
+// On-photo tools: the layer over the shown photo (clipping overlay, pointer surface, magnifier and HUD).
 
 import AppKit
 import SwiftUI
@@ -39,7 +39,7 @@ struct OnPhotoOverlay: View {
                     .accessibilityHint(tool == .whiteBalance ? "Click something that should be neutral grey"
                                        : tool == .targeted ? "Drag up or down on a colour or tone" : "")
                 if tool == .whiteBalance, live.hud == nil, let p = live.hoverPoint {
-                    WhiteBalanceLoupe(model: model, image: image, point: p, size: g.size)
+                    WhiteBalanceMagnifier(model: model, image: image, point: p, size: g.size)
                         .allowsHitTesting(false)
                 }
                 if let hud = live.hud {
@@ -106,7 +106,7 @@ struct HUDChip: View {
 
 /// 8x magnifier above the white-balance picker, with the averaged area marked. The ring turns warning
 /// yellow where the core cannot use the area (clipped or too dark), before you click.
-struct WhiteBalanceLoupe: View {
+struct WhiteBalanceMagnifier: View {
     let model: DevelopModel
     let image: NSImage
     let point: CGPoint

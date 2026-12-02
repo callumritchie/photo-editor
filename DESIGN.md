@@ -66,7 +66,7 @@ Read this before building or changing any UI in the Mac app. Every value named h
   Why: cancel must be trustworthy and cheap; a tween would trigger a string of renders.
   <!-- 2026-11-29 -->
 
-- **Nothing glassy sits on the photo.** The HUD and the white-balance loupe are solid `surface4` floats. The readout lives in the inspector, under the pinned histogram, not over the photo.
+- **Nothing glassy sits on the photo.** The HUD and the white-balance magnifier are solid `surface4` floats. The readout lives in the inspector, under the pinned histogram, not over the photo.
   Why: the Floating rule that glass never covers the image, and colour judgement stays honest.
   <!-- 2026-11-29: "this is good" on the on-photo tools prototype -->
 
@@ -112,7 +112,7 @@ Read this before building or changing any UI in the Mac app. Every value named h
   Why: there's no panel to open or close, so a keyboard action that is used often never animates.
   <!-- 2026-11-30 -->
 
-- **Every feature that proposes settings uses this one pattern:** describe an edit, edit coach, match across a set, learn my style, adaptive presets and auto crop/upright. Apply removes the ghosts, the thumbs tween into place in inspector order (stagger 0/30/55/75/90 ms, 220 ms `FX.M.easeOut`), and a toast with Undo fades in as the last one lands. Discard is instant.
+- **Every feature that proposes settings uses this one pattern:** describe an edit, edit coach, match across a set, learn my style, fitted presets and auto crop and perspective. Apply removes the ghosts, the thumbs tween into place in inspector order (stagger 0/30/55/75/90 ms, 220 ms `FX.M.easeOut`), and a toast with Undo fades in as the last one lands. Discard is instant.
   Why: one proposal state, learned once; the user sees the change, then chooses it.
   <!-- 2026-11-30 -->
 

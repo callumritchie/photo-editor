@@ -1,4 +1,4 @@
-//! Library organisation: collections and sets, smart collections, hierarchical keywords, virtual
+//! Library organisation: collections and groups, auto collections, hierarchical keywords, virtual
 //! copies and stacks.
 
 use rusqlite::{params, OptionalExtension};
@@ -96,7 +96,7 @@ fn invalid(msg: impl Into<String>) -> CatalogError {
 impl Catalog {
     // ---- collections ------------------------------------------------------------------------------
 
-    /// All collections and sets, parents before children, siblings by name.
+    /// All collections and groups, parents before children, siblings by name.
     pub fn collections(&self) -> Result<Vec<CollectionRow>> {
         let rows: Vec<CollectionRecord> = self
             .conn
@@ -162,7 +162,7 @@ impl Catalog {
                 .optional()?;
             if kind.as_deref() != Some("set") {
                 return Err(invalid(
-                    "collections can only be placed inside a collection set",
+                    "collections can only be placed inside a collection group",
                 ));
             }
         }
@@ -284,7 +284,7 @@ impl Catalog {
             ],
         )?;
         if n == 0 {
-            return Err(invalid("not a smart collection"));
+            return Err(invalid("not a auto collection"));
         }
         // Reject rules that (through collection references) refer back to this collection.
         let probe = RuleSet {
@@ -301,7 +301,7 @@ impl Catalog {
                 "UPDATE collections SET rules = ?2 WHERE id = ?1",
                 params![id, previous],
             )?;
-            return Err(invalid("a smart collection cannot include itself"));
+            return Err(invalid("a auto collection cannot include itself"));
         }
         Ok(())
     }
@@ -489,11 +489,11 @@ impl Catalog {
         Ok(())
     }
 
-    // ---- virtual copies ---------------------------------------------------------------------------
+    // ---- versions -----------------------------------------------------------------------------
 
-    /// A new virtual copy of a photo: another entry for the same file, starting from the current
+    /// A new version of a photo: another entry for the same file, starting from the current
     /// develop settings, with its own history from then on. Returns its id.
-    pub fn create_virtual_copy(&mut self, id: i64) -> Result<i64> {
+    pub fn create_version(&mut self, id: i64) -> Result<i64> {
         let master: i64 = self
             .conn
             .query_row(
@@ -535,7 +535,7 @@ impl Catalog {
                 &[copy],
                 &DevelopCommand::Set {
                     settings,
-                    label: Some("Virtual copy".into()),
+                    label: Some("Version".into()),
                 },
             )?;
         }
@@ -563,7 +563,7 @@ impl Catalog {
     }
 
     /// Remove photos from the library (never from disk). Removing an original also removes its
-    /// virtual copies; files left with no photos are forgotten so they can be imported again.
+    /// versions; files left with no photos are forgotten so they can be imported again.
     pub fn remove_images(&mut self, image_ids: &[i64]) -> Result<usize> {
         let tx = self.conn.transaction()?;
         let mut n = 0;
@@ -746,7 +746,7 @@ pub enum LibraryCommand {
     DeleteKeyword {
         id: i64,
     },
-    CreateVirtualCopy {
+    CreateVersion {
         image_id: i64,
     },
     RemoveImages {
@@ -828,8 +828,8 @@ impl Catalog {
                 self.delete_keyword(*id)?;
                 ok
             }
-            LibraryCommand::CreateVirtualCopy { image_id } => {
-                json!({ "id": self.create_virtual_copy(*image_id)? })
+            LibraryCommand::CreateVersion { image_id } => {
+                json!({ "id": self.create_version(*image_id)? })
             }
             LibraryCommand::RemoveImages { image_ids } => {
                 json!({ "removed": self.remove_images(image_ids)? })

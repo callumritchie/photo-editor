@@ -70,14 +70,14 @@ shot() { # name, then env pairs
 }
 HERO=$(index_of Leica-Q_Typ_116.dng); RIVER=$(index_of Pentax-K-1.pef); COAST=$(index_of Ricoh-GR_III.dng)
 echo "screens:"
-shot develop  PE_START_MODE=loupe PE_START_INDEX="$HERO" PE_PANEL_SECTIONS=Tone,Presence PE_SNAPSHOT_DELAY=25
+shot develop  PE_START_MODE=develop PE_START_INDEX="$HERO" PE_PANEL_SECTIONS="Tone,Definition & Color" PE_SNAPSHOT_DELAY=25
 shot library  PE_START_INDEX="$HERO" PE_SNAPSHOT_DELAY=8
-shot masks    PE_START_MODE=loupe PE_START_INDEX="$RIVER" PE_ADD_MASK=linear PE_SNAPSHOT_DELAY=20
-shot crop     PE_START_MODE=loupe PE_START_INDEX="$COAST" PE_START_CROP=1 PE_SNAPSHOT_DELAY=20
+shot masks    PE_START_MODE=develop PE_START_INDEX="$RIVER" PE_ADD_MASK=linear PE_SNAPSHOT_DELAY=20
+shot crop     PE_START_MODE=develop PE_START_INDEX="$COAST" PE_START_CROP=1 PE_SNAPSHOT_DELAY=20
 shot keywords PE_SHOW_KEYWORDS=1 PE_START_INDEX="$RIVER" PE_SNAPSHOT_DELAY=8
 
 echo "gif:"
-open -n -W --env PE_CATALOG="$LIB" --env PE_WINDOW_SIZE=1280x800 --env PE_START_MODE=loupe --env PE_START_INDEX="$HERO" \
+open -n -W --env PE_CATALOG="$LIB" --env PE_WINDOW_SIZE=1280x800 --env PE_START_MODE=develop --env PE_START_INDEX="$HERO" \
   --env PE_PANEL_SECTIONS=Tone --env PE_SNAPSHOT_FRAMES="$WORK/frames" --env PE_SNAPSHOT_FRAME_COUNT=24 "$APP"
 swift scripts/make-gif.swift "$OUT/develop-drag.gif" 900 0.09 "$WORK"/frames/frame_*.png
 

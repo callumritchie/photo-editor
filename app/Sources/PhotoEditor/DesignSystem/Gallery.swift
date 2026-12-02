@@ -5,7 +5,7 @@ import SwiftUI
 /// the same inputs the app uses (break-ui: change the data, not the component).
 struct GalleryView: View {
     @State private var worst = ProcessInfo.processInfo.environment["PE_GALLERY_WORST"] != nil
-    @State private var mode: ViewMode = .loupe
+    @State private var mode: ViewMode = .single
     @State private var open = true
     @State private var values: [String: Double] = [:]
     @State private var curve: [[Double]] = []
@@ -87,7 +87,7 @@ struct GalleryView: View {
                                                                     set: { values[s.key] = $0 }), onCommit: {})
                             }
                         }
-                        PanelSection(title: "Presence", isExpanded: .constant(false)) { EmptyView() }
+                        PanelSection(title: "Definition & Color", isExpanded: .constant(false)) { EmptyView() }
                     }
                     .frame(width: FX.S.inspectorWidth)
                     .padding(.bottom, FX.S.s3)

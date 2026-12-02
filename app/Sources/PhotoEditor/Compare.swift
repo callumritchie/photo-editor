@@ -197,7 +197,7 @@ struct OriginalPill: View {
     }
 }
 
-/// Original · Split, in the loupe bar under the photo.
+/// Original · Split, in the photo bar under the photo.
 struct CompareControl: View {
     @ObservedObject var model: DevelopModel
 

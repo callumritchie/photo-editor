@@ -23,17 +23,17 @@ pub mod look;
 pub mod masks;
 pub mod matching;
 pub mod orient;
+pub mod perspective;
 pub mod region;
 pub mod select;
 pub mod settings;
 pub mod tone;
-pub mod upright;
 pub mod wb;
 
 pub use settings::{
     Calibration, Crop, Demosaic, GradeWheel, Grading, Grain, Hsl, LensCorrection, NoiseReduction,
     ParametricCurve, ProfileMode, Settings, Sharpening, Transform, Treatment, Vignette,
-    WhiteBalance, HUE_BANDS, PROCESS_VERSION,
+    WhiteBalance, HUE_BANDS, RENDER_VERSION,
 };
 
 pub use pe_colour::ColorSpace;
@@ -444,7 +444,7 @@ pub fn mask_overlay(
     Ok(Some((ow, oh, data.chunks(3).map(|p| p[0]).collect())))
 }
 
-/// OKLab of the pixel at frame fractions (fx, fy) as colour-range masks see it (after the global
+/// OKLab of the pixel at frame fractions (fx, fy) as colour-pick masks see it (after the global
 /// tone stage), for picking a colour.
 pub fn pick_color(
     frame: &RawFrame,
@@ -461,7 +461,7 @@ pub fn pick_color(
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PixelSample {
-    /// OKLab after the global tone stage, before the colour stage (what colour-range masks and the
+    /// OKLab after the global tone stage, before the colour stage (what colour-pick masks and the
     /// colour mixer's hue bands see). Stays put while a targeted mixer drag changes the colour.
     pub oklab: [f32; 3],
     /// The same as OKLCh: lightness, chroma, hue in degrees (0..360).

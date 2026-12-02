@@ -1,4 +1,4 @@
-//! Presets: editing, our file format, Adobe-style XMP import, amount, applying to many photos and at
+//! Presets: editing, our file format, XMP develop preset import, amount, applying to many photos and at
 //! import.
 use std::path::Path;
 
@@ -215,7 +215,7 @@ fn preset_applied_at_import() {
 }
 
 #[test]
-fn adobe_style_xmp_presets_map_onto_our_settings() {
+fn xmp_develop_presets_map_onto_our_settings() {
     let (_t, mut cat, _) = setup(1);
     let xmp = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -274,7 +274,7 @@ fn adobe_style_xmp_presets_map_onto_our_settings() {
         Group::Exposure,
         Group::Contrast,
         Group::Shadows,
-        Group::Presence,
+        Group::Definition,
         Group::Color,
         Group::ColorMixer,
         Group::ColorGrading,

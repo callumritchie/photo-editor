@@ -133,7 +133,7 @@ CREATE TABLE export_presets (
 "#;
 
 /// v4: library organisation. Collections (static, smart, and sets that contain them), hierarchical
-/// keywords, virtual copies (extra image rows sharing a file, each with its own develop settings) and
+/// keywords, versions (extra image rows sharing a file, each with its own develop settings) and
 /// stacks.
 const V4: &str = r#"
 CREATE TABLE stacks (
@@ -154,7 +154,7 @@ CREATE TABLE collections (
     parent_id  INTEGER REFERENCES collections(id) ON DELETE CASCADE,
     kind       TEXT NOT NULL CHECK (kind IN ('set', 'collection', 'smart')),
     name       TEXT NOT NULL,
-    rules      TEXT,                     -- smart collections: JSON rule set (see rules.rs)
+    rules      TEXT,                     -- auto collections: JSON rule set (see rules.rs)
     created_at INTEGER NOT NULL
 );
 CREATE INDEX collections_parent ON collections (parent_id);

@@ -18,13 +18,12 @@ Most sources below are vendor blogs or trade press. Vendor claims about accuracy
 
 | Product | AI features relevant to a raw editor | Notes |
 |---|---|---|
-| Adobe Lightroom Classic 16 / Lightroom 10 | Assisted culling (blur, closed eyes, framing) with a Survey view; adaptive presets (auto subject/sky masks plus a look); AI depth masks; autofocus-point overlay; AI blemish removal; batch AI adjustments in the background | "Prompt to Edit" (early access, desktop) regenerates the image with a third-party image model, which is out of scope by our rule. A chat assistant exists only in a mobile preview. [1][2][3][4] |
-| Capture One | Smart Adjustments (matches exposure and WB to a reference face across a set), Match Look, AI crop, Snap to Eye, auto dust removal, assisted masking | Models trained on licensed images, not on user work. [5][6] |
-| DxO PhotoLab 9–10 | Click/box AI masks, DeepPRIME raw denoise | All AI runs on device. [7][8] |
-| darktable 5.6 (open source) | Opt-in AI: click-to-mask (SAM 2.1, SegNext), raw denoise before demosaic (RawNIND), RGB denoise, 2×/4× upscale | ONNX Runtime; models downloaded separately, not bundled; off by default. The closest licence-compatible precedent. [9][10] |
-| Aftershoot, Narrative Select, FilterPixel, Evoto | Culling: closed eyes, missed focus, duplicates, best of burst | Aftershoot works offline; Imagen and FilterPixel culling needs the cloud. [11][12] |
-| Imagen Intelligent Studio | A personal "AI Profile" learned from the photographer's own past edits; plain-language find-and-edit; manual raw editing | Cloud-based. [13][14] |
-| Luminar Neo | Generative erase, face and body AI | Mostly out of scope. [8] |
+| Capture One | Smart Adjustments (matches exposure and WB to a reference face across a set), Match Look, AI crop, Snap to Eye, auto dust removal, assisted masking | Models trained on licensed images, not on user work. [1][2] |
+| DxO PhotoLab 9–10 | Click/box AI masks, DeepPRIME raw denoise | All AI runs on device. [3][4] |
+| darktable 5.6 (open source) | Opt-in AI: click-to-mask (SAM 2.1, SegNext), raw denoise before demosaic (RawNIND), RGB denoise, 2×/4× upscale | ONNX Runtime; models downloaded separately, not bundled; off by default. The closest licence-compatible precedent. [5][6] |
+| Aftershoot, Narrative Select, FilterPixel, Evoto | Culling: closed eyes, missed focus, duplicates, best of burst | Aftershoot works offline; Imagen and FilterPixel culling needs the cloud. [7][8] |
+| Imagen Intelligent Studio | A personal "AI Profile" learned from the photographer's own past edits; plain-language find-and-edit; manual raw editing | Cloud-based. [9][10] |
+| Luminar Neo | Generative erase, face and body AI | Mostly out of scope. [4] |
 
 **Gap:** no mainstream editor offers a language interface whose output is **reviewable slider changes** rather than regenerated pixels. Fixtone's `DevelopCommand` JSON executor (the same path that `pe develop` uses) already provides the target format.
 
@@ -33,14 +32,14 @@ Most sources below are vendor blogs or trade press. Vendor claims about accuracy
 | # | Feature | Kind | Approach | Builds on |
 |---|---|---|---|---|
 | 1 | **Describe an edit:** "warmer, lift the shadows, calm the sky". The proposed slider changes appear as a diff to accept or reject; accepting makes one history step | AI-native | LLM with structured JSON output constrained to the `DevelopCommand` schema; input is the preview, current settings and histogram stats | `DevelopCommand` executor, history (M3) |
-| 2 | **Culling assist:** sharpness and closed-eye flags, burst and near-duplicate groups, best-of-group pick, a Survey view | AI-enhanced | Apple Vision face landmarks plus a Laplacian-variance focus measure on face regions; Vision feature prints for similarity; Vision `CalculateImageAestheticsScoresRequest` (macOS 15+) for ranking and its "utility" flag | flags, stacks (M7), thumbnails |
+| 2 | **Culling assist:** sharpness and closed-eye flags, burst and near-duplicate groups, best-of-group pick, a Lineup view | AI-enhanced | Apple Vision face landmarks plus a Laplacian-variance focus measure on face regions; Vision feature prints for similarity; Vision `CalculateImageAestheticsScoresRequest` (macOS 15+) for ranking and its "utility" flag | flags, stacks (M7), thumbnails |
 | 3 | **Match across a set:** consistent exposure and WB, keyed to faces or to a reference photo | AI-enhanced | Vision face boxes plus `sample_point` statistics give parameter deltas per photo | `neutral_white_balance`, sync (M3) |
 | 4 | **Learn my style:** an Auto button trained on the user's own history | AI-enhanced | Small regressor (image statistics → settings) trained locally on catalog history; no data leaves the Mac | history, settings digest |
-| 5 | **Click-to-mask**, depth-range masks, people-part masks (skin, eyes, hair) | AI-enhanced | SAM 2.1 (Apache-2.0) and Depth Anything V2 Small (Apache-2.0) via Core ML; Vision person segmentation | mask stack (M8) |
-| 6 | **Adaptive presets:** a preset can carry "subject" or "sky" masks | AI-enhanced | Existing Select Subject / Select Sky, plus the planned trained sky model | presets (M3), masks (M8) |
-| 7 | **Natural-language search and smart collections:** "eyes-closed rejects from Tuesday" | AI-native | LLM → smart-collection rule JSON; optional content search with on-device image embeddings; Vision classification and OCR for auto keywords | smart collections (M7) |
+| 5 | **Click-to-mask**, distance-range masks, people-part masks (skin, eyes, hair) | AI-enhanced | SAM 2.1 (Apache-2.0) and Depth Anything V2 Small (Apache-2.0) via Core ML; Vision person segmentation | mask stack (M8) |
+| 6 | **Fitted presets:** a preset can carry "subject" or "sky" masks | AI-enhanced | Existing Subject and Sky masks, plus the planned trained sky model | presets (M3), masks (M8) |
+| 7 | **Natural-language search and auto collections:** "eyes-closed rejects from Tuesday" | AI-native | LLM → auto-collection rule JSON; optional content search with on-device image embeddings; Vision classification and OCR for auto keywords | auto collections (M7) |
 | 8 | **Edit coach:** explains what is clipped or off, and suggests changes as a diff | AI-native | LLM over histogram, clipping stats and current settings | M10 readout and clipping |
-| 9 | Auto upright and crop suggestion | AI-enhanced | Line detection plus Vision horizon and saliency | M6 follow-up |
+| 9 | auto perspective and crop suggestion | AI-enhanced | Line detection plus Vision horizon and saliency | M6 follow-up |
 | 10 | Raw AI denoise (left out for now, 2026-11-30: see ROADMAP M11) | grey zone | RawNIND-style model via Core ML; check the licence first | pipeline stage before demosaic |
 
 **Explicitly out:** generative remove, fill or expand; sky replacement; face or body warping; relighting; prompt-to-regenerate; background swap.
@@ -84,7 +83,7 @@ Prompt caching of the fixed system prompt and schema lowers the input cost furth
 
 ## Design-pass jobs (when a feature is built)
 
-- `/prototype`: the describe-edit diff sheet and the Survey view.
+- `/prototype`: the describe-edit diff sheet and the Lineup view.
 - `apple-design`: sheet presentation and the motion of the diff.
 - `emil-design-eng`: accept and reject affordances, plus hover and press states.
 - `break-ui`: long prompts, empty and 1,000-photo bursts, and a model that returns nothing usable.
@@ -93,20 +92,16 @@ Prompt caching of the fixed system prompt and schema lowers the input cost furth
 
 ## Sources
 
-1. Imagen AI, "Adobe MAX 2026: Every Lightroom Announcement" (vendor blog): https://imagen-ai.com/post/adobe-max-2026-lightroom/
-2. Newsshooter, "Adobe releases Lightroom Classic 16.0 and Lightroom 10.0": https://www.newsshooter.com/2026/11/10/adobe-releases-lightroom-classic-16-0-and-lightroom-10-0-glow-vectorscope-ai-depth-masks-and-tethering-on-lightroom-desktop/
-3. Digital Camera World, "Adobe has quietly added an experimental Prompt to Edit tool": https://www.digitalcameraworld.com/photography/photo-editing/nano-banana-is-now-inside-lightroom-adobe-has-quietly-added-an-experimental-prompt-to-edit-tool-that-regenerates-images-inside-lightroom
-4. Fstoppers, "Lightroom Classic February 2026: Firefly and smarter culling": https://fstoppers.com/lightroom/lightroom-classic-february-2026-update-firefly-webp-and-smarter-culling-900377
-5. Capture One, "Assisted editing": https://www.captureone.com/explore-features/assisted-editing
-6. Fstoppers, "Capture One's AI update": https://fstoppers.com/artificial-intelligence/capture-ones-ai-update-faster-retouching-less-hassle-701285
-7. PetaPixel, "DxO releases PhotoLab 10": https://petapixel.com/2026/09/01/dxo-releases-photolab-10-with-ai-add-ons-masking-and-color-grading-updates/
-8. Digital Camera World, "DxO PhotoLab 9 debuts AI-powered masking": https://www.digitalcameraworld.com/tech/software/dxo-photolab-9-debuts-ai-powered-masking-in-new-era-of-raw-photo-editing-software
-9. darktable, "darktable 5.6.0 released": https://www.darktable.org/2026/06/darktable-5.6.0-released/
-10. darktable 5.6 manual, "AI overview": https://docs.darktable.org/usermanual/5.6/en/special-topics/ai/overview/
-11. Aftershoot, "Best culling software in 2026" (vendor blog): https://aftershoot.com/blog/best-culling-software/
-12. Imagen AI, "Best AI photo culling tools" (vendor blog): https://imagen-ai.com/valuable-tips/best-ai-photo-culling-tools-photographers/
-13. PetaPixel, "Imagen's new Intelligent Studio": https://petapixel.com/2026/09/29/imagens-new-intelligent-studio-aims-to-rethink-how-photographers-edit/
-14. Imagen, "Intelligent Studio" (vendor page): https://imagen-ai.com/intelligent-studio/
-15. Apple, Vision `CalculateImageAestheticsScoresRequest`: https://developer.apple.com/documentation/vision/calculateimageaestheticsscoresrequest
-16. Apple, Foundation Models framework: https://developer.apple.com/documentation/foundationmodels
-17. Apple Newsroom, "Foundation Models framework" (September 2025): https://www.apple.com/uk/newsroom/2025/09/apples-foundation-models-framework-unlocks-new-intelligent-app-experiences/
+1. Capture One, "Assisted editing": https://www.captureone.com/explore-features/assisted-editing
+2. Fstoppers, "Capture One's AI update": https://fstoppers.com/artificial-intelligence/capture-ones-ai-update-faster-retouching-less-hassle-701285
+3. PetaPixel, "DxO releases PhotoLab 10": https://petapixel.com/2026/09/01/dxo-releases-photolab-10-with-ai-add-ons-masking-and-color-grading-updates/
+4. Digital Camera World, "DxO PhotoLab 9 debuts AI-powered masking": https://www.digitalcameraworld.com/tech/software/dxo-photolab-9-debuts-ai-powered-masking-in-new-era-of-raw-photo-editing-software
+5. darktable, "darktable 5.6.0 released": https://www.darktable.org/2026/06/darktable-5.6.0-released/
+6. darktable 5.6 manual, "AI overview": https://docs.darktable.org/usermanual/5.6/en/special-topics/ai/overview/
+7. Aftershoot, "Best culling software in 2026" (vendor blog): https://aftershoot.com/blog/best-culling-software/
+8. Imagen AI, "Best AI photo culling tools" (vendor blog): https://imagen-ai.com/valuable-tips/best-ai-photo-culling-tools-photographers/
+9. PetaPixel, "Imagen's new Intelligent Studio": https://petapixel.com/2026/09/29/imagens-new-intelligent-studio-aims-to-rethink-how-photographers-edit/
+10. Imagen, "Intelligent Studio" (vendor page): https://imagen-ai.com/intelligent-studio/
+11. Apple, Vision `CalculateImageAestheticsScoresRequest`: https://developer.apple.com/documentation/vision/calculateimageaestheticsscoresrequest
+12. Apple, Foundation Models framework: https://developer.apple.com/documentation/foundationmodels
+13. Apple Newsroom, "Foundation Models framework" (September 2025): https://www.apple.com/uk/newsroom/2025/09/apples-foundation-models-framework-unlocks-new-intelligent-app-experiences/

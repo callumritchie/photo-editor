@@ -1,7 +1,7 @@
-//! Auto upright and crop suggestions.
+//! auto perspective and crop suggestions.
 //!
-//! Upright measures the straight lines of the rendered picture (edge orientation weighted by edge
-//! strength, the structure-tensor approach) and steps the straighten angle (and, for "upright", the
+//! This module measures the straight lines of the rendered picture (edge orientation weighted by edge
+//! strength, the structure-tensor approach) and steps the straighten angle (and, for "vertical", the
 //! vertical perspective) until near-horizontal lines are level and near-vertical lines are upright.
 //! Measuring the render makes it independent of how the geometry sliders are defined. The results are
 //! ordinary slider values for the photographer to accept or not.
@@ -145,7 +145,7 @@ pub fn line_stats(img: &RgbImage) -> LineStats {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum UprightMode {
+pub enum PerspectiveMode {
     /// Straighten: verticals upright, or the horizon level when there are no verticals.
     Level,
     /// Make vertical lines upright: straighten plus vertical perspective.
@@ -155,7 +155,7 @@ pub enum UprightMode {
 /// Straighten angle and vertical perspective that make the picture upright.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UprightResult {
+pub struct PerspectiveResult {
     pub angle: f32,
     pub vertical: f32,
     /// Remaining tilt in degrees after the correction.
@@ -173,18 +173,18 @@ fn measure(frame: &RawFrame, s: &Settings) -> Result<LineStats, RenderError> {
     Ok(line_stats(&render_display(frame, &s)?))
 }
 
-/// Suggest a straighten angle (and vertical perspective for [`UprightMode::Vertical`]). Work on a
+/// Suggest a straighten angle (and vertical perspective for [`PerspectiveMode::Vertical`]). Work on a
 /// preview-sized frame. `None` when the picture has too few straight lines to judge.
-pub fn suggest_upright(
+pub fn suggest_perspective(
     frame: &RawFrame,
     settings: &Settings,
-    mode: UprightMode,
-) -> Result<Option<UprightResult>, RenderError> {
+    mode: PerspectiveMode,
+) -> Result<Option<PerspectiveResult>, RenderError> {
     let mut s = settings.clone();
     // Horizontals recede in perspective (a countertop at an angle), verticals mostly don't, so the
     // verticals decide unless the horizontals agree with them or there are no verticals (a horizon).
     let tilt = |st: &LineStats| match (st.horizontal_tilt, st.vertical_tilt) {
-        (Some(h), Some(v)) if mode == UprightMode::Level && (h - v).abs() < 1.5 => {
+        (Some(h), Some(v)) if mode == PerspectiveMode::Level && (h - v).abs() < 1.5 => {
             Some((h + v) / 2.0)
         }
         (_, Some(v)) => Some(v),
@@ -220,7 +220,7 @@ pub fn suggest_upright(
         let Some(nt) = tilt(&st) else { break };
         t = nt;
     }
-    if mode == UprightMode::Vertical {
+    if mode == PerspectiveMode::Vertical {
         if let Some(mut c) = st.convergence {
             let mut prev: Option<(f32, f32)> = None;
             for _ in 0..5 {
@@ -243,7 +243,7 @@ pub fn suggest_upright(
         }
     }
     let residual = tilt(&measure(frame, &s)?).unwrap_or(0.0).abs();
-    Ok(Some(UprightResult {
+    Ok(Some(PerspectiveResult {
         angle: s.crop.angle,
         vertical: s.transform.vertical,
         residual,

@@ -31,7 +31,7 @@ struct KeywordItem: Codable, Identifiable, Hashable {
     var depth: Int { path.components(separatedBy: " > ").count - 1 }
 }
 
-/// A flat rule set as edited in the smart collection editor (nested groups made elsewhere are kept
+/// A flat rule set as edited in the auto collection editor (nested groups made elsewhere are kept
 /// as they are by the core but shown here only at the top level).
 struct RuleSetModel: Codable, Hashable {
     var match: String = "all"
@@ -97,7 +97,7 @@ struct RuleField {
         RuleField(id: "shutterSpeed", label: "Shutter speed (s)", kind: .number),
         RuleField(id: "captureDate", label: "Capture date", kind: .date),
         RuleField(id: "edited", label: "Edited", kind: .bool),
-        RuleField(id: "virtualCopy", label: "Virtual copy", kind: .bool),
+        RuleField(id: "version", label: "Version", kind: .bool),
         RuleField(id: "collection", label: "Collection", kind: .collection),
         RuleField(id: "subject", label: "Subject (from analysis)", kind: .text),
         RuleField(id: "photoText", label: "Text in photo", kind: .text),

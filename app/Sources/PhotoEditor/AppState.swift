@@ -10,7 +10,7 @@ enum SidebarItem: Hashable {
     case keyword(Int64)
 }
 
-enum ViewMode { case grid, loupe, survey }
+enum ViewMode { case grid, single, lineup }
 
 @MainActor
 final class AppState: ObservableObject {
@@ -34,8 +34,8 @@ final class AppState: ObservableObject {
     @Published var askFocusRequest = 0
     /// Match exposure and colour across the selection (sheet).
     @Published var showMatch = false
-    /// Photos shown side by side in Survey (2-8).
-    @Published var surveyIds: [Int64] = []
+    /// Photos shown side by side in Lineup (2-8).
+    @Published var lineupIds: [Int64] = []
     @Published var labelFilter: String?
     @Published var sort = "captureTime"
     @Published var descending = false
@@ -88,28 +88,28 @@ final class AppState: ObservableObject {
             errorMessage = "Could not open catalog at \(catalogPath): \(error.localizedDescription)"
         }
         reload()
-        // Development aids for smoke tests: PE_START_MODE=loupe, PE_START_INDEX=n.
+        // Development aids for smoke tests: PE_START_MODE=develop, PE_START_INDEX=n.
         let envs = ProcessInfo.processInfo.environment
         if let i = Int(envs["PE_START_INDEX"] ?? ""), images.indices.contains(i) { select(images[i].id) }
-        mode = envs["PE_START_MODE"] == "loupe" ? .loupe : .grid
-        // PE_START_MODE=survey: survey the first PE_SURVEY_COUNT photos (default 4).
-        if envs["PE_START_MODE"] == "survey" {
-            enterSurvey(Array(images.prefix(Int(envs["PE_SURVEY_COUNT"] ?? "") ?? 4).map(\.id)))
+        mode = envs["PE_START_MODE"] == "develop" ? .single : .grid
+        // PE_START_MODE=lineup: show the first PE_LINEUP_COUNT photos (default 4).
+        if envs["PE_START_MODE"] == "lineup" {
+            enterLineup(Array(images.prefix(Int(envs["PE_LINEUP_COUNT"] ?? "") ?? 4).map(\.id)))
         }
         // PE_DOWNLOAD_MODELS=1: fetch the on-device models through the normal download path (smoke tests).
         if envs["PE_DOWNLOAD_MODELS"] != nil {
             Task { for m in ModelStore.all { await ModelStore.shared.download(m) } }
         }
-        // PE_NEW_SMART=1: the New Smart Collection sheet; PE_SHOW_MATCH=n: Match for the first n photos.
+        // PE_NEW_AUTO_COLLECTION=1: the New Auto Collection sheet; PE_SHOW_MATCH=n: Match for the first n photos.
         if envs["PE_FIND_SIMILAR"] != nil { findSimilarShots() }
-        if envs["PE_NEW_SMART"] != nil { collectionSheet = .create(kind: "smart", parentId: nil) }
+        if envs["PE_NEW_AUTO_COLLECTION"] != nil { collectionSheet = .create(kind: "smart", parentId: nil) }
         if let n = Int(envs["PE_SHOW_MATCH"] ?? ""), images.count >= 2 {
             selection = Set(images.prefix(n).map(\.id)); focused = images.first?.id; showMatch = true
         }
         // PE_AI_FILTER=eyesClosed|softFocus|bestPick|notAnalysed (UI snapshots).
         if let f = envs["PE_AI_FILTER"] { aiFilter = f; reload() }
         showKeywords = envs["PE_SHOW_KEYWORDS"] != nil
-        // PE_EDIT_COLLECTION=<id>: open a smart collection's rule editor (UI snapshots).
+        // PE_EDIT_COLLECTION=<id>: open a auto collection's rule editor (UI snapshots).
         if let cid = Int64(envs["PE_EDIT_COLLECTION"] ?? ""), let c = collections.first(where: { $0.id == cid }) {
             collectionSheet = .edit(c)
         }
@@ -188,7 +188,7 @@ final class AppState: ObservableObject {
 
     // MARK: develop
 
-    /// The editing session for the focused photo (created on demand in loupe mode).
+    /// The editing session for the focused photo (created on demand in the single-photo view).
     func developSession() -> DevelopModel? {
         guard let core, let item = focusedItem else { return nil }
         if develop?.item.id != item.id {
@@ -206,7 +206,7 @@ final class AppState: ObservableObject {
         pendingRenders = core?.pendingRenders ?? 0
     }
 
-    /// Cached loupe preview for an instant first image (not queued: the loupe renders it live).
+    /// Cached full-size preview for an instant first image (not queued: the single-photo view renders it live).
     func cachedPreview(_ id: Int64) async -> NSImage? {
         guard let core else { return nil }
         return await Task.detached(priority: .userInitiated) { core.preview(id, queueIfStale: false)?.image }.value
@@ -337,7 +337,7 @@ final class AppState: ObservableObject {
         catch { errorMessage = error.localizedDescription }
     }
 
-    /// Import preset files (`.pepreset`, Adobe-style `.xmp`) chosen by the user.
+    /// Import preset files (`.pepreset`, XMP develop presets) chosen by the user.
     func importPresets() {
         guard let core else { return }
         let panel = NSOpenPanel()
@@ -362,8 +362,8 @@ final class AppState: ObservableObject {
         presetImport = result
     }
 
-    func undo() { if mode == .loupe { developSession()?.undo() } }
-    func redo() { if mode == .loupe { developSession()?.redo() } }
+    func undo() { if mode == .single { developSession()?.undo() } }
+    func redo() { if mode == .single { developSession()?.redo() } }
 
     // MARK: selection and navigation
 
@@ -416,7 +416,7 @@ final class AppState: ObservableObject {
         for i in images.indices where ids.contains(images[i].id) { images[i].label = new }
     }
 
-    /// Shared keyboard handling for grid and loupe. Returns true if handled.
+    /// Shared keyboard handling for grid and single-photo view. Returns true if handled.
     func handleKey(_ chars: String) -> Bool {
         switch chars.lowercased() {
         case "0", "1", "2", "3", "4", "5": setRating(Int(chars)!)
@@ -429,7 +429,7 @@ final class AppState: ObservableObject {
         case "9": toggleLabel("blue")
         // Mode keys switch instantly: keyboard actions never animate.
         case "g": mode = .grid
-        case "n": enterSurvey()
+        case "n": enterLineup()
         case "d": enterDevelop()
         default: return false
         }
@@ -471,22 +471,22 @@ final class AppState: ObservableObject {
         reload()
     }
 
-    /// Survey the selection (2-8 photos), else the focused photo and its neighbours.
-    func enterSurvey(_ ids: [Int64]? = nil) {
+    /// Line up the selection (2-8 photos), else the focused photo and its neighbours.
+    func enterLineup(_ ids: [Int64]? = nil) {
         var pick = ids ?? images.map(\.id).filter { selection.contains($0) }
         if pick.count < 2, let f = focused, let i = images.firstIndex(where: { $0.id == f }) {
             pick = Array(images[i..<min(images.count, i + 4)].map(\.id))
         }
         guard pick.count >= 2 else { return }
-        surveyIds = Array(pick.prefix(8))
-        focused = surveyIds.first
-        mode = .survey
+        lineupIds = Array(pick.prefix(8))
+        focused = lineupIds.first
+        mode = .lineup
     }
 
-    func removeFromSurvey(_ id: Int64) {
-        surveyIds.removeAll { $0 == id }
-        if surveyIds.count < 2 { mode = .grid; return }
-        if focused == id { focused = surveyIds.first }
+    func removeFromLineup(_ id: Int64) {
+        lineupIds.removeAll { $0 == id }
+        if lineupIds.count < 2 { mode = .grid; return }
+        if focused == id { focused = lineupIds.first }
     }
 
     /// Group bursts and near-duplicates in the selection (or everything shown).
@@ -513,7 +513,7 @@ final class AppState: ObservableObject {
     /// Develop needs a photo: use the focused one, else the first shown.
     func enterDevelop() {
         if focused == nil, let first = images.first { select(first.id) }
-        if focused != nil { mode = .loupe }
+        if focused != nil { mode = .single }
     }
 
     // MARK: import
@@ -682,12 +682,12 @@ final class AppState: ObservableObject {
         library(["command": "deleteKeyword", "id": id])
     }
 
-    func createVirtualCopies(_ ids: [Int64]) {
+    func createVersions(_ ids: [Int64]) {
         guard let core else { return }
         var last: Int64?
         for id in ids {
             struct Created: Decodable { let id: Int64 }
-            do { last = (try core.library(["command": "createVirtualCopy", "imageId": id]) as Created).id }
+            do { last = (try core.library(["command": "createVersion", "imageId": id]) as Created).id }
             catch { errorMessage = error.localizedDescription }
         }
         reload()

@@ -309,7 +309,7 @@ fn number_after(text: &str, word: &str) -> Option<f64> {
     digits.parse().ok()
 }
 
-/// Smart-collection rules: every expected rule is there; nothing possible when not possible.
+/// Auto-collection rules: every expected rule is there; nothing possible when not possible.
 pub fn check_rules(e: &CollectionExpect, answer: &Value) -> Vec<Outcome> {
     let rules = answer["rules"].as_array().cloned().unwrap_or_default();
     let mut out = Vec::new();

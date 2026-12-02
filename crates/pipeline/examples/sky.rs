@@ -1,4 +1,4 @@
-//! Select Sky on a raw file and write the mask as an 8-bit PGM: `sky FILE OUT.pgm`.
+//! Sky mask on a raw file and write the mask as an 8-bit PGM: `sky FILE OUT.pgm`.
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let frame = pe_raw::decode_file(&a[1]).unwrap();

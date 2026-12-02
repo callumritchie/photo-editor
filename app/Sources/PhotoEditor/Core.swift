@@ -31,7 +31,7 @@ struct ImageItem: Codable, Identifiable, Hashable {
     /// Culling badges from photo analysis; nil until analysed.
     var analysis: AnalysisBadges?
 
-    /// File name, plus the copy name for virtual copies.
+    /// File name, plus the copy name for versions.
     var displayName: String { copyName.map { "\(name) (\($0))" } ?? name }
 
     var exposureSummary: String {
@@ -133,7 +133,7 @@ final class Core: @unchecked Sendable {
         renderCallback = box
     }
 
-    /// Cached loupe preview and whether it shows the current settings. With `queueIfStale`, a missing
+    /// Cached full-size preview and whether it shows the current settings. With `queueIfStale`, a missing
     /// or stale preview is queued for a background render.
     func preview(_ id: Int64, queueIfStale: Bool) -> (image: NSImage, fresh: Bool)? {
         var len = 0

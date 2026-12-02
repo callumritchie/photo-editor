@@ -39,7 +39,7 @@ impl Drop for PeCatalog {
 /// `(ctx, image_id, thumbnail_changed)`.
 pub type PeRenderedFn = extern "C" fn(*mut c_void, i64, bool);
 
-/// Pending background renders (loupe previews and edited thumbnails), most urgent first.
+/// Pending background renders (full-size previews and edited thumbnails), most urgent first.
 #[derive(Default)]
 struct RenderQueue {
     queue: Mutex<VecDeque<i64>>,
@@ -341,7 +341,7 @@ pub unsafe extern "C" fn pe_catalog_thumbnail(
     }
 }
 
-/// Cached loupe preview JPEG (free with `pe_bytes_free`), or NULL. `out_fresh` reports whether it
+/// Cached full-size preview JPEG (free with `pe_bytes_free`), or NULL. `out_fresh` reports whether it
 /// shows the current settings; when missing or stale and `queue_if_stale`, a background render is
 /// queued (pass false for a photo that is about to be rendered live anyway).
 #[no_mangle]
@@ -657,9 +657,9 @@ pub unsafe extern "C" fn pe_catalog_export_preset(h: *mut PeCatalog, id: i64) ->
     }
 }
 
-/// Import a preset file's text (`.pepreset` or Adobe-style `.xmp`, told apart by `file_name`):
+/// Import a preset file's text (`.pepreset` or an XMP develop preset, told apart by `file_name`):
 /// `{"preset", "applied", "approximated", "leftOut", "unmapped"}` (the last three are lists of what an
-/// Adobe-style XMP could not carry over exactly: plain-language labels, and the raw `crs:` names).
+/// XMP preset could not carry over exactly: plain-language labels, and the raw `crs:` names).
 #[no_mangle]
 pub unsafe extern "C" fn pe_catalog_import_preset(
     h: *mut PeCatalog,
@@ -811,7 +811,7 @@ pub unsafe extern "C" fn pe_catalog_export_json(
     json_out(&pe_export::export(&items, &settings, &mut cb))
 }
 
-/// Run a library command (collections, keywords, virtual copies, stacks); see
+/// Run a library command (collections, keywords, versions, stacks); see
 /// `pe_catalog::LibraryCommand`. Returns its JSON result or `{"error": ...}`.
 #[no_mangle]
 pub unsafe extern "C" fn pe_catalog_library_json(
@@ -894,7 +894,7 @@ pub unsafe extern "C" fn pe_assist_coach_json(
     }
 }
 
-/// Smart-collection rules from a description (blocking). See pe_ffi.h.
+/// Auto-collection rules from a description (blocking). See pe_ffi.h.
 #[no_mangle]
 pub unsafe extern "C" fn pe_assist_rules_json(
     h: *mut PeCatalog,
@@ -1093,7 +1093,7 @@ pub unsafe extern "C" fn pe_image_mask_overlay(
     }
 }
 
-/// OKLab colour (as colour-range masks see it) at frame fractions (fx, fy) into `out[3]`.
+/// OKLab colour (as colour-pick masks see it) at frame fractions (fx, fy) into `out[3]`.
 #[no_mangle]
 pub unsafe extern "C" fn pe_image_pick_color(
     img: *mut PeImage,
@@ -1395,7 +1395,7 @@ pub unsafe extern "C" fn pe_image_map_points(
     true
 }
 
-/// Select Sky on the preview (default rendering, oriented, uncropped). Returns an 8-bit grey raster
+/// Sky mask on the preview (default rendering, oriented, uncropped). Returns an 8-bit grey raster
 /// (free with `pe_bytes_free(p, w*h)`), or NULL.
 #[no_mangle]
 pub unsafe extern "C" fn pe_image_select_sky(
