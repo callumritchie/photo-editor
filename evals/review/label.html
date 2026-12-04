@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judge labels</title>
+<style>
+  :root {
+    --canvas: #161618; --panel: #1f1f22; --raised: #2a2a2e; --line: #ffffff1a;
+    --text: #ededef; --muted: #a8a8b0; --faint: #74747c;
+    --accent: #ff8a2b; --pass: #3fb27f; --fail: #e5534b; --skip: #8b8b94;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--text);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px;
+           padding: 10px 20px; background: #161618f2; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; font-weight: 600; margin: 0 8px 0 0; }
+  .tabs { display: flex; gap: 4px; background: var(--panel); padding: 3px; border-radius: 9px; }
+  .tab { border: 0; background: none; color: var(--muted); font: inherit; padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--raised); color: var(--text); }
+  .tab .n { font-variant-numeric: tabular-nums; color: var(--faint); margin-left: 6px; }
+  .bar { flex: 1; height: 4px; background: var(--panel); border-radius: 2px; overflow: hidden; max-width: 260px; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s ease-out; }
+  .pos { color: var(--muted); font-variant-numeric: tabular-nums; }
+  main { max-width: 1240px; margin: 0 auto; padding: 18px 20px 120px; }
+  .rubric { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; }
+  .rubric b { color: var(--text); }
+  .rubric p { margin: 4px 0; color: var(--muted); }
+  .ask { font-size: 18px; font-weight: 600; margin: 0 0 6px; line-height: 1.35; }
+  .ask small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 4px; }
+  .legend { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+  .imgs { display: grid; gap: 12px; }
+  .imgs.two { grid-template-columns: 1fr 1fr; }
+  figure { margin: 0; }
+  figure img { width: 100%; display: block; border-radius: 8px; background: #000; }
+  figcaption { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 0 0 6px; }
+  .one figure img { max-height: 68vh; object-fit: contain; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: #1b1b1ef7; border-top: 1px solid var(--line); }
+  .controls { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 10px; align-items: center; }
+  .btn { border: 1px solid var(--line); background: var(--raised); color: var(--text); font: inherit; font-weight: 600;
+         padding: 9px 16px; border-radius: 8px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+  .btn kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .btn:active { transform: scale(.97); }
+  .btn.pass[aria-pressed="true"] { background: var(--pass); border-color: var(--pass); color: #08140e; }
+  .btn.fail[aria-pressed="true"] { background: var(--fail); border-color: var(--fail); color: #1a0706; }
+  .btn.skip[aria-pressed="true"] { background: var(--skip); border-color: var(--skip); color: #111; }
+  .btn.pass[aria-pressed="true"] kbd, .btn.fail[aria-pressed="true"] kbd, .btn.skip[aria-pressed="true"] kbd { color: inherit; border-color: currentColor; }
+  .reason { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); color: var(--text);
+            font: inherit; padding: 9px 12px; border-radius: 8px; }
+  .reason:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .nav { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; padding: 8px; }
+  .saved { color: var(--faint); font-size: 12px; min-width: 52px; text-align: right; }
+  .note { color: var(--accent); font-size: 12px; }
+  @media (max-width: 760px) { .imgs.two { grid-template-columns: 1fr; } .bar { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } .btn:active { transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Judge labels</h1>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+  <span class="pos" id="pos"></span>
+</header>
+<main>
+  <div class="rubric" id="rubric"></div>
+  <div id="item"></div>
+</main>
+<footer>
+  <div class="controls">
+    <button class="nav" id="prev" title="Previous (←)">←</button>
+    <button class="btn pass" id="b-pass" aria-pressed="false">Pass <kbd>P</kbd></button>
+    <button class="btn fail" id="b-fail" aria-pressed="false">Fail <kbd>F</kbd></button>
+    <button class="btn skip" id="b-skip" aria-pressed="false">Unsure <kbd>U</kbd></button>
+    <input class="reason" id="reason" placeholder="Why? (optional, R to type, Enter to save) — reasons become the judge's definitions" autocomplete="off">
+    <span class="saved" id="saved"></span>
+    <button class="nav" id="next" title="Next (→)">→</button>
+  </div>
+</footer>
+<script>
+const RUBRIC = {
+  match: {
+    name: "Result matches request",
+    q: "Would the person who asked be happy with AFTER?",
+    pass: "It does what was asked, in the right direction, clearly enough to see side by side, and nothing else got noticeably worse.",
+    fail: "Wrong direction, too slight to notice, overdone, or it harms something that wasn't asked about. For a crop request, judge the white box.",
+  },
+  pins: {
+    name: "Pin on the named thing",
+    q: "Is the amber ring on the thing the note talks about?",
+    pass: "The ring is on it, or touching it.",
+    fail: "The ring is on something else. If the note names no particular place, mark Unsure.",
+  },
+  coach: {
+    name: "Coach observation is true",
+    q: "Is the observation true of this photo, as you see it?",
+    pass: "What it says about the photo holds. Numbers are checked by code; judge the claim (e.g. “the sky is blown out”).",
+    fail: "It describes something that isn't in this photo, or something clearly untrue of it.",
+  },
+};
+const $ = (id) => document.getElementById(id);
+let data = {}, judge = "match", idx = 0, savedTimer;
+try { judge = localStorage.getItem("judge") || "match"; } catch {}
+
+async function load() {
+  data = await (await fetch("/api/data")).json();
+  if (!data[judge]) judge = "match";
+  idx = firstUnlabelled();
+  render();
+}
+const list = () => data[judge].items;
+const lab = (id) => data[judge].labels[id];
+function firstUnlabelled(from = 0) {
+  const it = list();
+  for (let k = 0; k < it.length; k++) { const i = (from + k) % it.length; if (!lab(it[i].id)) return i; }
+  return Math.min(from, it.length - 1);
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function render() {
+  $("tabs").innerHTML = Object.keys(RUBRIC).map((j) => {
+    const n = data[j].items.length, done = Object.keys(data[j].labels).length;
+    return `<button class="tab" role="tab" aria-selected="${j === judge}" data-j="${j}">${RUBRIC[j].name}<span class="n">${done}/${n}</span></button>`;
+  }).join("");
+  document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { judge = b.dataset.j; try { localStorage.setItem("judge", judge); } catch {} idx = firstUnlabelled(); render(); });
+  const r = RUBRIC[judge];
+  $("rubric").innerHTML = `<b>${r.q}</b><p><b>Pass</b> — ${r.pass}</p><p><b>Fail</b> — ${r.fail}</p>` +
+    (data[judge].split ? `<p class="note">This judge's labels are already split into train/dev/test; changing them now changes the measurement.</p>` : "");
+  const it = list()[idx];
+  const done = Object.keys(data[judge].labels).length;
+  $("bar").style.width = `${(done / list().length) * 100}%`;
+  $("pos").textContent = `${idx + 1} of ${list().length} · ${list().length - done} left`;
+  let h = "";
+  if (judge === "match") {
+    h += `<p class="ask">${it.request.map((t, k) => k === 0 ? esc(t) : `<small>Follow-up: ${esc(t)}</small>`).join("")}</p>`;
+    if (it.text) h += `<p class="legend">${esc(it.text)}</p>`;
+    h += `<div class="imgs two"><figure><figcaption>Before</figcaption><img src="/img/${it.images[0]}" alt="Before"></figure>` +
+         `<figure><figcaption>After</figcaption><img src="/img/${it.images[1]}" alt="After"></figure></div>`;
+  } else if (judge === "pins") {
+    h += `<p class="ask">${esc(it.text)}</p><p class="legend">The pin is the amber ring.</p>`;
+    h += `<div class="imgs one"><figure><img src="/img/${it.images[0]}" alt="Photo with the pin"></figure></div>`;
+  } else {
+    h += `<p class="ask">${esc(it.text)}<small>${esc(it.section)}</small></p>`;
+    h += `<div class="imgs one"><figure><img src="/img/${it.images[0]}" alt="Photo"></figure></div>`;
+  }
+  $("item").innerHTML = h;
+  const l = lab(it.id);
+  for (const k of ["pass", "fail", "skip"]) $(`b-${k}`).setAttribute("aria-pressed", String(l?.label === k));
+  $("reason").value = l?.reason || "";
+  // Preload the next item's images.
+  const nx = list()[idx + 1];
+  if (nx) nx.images.forEach((s) => { new Image().src = `/img/${s}`; });
+}
+
+async function setLabel(label, advance = true) {
+  const it = list()[idx];
+  const reason = $("reason").value;
+  const res = await fetch(`/api/labels/${judge}`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: it.id, label, reason }) });
+  if (!res.ok) { $("saved").textContent = "not saved"; return; }
+  data[judge].labels[it.id] = { label, reason };
+  $("saved").textContent = "saved";
+  clearTimeout(savedTimer); savedTimer = setTimeout(() => $("saved").textContent = "", 1200);
+  if (advance && idx < list().length - 1) idx = firstUnlabelled(idx + 1);
+  render();
+}
+function move(d) { idx = Math.max(0, Math.min(list().length - 1, idx + d)); render(); window.scrollTo(0, 0); }
+
+$("b-pass").onclick = () => setLabel("pass");
+$("b-fail").onclick = () => setLabel("fail");
+$("b-skip").onclick = () => setLabel("skip");
+$("prev").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+$("reason").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); const l = lab(list()[idx].id); if (l) setLabel(l.label, false); $("reason").blur(); }
+  if (e.key === "Escape") $("reason").blur();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target === $("reason") || e.metaKey || e.ctrlKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "p") setLabel("pass");
+  else if (k === "f") setLabel("fail");
+  else if (k === "u") setLabel("skip");
+  else if (k === "r") { e.preventDefault(); $("reason").focus(); }
+  else if (e.key === "ArrowLeft") move(-1);
+  else if (e.key === "ArrowRight") move(1);
+});
+load();
+</script>
+</body>
+</html>
