@@ -217,6 +217,7 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_PERF_OFF=thread,refine,chips,also,markers,selection,split,compare` | Leave those Assist pieces out, to bisect slider-drag cost with `PE_PERF_DRAG`. |
 | `PE_TRACE_LOG=<file>` | Write the Assist log there instead of App Support (and log saved answers too), so test runs stay out of your real log. |
 | `PE_START_STYLE`, `PE_SHOW_SETTINGS`, `PE_NEW_AUTO_COLLECTION`, `PE_SHOW_MATCH=<n>` | Run Auto (my style), or open Settings › AI, a new auto collection or Match for the first n photos. |
+| `PE_DEMO=exposure\|split\|assist\|mask\|presets` + `PE_SNAPSHOT_FRAMES=<dir>` (`PE_DEMO_ANSWER`, `PE_DEMO_TRY`, `PE_DEMO_PRESETS`), `PE_PANEL_SCROLL=<section>` | Play a demo-reel scene and save each step with a timeline of control positions (`scripts/capture-demo.sh`, `demo/`); scroll the inspector to a section. |
 | `PE_DOWNLOAD_MODELS`, `PE_OBJECT_POINTS=x,y;…` | Download the on-device models; simulate clicks for an Object mask. |
 | `PE_REDUCE_TRANSPARENCY`, `PE_INCREASE_CONTRAST` | Stand in for those system accessibility settings, to check the solid-panel and strong-edge fallbacks. |
 

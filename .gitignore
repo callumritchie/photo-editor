@@ -5,3 +5,8 @@
 .DS_Store
 /evals/runs/
 /evals/local/
+
+# Demo reel (scripts/capture-demo.sh, demo/)
+/demo/public/frames/
+/demo/out/
+/demo/node_modules/

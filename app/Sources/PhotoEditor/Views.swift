@@ -495,6 +495,7 @@ struct SingleImage: View {
                     ZoomView(model: model).padding(.bottom, 36)
                 } else if let image = model.image ?? fallback {
                     Image(nsImage: image).resizable().scaledToFit()
+                        .demoAnchor("photo")
                         .overlay {
                             if model.maskEditing && !model.cropping && model.image != nil {
                                 MaskCanvas(model: model)
@@ -657,6 +658,7 @@ struct SingleImage: View {
             model.applyCompareEnvIfRequested()
             model.applySelectionEnvIfRequested()
             model.perfDragIfRequested()
+            model.demoIfRequested()
             model.loadAssistFixtureIfRequested()
             if ProcessInfo.processInfo.environment["PE_START_STYLE"] != nil { model.autoMyStyle() }
         }
