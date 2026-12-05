@@ -289,12 +289,12 @@ const SettingsScene: React.FC<Props> = ({ square }) => (
   </AbsoluteFill>
 );
 
-// ---- Design system (5 s) ----
+// ---- Design system (14 s): every token, then the components ----
 const DesignScene: React.FC<Props> = ({ square }) => (
   <AbsoluteFill style={{ background: C.canvas }}>
     <DesignSystemScene square={square} />
     <ChapterTag text="How it's built" square={square} />
-    <Caption from={10} to={S(5)} text="One design system, from tokens to components to the app." square={square} />
+    <Caption from={10} to={S(14)} text="One design system: every token and component the app uses." square={square} />
   </AbsoluteFill>
 );
 
@@ -309,9 +309,10 @@ const SCENES: [number, (square: boolean) => React.ReactNode][] = [
   [S(28), (sq) => <ThreadScene square={sq} />],
   [S(5), (sq) => <StyleScene square={sq} />],
   [S(17), (sq) => <SelectScene square={sq} />],
-  [S(5), (sq) => <DesignScene square={sq} />],
+  [S(14), (sq) => <DesignScene square={sq} />],
+  [S(2), (sq) => <ChapterCard square={sq} title="Evals" line="How I check what Claude answers: code checks first, then judges checked against my own labels." />],
   [S(7), (sq) => <EvalsCodeCard square={sq} />],
-  [S(9), (sq) => <EvalsJudgeCard square={sq} />],
+  [S(8), (sq) => <EvalsJudgeCard square={sq} />],
   [S(6), (sq) => <CreditsCard square={sq} />],
 ];
 export const REEL_FRAMES = SCENES.reduce((n, [len]) => n + len, 0);

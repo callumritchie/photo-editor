@@ -100,6 +100,16 @@ if [[ -n "${DEMO_PRESETS:-}" ]]; then
   run presets PE_START_MODE=develop PE_START_NAME=Leica-Q_Typ_116.dng PE_DEMO=presets PE_SNAPSHOT_FRAMES="$PWD/$OUT/presets" \
     PE_PANEL_SECTIONS=Presets PE_PANEL_SCROLL=Presets PE_PRESET_FOLDERS="${DEMO_PRESET_FOLDER:-}" PE_DEMO_PRESETS="${DEMO_PRESET_NAMES:-}"
 fi
+# The component gallery (PE_GALLERY=1), in three strips because a window can't be taller than the
+# screen, then cut into one tile per component for the design-system beat (scripts/gallery-tiles.py).
+if [[ "$WANT" == "  " || "$WANT" == *" gallery "* ]]; then
+  rm -rf "${OUT:?}/gallery" && mkdir -p "$OUT/gallery"
+  for k in 0 1 2; do
+    open -n -W --env PE_CATALOG="$LIB" --env PE_GALLERY=1 --env PE_GALLERY_SCROLL=$((k * 720)) --env PE_WINDOW_SIZE=1280x3000 \
+      --env PE_SNAPSHOT="$PWD/$OUT/gallery/strip$k.png" --env PE_SNAPSHOT_DELAY=4 "$APP"
+  done
+  python3 scripts/gallery-tiles.py "$OUT/gallery"
+fi
 run settings PE_SHOW_SETTINGS=1 PE_NO_KEYCHAIN=1 PE_SNAPSHOT="$PWD/$OUT/settings/frame_000.png" PE_SNAPSHOT_DELAY=6
 if [[ -n "${DEMO_EXTRA:-}" ]]; then
   run similar  PE_FIND_SIMILAR=1 PE_SNAPSHOT="$PWD/$OUT/similar/frame_000.png" PE_SNAPSHOT_DELAY=12

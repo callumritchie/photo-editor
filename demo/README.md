@@ -1,6 +1,6 @@
 # Demo reel
 
-A two-minute, silent reel of Fixtone, in 16:9 (README, GitHub) and 1:1 (LinkedIn), made with
+A silent reel of about two minutes of Fixtone, in 16:9 (README, GitHub) and 1:1 (LinkedIn), made with
 [Remotion](https://www.remotion.dev/) (free for individuals).
 
 1. **Capture** the app's own frames: `scripts/capture-demo.sh` (needs `scripts/fetch-samples.sh` first).
@@ -30,3 +30,8 @@ three soft-focus photos) is what the app's analysis found on them. Their closed-
 
 **Settings.** The Settings beat uses `PE_SHOW_SETTINGS` with `PE_NO_KEYCHAIN=1`, so the capture never reads
 the Keychain (no access dialog, and no saved key can reach a recording).
+
+**Design system.** The "How it's built" beat reads every token straight from `docs/design/tokens.json`
+(colour, space, radius, shadow, size, type), so it can't drift from the file. Its components are the app's
+own SwiftUI gallery (`PE_GALLERY=1`), captured in three strips (`PE_GALLERY_SCROLL`, since a window can't be
+taller than the screen) and cut into one tile per component by `scripts/gallery-tiles.py` (needs Pillow).

@@ -233,12 +233,11 @@ export const EvalsJudgeCard: React.FC<{ square: boolean }> = ({ square }) => {
         {judge("Is the coach’s observation true?", 91, 100, 30)}
       </div>
       <Row show={rise(f, 70)}><div style={{ fontFamily: FONT, fontSize: 32 * fs, color: C.text }}>Found: a coach that called well-exposed photos dark. After a prompt fix, its true observations went <span style={{ color: C.accent, fontWeight: 600 }}>67% → 91%</span>.</div></Row>
-      <Row show={rise(f, 84)}><div style={{ fontFamily: FONT, fontSize: 28 * fs, color: C.muted }}>A third judge was retired: my own line for “too subtle” kept moving, so nothing could be calibrated to it.</div></Row>
     </AbsoluteFill>
   );
 };
 
-/** The close: where the code is, and whose photos these are. */
+/** The close: what it is built in, whose photos these are, and where to find me. */
 export const CreditsCard: React.FC<{ square: boolean }> = ({ square }) => {
   const f = useCurrentFrame();
   const fs = square ? 0.9 : 1;
@@ -249,6 +248,9 @@ export const CreditsCard: React.FC<{ square: boolean }> = ({ square }) => {
       <Row show={rise(f, 18)} style={{ marginTop: 26 * fs, textAlign: "center" }}>
         <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 24 * fs, letterSpacing: "0.04em", color: C.faint }}>PHOTO CREDITS</div>
         <div style={{ fontFamily: FONT, fontSize: 26 * fs, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>Sample raw files from the contributors to raw.pixls.us, CC0 1.0<br />Portraits by cottonbro studio on Pexels</div>
+      </Row>
+      <Row show={rise(f, 30)} style={{ marginTop: 22 * fs }}>
+        <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 32 * fs, letterSpacing: "-0.01em", color: C.accent }}>linkedin.com/in/callumritchie</div>
       </Row>
     </AbsoluteFill>
   );
