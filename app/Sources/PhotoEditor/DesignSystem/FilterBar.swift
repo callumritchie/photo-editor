@@ -32,6 +32,7 @@ struct FilterBar: View {
                         }
                         .buttonStyle(.plain)
                         .help(i == 1 ? "At least 1 star" : "At least \(i) stars")
+                        .demoAnchor(compact ? "filter.compact.star.\(i)" : "filter.star.\(i)")
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -110,6 +111,8 @@ struct FilterBar: View {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
+        // ViewThatFits builds both variants; separate names keep the hidden one from clearing these.
+        .demoAnchor(compact ? "filter.compact.\(title)" : "filter.\(title)")
     }
 }
 

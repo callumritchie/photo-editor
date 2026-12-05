@@ -91,10 +91,15 @@ final class AppState: ObservableObject {
         // Development aids for smoke tests: PE_START_MODE=develop, PE_START_INDEX=n.
         let envs = ProcessInfo.processInfo.environment
         if let i = Int(envs["PE_START_INDEX"] ?? ""), images.indices.contains(i) { select(images[i].id) }
+        // PE_START_NAME=file.dng: that file's original (not a version), wherever it sorts.
+        if let n = envs["PE_START_NAME"], let item = images.first(where: { $0.name == n && $0.masterId == nil }) { select(item.id) }
         mode = envs["PE_START_MODE"] == "develop" ? .single : .grid
         // PE_START_MODE=lineup: show the first PE_LINEUP_COUNT photos (default 4).
         if envs["PE_START_MODE"] == "lineup" {
-            enterLineup(Array(images.prefix(Int(envs["PE_LINEUP_COUNT"] ?? "") ?? 4).map(\.id)))
+            // PE_LINEUP_NAMES="a.dng,b.raf": those files, in that order, instead.
+            let names = (envs["PE_LINEUP_NAMES"] ?? "").split(separator: ",").map(String.init)
+            let picked = names.compactMap { n in images.first { $0.name == n }?.id }
+            enterLineup(picked.count >= 2 ? picked : Array(images.prefix(Int(envs["PE_LINEUP_COUNT"] ?? "") ?? 4).map(\.id)))
         }
         // PE_DOWNLOAD_MODELS=1: fetch the on-device models through the normal download path (smoke tests).
         if envs["PE_DOWNLOAD_MODELS"] != nil {
@@ -108,6 +113,8 @@ final class AppState: ObservableObject {
         }
         // PE_AI_FILTER=eyesClosed|softFocus|bestPick|notAnalysed (UI snapshots).
         if let f = envs["PE_AI_FILTER"] { aiFilter = f; reload() }
+        // PE_DEMO=library|softfocus: the demo reel's library scenes (DemoCapture.swift).
+        if let s = envs["PE_DEMO"], s == "library" || s == "softfocus" { demoLibraryIfRequested(s) }
         showKeywords = envs["PE_SHOW_KEYWORDS"] != nil
         // PE_EDIT_COLLECTION=<id>: open an auto collection's rule editor (UI snapshots).
         if let cid = Int64(envs["PE_EDIT_COLLECTION"] ?? ""), let c = collections.first(where: { $0.id == cid }) {

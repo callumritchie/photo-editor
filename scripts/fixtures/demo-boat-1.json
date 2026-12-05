@@ -1,0 +1,101 @@
+{
+  "changes": [
+    {
+      "from": 8557.478515625,
+      "key": "temperature",
+      "label": "Temperature",
+      "section": "White Balance",
+      "to": 13916.5576171875
+    },
+    {
+      "from": -15.549017906188965,
+      "key": "tint",
+      "label": "Tint",
+      "section": "White Balance",
+      "to": -8.0
+    },
+    {
+      "from": 0.0,
+      "key": "highlights",
+      "label": "Highlights",
+      "section": "Tone",
+      "to": -20.0
+    },
+    {
+      "from": 0.0,
+      "key": "shadows",
+      "label": "Shadows",
+      "section": "Tone",
+      "to": 15.0
+    },
+    {
+      "from": 0.0,
+      "key": "vibrance",
+      "label": "Vibrance",
+      "section": "Definition & Color",
+      "to": 10.0
+    },
+    {
+      "from": 0.0,
+      "key": "hsl.hue.5",
+      "label": "Blue",
+      "section": "Color Mixer",
+      "to": -5.0
+    },
+    {
+      "from": 0.0,
+      "key": "hsl.saturation.5",
+      "label": "Blue",
+      "section": "Color Mixer",
+      "to": 25.0
+    },
+    {
+      "from": 0.0,
+      "key": "hsl.luminance.5",
+      "label": "Blue",
+      "section": "Color Mixer",
+      "to": -10.0
+    },
+    {
+      "from": 0.0,
+      "key": "grading.highlights.hue",
+      "label": "Hue",
+      "section": "Color Grading",
+      "to": 45.0
+    },
+    {
+      "from": 0.0,
+      "key": "grading.highlights.saturation",
+      "label": "Saturation",
+      "section": "Color Grading",
+      "to": 30.0
+    }
+  ],
+  "costUsd": 0.0164015,
+  "crop": null,
+  "explanation": "Warmed the light and tinted the highlights golden, while boosting blue saturation so the boat stays blue.",
+  "followUps": [
+    "Deeper greens in the foliage",
+    "Brighten the water reflections",
+    "Add a soft vignette"
+  ],
+  "inverse": [],
+  "local": [],
+  "model": "claude-sonnet-5-5",
+  "notes": [
+    {
+      "point": {
+        "x": 0.5,
+        "y": 0.10000000149011612
+      },
+      "text": "The sky at the top is pale and pinkish; pull its highlights down for warmth."
+    },
+    {
+      "point": {
+        "x": 0.11999999731779099,
+        "y": 0.6200000047683716
+      },
+      "text": "The foreground plants on the left are flat; add texture to them."
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "changes": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "section": "Tone",
+      "from": 0.0,
+      "to": 0.35
+    },
+    {
+      "key": "contrast",
+      "label": "Contrast",
+      "section": "Tone",
+      "from": 0.0,
+      "to": 15.0
+    },
+    {
+      "key": "highlights",
+      "label": "Highlights",
+      "section": "Tone",
+      "from": 0.0,
+      "to": -35.0
+    },
+    {
+      "key": "whites",
+      "label": "Whites",
+      "section": "Tone",
+      "from": 0.0,
+      "to": 15.0
+    },
+    {
+      "key": "texture",
+      "label": "Texture",
+      "section": "Definition & Color",
+      "from": 0.0,
+      "to": 35.0
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "section": "Definition & Color",
+      "from": 0.0,
+      "to": 35.0
+    },
+    {
+      "key": "dehaze",
+      "label": "Dehaze",
+      "section": "Definition & Color",
+      "from": 0.0,
+      "to": 18.0
+    },
+    {
+      "key": "vibrance",
+      "label": "Vibrance",
+      "section": "Definition & Color",
+      "from": 0.0,
+      "to": 35.0
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "section": "Definition & Color",
+      "from": 0.0,
+      "to": 10.0
+    },
+    {
+      "key": "hsl.saturation.5",
+      "label": "Blue",
+      "section": "Color Mixer",
+      "from": 0.0,
+      "to": 25.0
+    },
+    {
+      "key": "hsl.luminance.5",
+      "label": "Blue",
+      "section": "Color Mixer",
+      "from": 0.0,
+      "to": -20.0
+    }
+  ],
+  "explanation": "Kept the brighter, vivid look and added texture and clarity to give the cliff face more rocky definition.",
+  "model": "claude-sonnet-5-5",
+  "costUsd": 0.01871,
+  "followUps": [
+    "Deeper blue sky",
+    "Lift the shadows under the trees",
+    "Cooler river water"
+  ],
+  "notes": [
+    {
+      "text": "The muddy bank on the right is dark and flat; lift its shadows",
+      "point": {
+        "x": 0.8,
+        "y": 0.78
+      }
+    },
+    {
+      "text": "The river is dull and grey; add a little contrast and cool it slightly",
+      "point": {
+        "x": 0.4,
+        "y": 0.7
+      }
+    }
+  ],
+  "local": [],
+  "inverse": [],
+  "crop": null
+}

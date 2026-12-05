@@ -1,0 +1,34 @@
+{
+  "changes": [],
+  "costUsd": 0.010762200000000001,
+  "crop": null,
+  "explanation": "Added a little saturation and a touch of depth to the lips only, leaving the rest of the photo alone.",
+  "followUps": [
+    "Softer skin texture on the cheek",
+    "Cooler, cleaner background",
+    "Brighter catchlight in the eyes"
+  ],
+  "inverse": [],
+  "local": [
+    {
+      "key": "contrast",
+      "label": "Contrast",
+      "to": 8.0
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": 30.0
+    }
+  ],
+  "model": "claude-sonnet-5-5",
+  "notes": [
+    {
+      "point": {
+        "x": 0.5,
+        "y": 0.550000011920929
+      },
+      "text": "The cheek highlight is a little hot; pull back its highlights"
+    }
+  ]
+}
