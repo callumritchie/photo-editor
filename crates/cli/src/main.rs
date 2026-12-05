@@ -291,7 +291,7 @@ enum JudgeCmd {
     Run {
         #[arg(long)]
         judge: String,
-        /// dev (iterate) or test (measure once, at the end).
+        /// dev (iterate), test (measure once, at the end) or spot (a check on new answers after a prompt change).
         #[arg(long, default_value = "dev")]
         split: String,
         #[arg(long)]
@@ -339,7 +339,7 @@ fn judge(cmd: JudgeCmd) -> Result<()> {
             Ok(())
         }
         JudgeCmd::Run { judge, split, live, model, max_spend, dir } => {
-            anyhow::ensure!(split == "dev" || split == "test", "split: dev or test");
+            anyhow::ensure!(["dev", "test", "spot"].contains(&split.as_str()), "split: dev, test or spot");
             let jd = dir.join("judges");
             let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
             anyhow::ensure!(!live || !key.trim().is_empty(), "--live needs ANTHROPIC_API_KEY");

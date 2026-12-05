@@ -1,0 +1,50 @@
+[
+  {
+    "id": "c-076",
+    "critique": "Claims the grass and sky colours are somewhat restrained and would gain from vibrance. The photo shows a coastal dune scene with dry grass in muted golden-tan and olive tones, plus a blue sky with grey-white clouds. The grass is clearly not vivid, and the sky is a moderately saturated blue rather than intense. 'A little restrained' is a modest claim that fits what is visible. True of this photo; the suggestion is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.012149
+  },
+  {
+    "id": "c-077",
+    "critique": "Claims the bright cloud tops are close to the limit (near clipping). The photo shows a coastal dune scene with a sky, and the large cumulus cloud at upper left has a bright white top that looks very close to the brightest values, with other smaller cloud tops also bright. The clouds exist and the brightness claim holds. The suggestion is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0032228
+  },
+  {
+    "id": "c-078",
+    "critique": "Claims the scene is dim and slightly flat, with no clipping. The photo shows a bathroom wall with a hair dryer and soap dispenser, lit by warm, low-key light. The wall is a mid-to-light cream, and the lower left and corners fall into shadow, but overall it looks moderately dim and a bit muted. Highlights on the chrome dryer and sink are not blown. Contrast is soft and the warm light gives an evening interior feel. A viewer would likely accept 'dim and slightly flat' as a fair description, though it is borderline since the wall looks reasonably bright. The softened wording ('slightly') fits.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0041748
+  },
+  {
+    "id": "c-079",
+    "critique": "Claims the scene looks flat and hazy, with muted contrast across the trees and lawn. The photo shows bare trees, a pine, and a lawn under an overcast, grey-blue sky. Colours are subdued, the lawn is dull olive, and the overall tonal range is compressed with no strong highlights or deep blacks. The distant background has a slightly hazy look. A viewer would agree it looks flat and low in contrast. The trees and lawn named are present. The claim holds.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0036588000000000002
+  },
+  {
+    "id": "c-080",
+    "critique": "Claims the whole frame is underexposed and the chart looks dim. The photo shows a hand holding an X-Rite ColorChecker against a very dark background. The overall image is low-key: the background is near black, the chart's white patches are grey rather than bright, and the colours look subdued. A viewer would agree it is underexposed and dim without being talked into it. True of this photo.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0034128
+  },
+  {
+    "id": "c-081",
+    "critique": "Claims the greens of the pine and grass are dull and lack colour. The photo shows a pine on the right with blue-grey, desaturated needles and a lawn in the lower left that is a muted olive-yellow green. The overcast, hazy scene has low saturation overall, so a viewer would agree the greens are dull. Both the pine and grass are present. True of this photo; the suggestion is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0033708
+  }
+]
