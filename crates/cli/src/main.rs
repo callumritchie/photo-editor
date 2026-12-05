@@ -221,6 +221,10 @@ enum EvalCmd {
         dir: PathBuf,
         #[arg(long, default_value = "fixtures/raw")]
         raw: PathBuf,
+        /// Also run the LLM judges that met the bar on test (pins, coach): raw and corrected pass
+        /// rates. Off by default; cached, so a replay costs nothing.
+        #[arg(long)]
+        judges: bool,
     },
     /// Summarise the app's Assist log (default: ~/Library/Application Support/Fixtone/assist-traces.jsonl).
     Traces { file: Option<PathBuf> },
@@ -361,6 +365,7 @@ fn eval(cmd: EvalCmd) -> Result<()> {
             max_spend,
             dir,
             raw,
+            judges,
         } => {
             let suites = pe_evals::cases::Suite::parse(&suite)
                 .context("suite: describe, selection, coach, collections or all")?;
@@ -384,7 +389,14 @@ fn eval(cmd: EvalCmd) -> Result<()> {
                 anyhow::ensure!(est <= max_spend, "estimated ${est:.2} is over --max-spend ${max_spend:.2}: raise it or run one --suite at a time");
             }
             let (results, spent) = pe_evals::run(&cfg, &suites)?;
-            let report = pe_evals::report(&results, spent, &model);
+            let mut report = pe_evals::report(&results, spent, &model);
+            if judges {
+                let (md, judged) = pe_evals::judges::judge_results(
+                    &dir.join("judges"), &cfg.cases_dir, &cfg.raw_dir, &results, &model, "claude-sonnet-5-5",
+                    &cfg.key, live, max_spend,
+                )?;
+                report = format!("{report}\n{md}\nJudges spent ${judged:.3}.\n");
+            }
             let stamp = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_secs();

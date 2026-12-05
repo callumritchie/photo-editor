@@ -19,6 +19,7 @@ The cases live in `cases/*.jsonl`. They were built from dimension tuples (genera
 ```sh
 pe eval run                         # replay cached answers: free, no key, no raw files
 pe eval run --suite describe --live # ask Claude for missing or stale cases (needs ANTHROPIC_API_KEY)
+pe eval run --judges                # also run the validated LLM judges (pins, coach); needs the raw files, --live for new items
 pe eval traces                      # summarise your own Assist log
 pe eval style ~/Pictures/Fixtone.pecat  # score Auto (my style) on a temporary copy of your catalog
 pe eval review                      # before/after previews for the latest run, then:
@@ -44,5 +45,5 @@ The log has no images, no key and no folder names, and it never leaves your Mac.
 
 1. **Error analysis first.** Run error-discovery over a live run's `traces.jsonl` plus your log, write the failure modes in `FAILURES.md`, then add a code check and cases for each (write-code-eval).
 2. **A prompt change** in `crates/assist/src/lib.rs` needs a `--live` re-run of the affected suite, showing the target check improve and nothing else regress.
-3. **An LLM judge only for something code can't check** (for example "the result doesn't look like what I asked for"), built with write-judge-prompt and calibrated against your own labels with validate-evaluator (TPR and TNR above 0.9). Until it reaches that, it's a review aid, not a gate.
+3. **An LLM judge only for something code can't check**, built with write-judge-prompt and calibrated against your own labels with validate-evaluator. Three exist ([`judges/`](judges/README.md)): pins and coach passed an unseen test (TPR and TNR at least 0.8) and run with `--judges`; "result matches the request" didn't, so it doesn't run.
 4. **Re-audit** with eval-audit after big changes.

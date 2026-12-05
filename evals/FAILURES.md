@@ -123,11 +123,34 @@ In order of impact:
 6. **The heuristic checks** (explanation matches changes, follow-ups fit the photo) produced 5 false alarms on their first real outing. They now have unit tests for each, and should be watched on the held-out set.
 7. **Selection previews draw a soft ellipse, not the object outline** (SAM isn't available to the eval runner), so a reviewer sees an approximation of the mask.
 - **OK:**
-  - every check is binary and code-based, with no LLM judges (none needed yet);
+  - every check is binary; code checks where possible, and since 2026-12-05 two LLM judges validated against my labels;
   - the failure modes come from observed traces, not a generic list;
   - you, the only user, are the reviewer;
   - the review shows the whole conversation with before and after;
   - the cache fingerprint marks every case stale after a prompt change.
+
+## LLM judges (2026-12-05)
+
+Three judges were labelled and tuned; pins and coach passed an unseen test (see `judges/README.md`).
+Their first run over all 46 cached answers ($0.23):
+
+| Judge | Items | Judge Pass | Corrected | 95% CI |
+|---|---|---|---|---|
+| Pins on the named thing | 51 | 90% | 97% | 83–100% |
+| Coach observation is true | 18 | 67% | 73% | 67–95% |
+
+### F10. A pin on the object in front of the surface it names
+3 of the 5 pins judged off-target sit on something in front of the large surface the note is about: the hairdryer cable instead of the worktop (d01, d19), the soap dispenser instead of the wall (s08). The other two are on the wrong part of the right object (inside the sign rather than on its red edge, d07; on a colour patch rather than the grey row, d11).
+Fix to try: ask for the point on a plain stretch of the named thing, away from objects in front of it.
+
+### F11. The coach calls normal exposure "dark"
+4 of the 6 coach observations judged false read an average brightness of 68–91 as "dark", "dim" or "heavy" on photos that look normally exposed (the mural c06, the dunes c03, the bathroom c02). The other two call a vivid sky flat (c03) and give a painting an orange cast it doesn't have (c06).
+Fix to try: don't describe a photo as dark from mean luma alone. Mean luma in the 60s–90s is normal for colourful or low-key scenes.
+
+### What labelling taught
+- "Too subtle" is the main way a real edit fails (5 of 8 real match fails in the first set).
+- Coach advice is taste: half the coach observations got Unsure. Only the description is checkable.
+- Labels drift: two pairs of near-identical answers got opposite labels and were made consistent.
 
 ## Still to review with you
 

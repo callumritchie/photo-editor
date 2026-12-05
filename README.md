@@ -92,12 +92,17 @@ Prompting a model to move sliders is easy to get subtly wrong, so Assist has its
   - coach: 6;
   - auto collections: 10.
 - The cases run on the CC0 sample raws and were built from dimension tuples, then approved by hand.
-- **Code-only, pass/fail checks**, with no model judging a model. Examples:
+- **Pass/fail code checks** wherever something can be measured. Examples:
   - sliders moved the right way;
   - untouched sliders stayed put;
   - the explanation only mentions what changed;
   - a "centred" crop really is centred;
   - quoted clipping matches the measurement.
+- **Two LLM judges, validated against my own labels.** Code can't tell whether a pin sits on the thing its note names, or whether the coach's observation is true of the photo. I labelled 199 items; each judge was tuned on part of them and measured once on items it hadn't seen:
+  - pins on the named thing: TPR 93%, TNR 83%;
+  - coach observations: TPR 91%, TNR 100%.
+
+  A third judge, "does the result match the request", didn't reach the bar (TPR 76%), so it doesn't run. `pe eval run --judges` reports each validated judge's pass rate corrected for its own measured errors ([`evals/judges`](evals/judges/README.md)).
 - **Free to replay.** Answers are cached, so `cargo test` scores them with no key or network. A prompt change marks the affected cases stale. `pe eval run --live` prints a cost estimate first and stops at `--max-spend`.
 - **A review app** (`pe eval review`) shows before and after previews for every case. Notes on what looks wrong become the failure modes in [`evals/FAILURES.md`](evals/FAILURES.md).
 
@@ -115,6 +120,7 @@ Each live run costs about $0.45 on Sonnet 5.5.
 What the evals caught:
 - **Warmth instead of Kelvin.** Claude sometimes read the Kelvin number as the colour of the light and "cooled" an orange photo by raising it. Prompt rules didn't fix it. Offering white balance as Warmth (−100 to +100, positive is warmer) and converting back did: 16 of 16 right, against 4 of 12 wrong before.
 - **Crop bugs.** Two bugs in our own crop code: side-only trims were dropped, and "square" came back tall.
+- **Pins on the wrong thing, and a coach that calls normal photos dark.** The judges' first run found pins placed on an object in front of the surface the note names, and coach observations reading average brightness as "dark". Both are in [`evals/FAILURES.md`](evals/FAILURES.md) as the next prompt fixes.
 - **Edits too subtle to see.** The prompts now scale changes to the wording, and a visibility measure fitted to my own review labels flags edits nobody would notice.
 
 The limits are written down too:

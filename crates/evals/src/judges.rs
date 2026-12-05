@@ -64,15 +64,15 @@ impl Lcg {
     pub fn new(seed: u64) -> Self {
         Lcg(seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407))
     }
-    pub fn next(&mut self) -> u64 {
+    pub fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         self.0 >> 33
     }
     pub fn below(&mut self, n: usize) -> usize {
-        (self.next() % n.max(1) as u64) as usize
+        (self.next_u64() % n.max(1) as u64) as usize
     }
     pub fn unit(&mut self) -> f64 {
-        (self.next() as f64) / ((1u64 << 31) as f64)
+        (self.next_u64() as f64) / ((1u64 << 31) as f64)
     }
     pub fn shuffle<T>(&mut self, v: &mut [T]) {
         for i in (1..v.len()).rev() {
@@ -232,8 +232,8 @@ fn spoil_match(answer: &Value, flip: bool) -> Option<(Value, String)> {
     if ch.is_empty() {
         return None;
     }
-    let how;
-    if flip {
+    
+    let how = if flip {
         // The change with the largest step relative to its range proxy (|to − from| / max(|from|,|to|,1)).
         let k = (0..ch.len()).max_by(|&i, &j| {
             let s = |c: &Value| {
@@ -244,14 +244,14 @@ fn spoil_match(answer: &Value, flip: bool) -> Option<(Value, String)> {
         })?;
         let (f, t) = (ch[k]["from"].as_f64()?, ch[k]["to"].as_f64()?);
         ch[k]["to"] = json!(f - (t - f));
-        how = format!("flip:{}", ch[k]["key"].as_str().unwrap_or(""));
+        format!("flip:{}", ch[k]["key"].as_str().unwrap_or(""))
     } else {
         for c in ch.iter_mut() {
             let (f, t) = (c["from"].as_f64().unwrap_or(0.0), c["to"].as_f64().unwrap_or(0.0));
             c["to"] = json!(f + (t - f) * 0.15);
         }
-        how = "scale:0.15".into();
-    }
+        "scale:0.15".into()
+    };
     last["changes"] = Value::Array(ch);
     Some((a, how))
 }
@@ -280,7 +280,7 @@ pub fn build_items(
     let mut frames: HashMap<String, pe_raw::RawFrame> = HashMap::new();
     let mut frame = |photo: &str| -> anyhow::Result<pe_raw::RawFrame> {
         if !frames.contains_key(photo) {
-            frames.insert(photo.into(), pe_raw::decode_file(&raw_dir.join(photo))?);
+            frames.insert(photo.into(), pe_raw::decode_file(raw_dir.join(photo))?);
         }
         Ok(frames[photo].clone())
     };
@@ -556,7 +556,7 @@ pub fn build_batch(
         for (i, answer, synthetic) in rows {
             let case = &all[&saved[i].case];
             let id = next(&items, "m-");
-            let f = pe_raw::decode_file(&raw_dir.join(&case.photo))?;
+            let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
             let (before, after) = crate::render_pair(&f, case, &answer, model, true)?;
             let (mut b, mut a) = (resize(&before)?, resize(&after)?);
             let mut legend = String::new();
@@ -641,7 +641,7 @@ pub fn build_batch(
             };
             let case = &all[&saved[i].case];
             let id = next(&items, "c-");
-            let f = pe_raw::decode_file(&raw_dir.join(&case.photo))?;
+            let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
             let (before, _) = crate::render_pair(&f, case, &json!([]), model, true)?;
             save(&resize(&before)?, &img_dir.join(format!("{id}.jpg")))?;
             items.push(Item {
@@ -993,59 +993,279 @@ pub fn run(cfg: &RunCfg) -> anyhow::Result<(Vec<Verdict>, f64)> {
             continue;
         }
         let human = labels[&it.id].label == "pass";
-        // The cache key covers everything the judge is sent except the image bytes (the images are
-        // made from the item, and stay out of git): prompt, examples, the item, model and effort.
-        let fp = {
-            use sha2::{Digest, Sha256};
-            let mut h = Sha256::new();
-            h.update(std::fs::read(jd.join("prompt.md")).unwrap_or_default());
-            for s in &shots {
-                h.update(serde_json::to_vec(&by_id.get(&s.id))?);
-                h.update(s.critique.as_bytes());
-                h.update(s.result.as_bytes());
-            }
-            h.update(serde_json::to_vec(it)?);
-            h.update(cfg.model.as_bytes());
-            h.update(EFFORT.as_bytes());
-            if it.judge == "match" {
-                h.update(MEASURE_VERSION.as_bytes());
-            }
-            h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
-        };
-        let path = cache.join(format!("{}-{}.json", it.id, &fp[..16]));
-        let (resp, cost) = if path.exists() {
-            (serde_json::from_slice::<Value>(&std::fs::read(&path)?)?, 0.0)
-        } else if cfg.live {
-            let body = judge_body(&jd, &img_dir, &by_id, &shots, it, cfg.model)?;
-            if spent >= cfg.max_spend {
-                bail!("stopped at ${spent:.2}: --max-spend reached");
-            }
-            let v = pe_assist::post(cfg.key, &body).map_err(|e| anyhow::anyhow!("{e:?}"))?;
-            std::fs::write(&path, serde_json::to_vec_pretty(&v)?)?;
-            let u: pe_assist::Usage = serde_json::from_value(v["usage"].clone()).unwrap_or_default();
-            let c = pe_assist::cost(cfg.model, &u);
-            spent += c;
-            (v, c)
-        } else {
+        let Some((pass, critique, cost)) = judge_one(&jd, &img_dir, &by_id, &shots, it, cfg.model, cfg.key, cfg.live, &mut spent, cfg.max_spend)? else {
             eprintln!("  {}: no cached verdict (run with --live)", it.id);
             continue;
         };
-        let text = resp["content"]
-            .as_array()
-            .and_then(|a| a.iter().find(|b| b["type"] == "text"))
-            .and_then(|b| b["text"].as_str())
-            .unwrap_or("{}");
-        let v: Value = serde_json::from_str(text).unwrap_or(json!({}));
         out.push(Verdict {
             id: it.id.clone(),
-            critique: v["critique"].as_str().unwrap_or("").to_string(),
-            pass: v["result"] == "Pass",
+            critique,
+            pass,
             human,
             synthetic: it.synthetic.is_some(),
             cost,
         });
     }
     Ok((out, spent))
+}
+
+/// One verdict: from the cache, or (with `live`) from the API. The cache key covers everything the
+/// judge is sent except the image bytes (the images are made from the item and stay out of git):
+/// prompt, examples, the item, model and effort. Returns (pass, critique, cost), or None when there
+/// is no cached verdict and the run is not live.
+#[allow(clippy::too_many_arguments)]
+fn judge_one(
+    jd: &Path,
+    img_dir: &Path,
+    by_id: &HashMap<String, Item>,
+    shots: &[FewShot],
+    it: &Item,
+    model: &str,
+    key: &str,
+    live: bool,
+    spent: &mut f64,
+    max_spend: f64,
+) -> anyhow::Result<Option<(bool, String, f64)>> {
+    let fp = {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update(std::fs::read(jd.join("prompt.md")).unwrap_or_default());
+        for s in shots {
+            h.update(serde_json::to_vec(&by_id.get(&s.id))?);
+            h.update(s.critique.as_bytes());
+            h.update(s.result.as_bytes());
+        }
+        h.update(serde_json::to_vec(it)?);
+        h.update(model.as_bytes());
+        h.update(EFFORT.as_bytes());
+        if it.judge == "match" {
+            h.update(MEASURE_VERSION.as_bytes());
+        }
+        h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
+    };
+    let cache = jd.join("cache");
+    std::fs::create_dir_all(&cache)?;
+    let path = cache.join(format!("{}-{}.json", it.id, &fp[..16]));
+    let (resp, cost) = if path.exists() {
+        (serde_json::from_slice::<Value>(&std::fs::read(&path)?)?, 0.0)
+    } else if live {
+        let body = judge_body(jd, img_dir, by_id, shots, it, model)?;
+        if *spent >= max_spend {
+            bail!("stopped at ${spent:.2}: --max-spend reached");
+        }
+        let v = pe_assist::post(key, &body).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+        std::fs::write(&path, serde_json::to_vec_pretty(&v)?)?;
+        let u: pe_assist::Usage = serde_json::from_value(v["usage"].clone()).unwrap_or_default();
+        let c = pe_assist::cost(model, &u);
+        *spent += c;
+        (v, c)
+    } else {
+        return Ok(None);
+    };
+    let text = resp["content"]
+        .as_array()
+        .and_then(|a| a.iter().find(|b| b["type"] == "text"))
+        .and_then(|b| b["text"].as_str())
+        .unwrap_or("{}");
+    let v: Value = serde_json::from_str(text).unwrap_or(json!({}));
+    Ok(Some((v["result"] == "Pass", v["critique"].as_str().unwrap_or("").to_string(), cost)))
+}
+
+/// Judges that met the bar (TPR and TNR both at least `BAR`) on their test split, with the test
+/// pairs (human, judge) used to correct pass rates and bootstrap their intervals.
+pub const BAR: f64 = 0.8;
+pub struct Validated {
+    pub judge: String,
+    pub tpr: f64,
+    pub tnr: f64,
+    pub pairs: Vec<(bool, bool)>,
+}
+
+pub fn validated(dir: &Path) -> Vec<Validated> {
+    let mut out = vec![];
+    for j in JUDGES {
+        let Ok(bytes) = std::fs::read(dir.join(j).join("test-verdicts.json")) else { continue };
+        let Ok(vs) = serde_json::from_slice::<Vec<Verdict>>(&bytes) else { continue };
+        let pairs: Vec<(bool, bool)> = vs.iter().map(|v| (v.human, v.pass)).collect();
+        let c = Confusion::from(&pairs);
+        if let Some((tpr, tnr)) = c.tpr().zip(c.tnr()) {
+            if tpr >= BAR && tnr >= BAR {
+                out.push(Validated { judge: j.to_string(), tpr, tnr, pairs });
+            }
+        }
+    }
+    out
+}
+
+/// Items for the validated judges from one eval run's answers: every pin note with a point (on the
+/// after image) and every coach observation (on the photo as it came in).
+fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, img_dir: &Path, model: &str, judges: &[&str]) -> anyhow::Result<Vec<Item>> {
+    use sha2::{Digest, Sha256};
+    let mut all: HashMap<String, PhotoCase> = HashMap::new();
+    for s in [Suite::Describe, Suite::Selection, Suite::Coach] {
+        for c in cases::photo_cases(cases_dir, s)? {
+            all.insert(c.id.clone(), c);
+        }
+    }
+    let run_dir = img_dir.join("run");
+    std::fs::create_dir_all(&run_dir)?;
+    let mut items = vec![];
+    for r in results {
+        if r.status != crate::Status::Scored {
+            continue;
+        }
+        let Some(case) = all.get(&r.id) else { continue };
+        let tag: String = Sha256::digest(serde_json::to_vec(&r.trace)?).iter().take(6).map(|b| format!("{b:02x}")).collect();
+        let source = format!("{}@{tag}", r.id);
+        if r.suite == Suite::Coach {
+            if !judges.contains(&"coach") {
+                continue;
+            }
+            let obs: Vec<(String, String)> = r.trace["observations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|o| Some((o["text"].as_str()?.to_string(), o["section"].as_str().unwrap_or("").to_string())))
+                .collect();
+            if obs.is_empty() {
+                continue;
+            }
+            let name = format!("run/{}-{tag}.jpg", r.id);
+            if !img_dir.join(&name).exists() {
+                let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
+                let (before, _) = crate::render_pair(&f, case, &json!([]), model, true)?;
+                save(&resize(&before)?, &img_dir.join(&name))?;
+            }
+            for (k, (text, section)) in obs.into_iter().enumerate() {
+                items.push(Item {
+                    id: format!("run-{}-{tag}-o{k}", r.id),
+                    judge: "coach".into(),
+                    case: case.id.clone(),
+                    photo: case.photo.clone(),
+                    request: vec![],
+                    text,
+                    section,
+                    images: vec![name.clone()],
+                    synthetic: None,
+                    source: source.clone(),
+                    batch: None,
+                });
+            }
+        } else if judges.contains(&"pins") {
+            let Some(last) = crate::last_answer(&r.trace) else { continue };
+            let notes: Vec<(String, f32, f32)> = last["notes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|n| Some((n["text"].as_str()?.to_string(), n["point"]["x"].as_f64()? as f32, n["point"]["y"].as_f64()? as f32)))
+                .collect();
+            if notes.is_empty() {
+                continue;
+            }
+            let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
+            let (_, after) = crate::render_pair(&f, case, &r.trace, model, true)?;
+            let base = resize(&after)?;
+            for (k, (text, x, y)) in notes.into_iter().enumerate() {
+                let name = format!("run/{}-{tag}-n{k}.jpg", r.id);
+                let mut a = base.clone();
+                draw_ring(&mut a, x, y);
+                save(&a, &img_dir.join(&name))?;
+                items.push(Item {
+                    id: format!("run-{}-{tag}-n{k}", r.id),
+                    judge: "pins".into(),
+                    case: case.id.clone(),
+                    photo: case.photo.clone(),
+                    request: vec![],
+                    text,
+                    section: String::new(),
+                    images: vec![name],
+                    synthetic: None,
+                    source: format!("{source}@{x:.3},{y:.3}"),
+                    batch: None,
+                });
+            }
+        }
+    }
+    Ok(items)
+}
+
+/// Run the validated judges over one eval run's answers and report, per judge, the raw pass rate,
+/// the pass rate corrected for the judge's measured errors (Rogan–Gladen) and a 95% bootstrap
+/// interval over the judge's test labels. Verdicts are cached like the validation runs.
+#[allow(clippy::too_many_arguments)]
+pub fn judge_results(
+    dir: &Path,
+    cases_dir: &Path,
+    raw_dir: &Path,
+    results: &[crate::CaseResult],
+    answer_model: &str,
+    model: &str,
+    key: &str,
+    live: bool,
+    max_spend: f64,
+) -> anyhow::Result<(String, f64)> {
+    let ok = validated(dir);
+    let names: Vec<&str> = ok.iter().map(|v| v.judge.as_str()).collect();
+    let img_dir = dir.join("img");
+    let items = run_items(results, cases_dir, raw_dir, &img_dir, answer_model, &names)?;
+    let mut spent = 0.0;
+    let mut fails: Vec<String> = vec![];
+    let mut md = String::from("## LLM judges\n\nOnly judges that met the bar on unseen test labels (TPR and TNR at least 80%) run here.\n\n");
+    md += "| Judge | Items | Judge says Pass | Corrected pass rate | 95% CI | Judge test TPR / TNR |\n|---|---|---|---|---|---|\n";
+    for v in &ok {
+        let jd = dir.join(&v.judge);
+        let labelled = load_items(dir, &v.judge)?;
+        let by_id: HashMap<String, Item> = labelled.iter().map(|i| (i.id.clone(), i.clone())).collect();
+        let shots: Vec<FewShot> = if jd.join("fewshot.json").exists() {
+            serde_json::from_slice(&std::fs::read(jd.join("fewshot.json"))?)?
+        } else {
+            vec![]
+        };
+        let mut pass = 0;
+        let mut n = 0;
+        let mut missing = 0;
+        for it in items.iter().filter(|i| i.judge == v.judge) {
+            match judge_one(&jd, &img_dir, &by_id, &shots, it, model, key, live, &mut spent, max_spend)? {
+                Some((p, critique, _)) => {
+                    n += 1;
+                    pass += p as usize;
+                    if !p {
+                        fails.push(format!("- **{}** ({}): {}\n  Judge: {}\n", it.case, v.judge, it.text, critique));
+                    }
+                }
+                None => missing += 1,
+            }
+        }
+        let name = match v.judge.as_str() {
+            "pins" => "Pins on the named thing",
+            "coach" => "Coach observation is true",
+            _ => "Result matches the request",
+        };
+        if n == 0 {
+            md += &format!("| {name} | 0 ({missing} not judged yet: --live) | – | – | – | {} / {} |\n", pct(Some(v.tpr)), pct(Some(v.tnr)));
+            continue;
+        }
+        let p_obs = pass as f64 / n as f64;
+        let theta = rogan_gladen(p_obs, v.tpr, v.tnr);
+        let ci = bootstrap_ci(&v.pairs, p_obs, 2000, 7).map(|(a, b)| format!("{:.0}–{:.0}%", a * 100.0, b * 100.0)).unwrap_or_default();
+        let more = if missing > 0 { format!(" (+{missing} not judged: --live)") } else { String::new() };
+        md += &format!(
+            "| {name} | {n}{more} | {} ({pass}/{n}) | {} | {ci} | {} / {} |\n",
+            pct(Some(p_obs)),
+            pct(theta),
+            pct(Some(v.tpr)),
+            pct(Some(v.tnr))
+        );
+    }
+    if !fails.is_empty() {
+        md += &format!("\n### Judged Fail ({})\n\n{}", fails.len(), fails.join(""));
+    }
+    let skipped: Vec<&str> = JUDGES.iter().copied().filter(|j| !names.contains(j)).collect();
+    if !skipped.is_empty() {
+        md += &format!("\nNot run (did not meet the bar on test, see evals/judges/README.md): {}.\n", skipped.join(", "));
+    }
+    md += "\nThe corrected rate removes the judge's known errors: θ = (p + TNR − 1) / (TPR + TNR − 1). The interval resamples the judge's test labels, so it reflects how well the judge itself is known.\n";
+    Ok((md, spent))
 }
 
 fn pct(x: Option<f64>) -> String {
