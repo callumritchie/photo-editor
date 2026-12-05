@@ -2,13 +2,13 @@
 
 | | Judge Pass | Judge Fail |
 |---|---|---|
-| **Human Pass** | 5 | 6 |
-| **Human Fail** | 1 | 5 |
+| **Human Pass** | 5 | 4 |
+| **Human Fail** | 1 | 7 |
 
 | | TPR (human Pass → judge Pass) | TNR (human Fail → judge Fail) |
 |---|---|---|
-| All items | 45% (5/11, 95% CI 21–72%) | 83% (5/6, 95% CI 44–97%) |
-| Real answers only | 44% (4/9) | 67% (2/3) |
+| All items | 56% (5/9, 95% CI 27–81%) | 88% (7/8, 95% CI 53–98%) |
+| Real answers only | 50% (4/8) | 75% (3/4) |
 
 Deliberate fails (made by spoiling a real answer) are easier to catch than real ones, so the
 real-only row is the honest TNR when it has enough Fail labels.
@@ -33,23 +33,11 @@ real-only row is the honest TNR when it has enough Fail labels.
 - Your reason: –
 - Judge: Asked to make the selected area (the amber box over the mirror reflection at upper right) less orange. Comparing the mirror region in BEFORE and AFTER, the wall and fixtures inside the box look the same, with at most a very faint cooling. The whole-frame difference is 0.3 and warmth is only -0.9, well below what a person would notice. The change is confined to a small area, but even there I cannot point to a clear shift toward neutral. Too subtle.
 
-### m-024 — human Pass, judge Fail (false fail: too strict)
-
-- Item: tone down the greens a little (d06)
-- Your reason: –
-- Judge: Asked to tone down the greens a little. Comparing BEFORE and AFTER, the foliage and the algae-covered water look slightly less yellow-green and a touch cooler, and the warmth reading of -3.0 agrees with that. But the average pixel difference is only 2.6, below the roughly 3 level a person can usually notice. The trees, the water and the bank look nearly identical side by side, and I have to hunt to see any desaturation. The change goes the right way but is too subtle even for a 'little' request.
-
 ### m-032 — human Pass, judge Fail (false fail: too strict)
 
 - Item: more vibrant → too much, pull it back (d17)
 - Your reason: –
 - Judge: Thread: first asked for more vibrant, then said that was too much and to pull it back. BEFORE here is the over-vibrant state and AFTER is the pulled-back result. Comparing the two, AFTER is slightly darker and a bit less saturated: the greens in the foliage and the water look a little more muted, and the blue boat is slightly less intense. The measured change is 4.2 with brightness -2.6, so something did change visibly, and the direction is right (less vibrant). However, the difference is modest and I have to look closely to see the muted colour. Foliage and boat look almost the same at a glance. For 'too much, pull it back' a person would expect a clearly visible reduction in colour intensity, and the main visible change reads as a darkening rather than a clear desaturation. It also darkens the image somewhat, which was not requested. The pull-back is too subtle and partly the wrong kind of change.
-
-### m-035 — human Pass, judge Fail (false fail: too strict)
-
-- Item: tone down the greens a little (d06)
-- Your reason: –
-- Judge: Asked to tone down the greens a little. Comparing the foliage and the water-plant surface in BEFORE and AFTER, the greens look slightly less saturated and a touch cooler/bluer, which is the right direction. The measured average difference is 3.0 (borderline) and warmth is -3.0, so the change is a global cool shift rather than a clear reduction of green. Side by side, the trees on the left and the duckweed still look nearly the same, and I have to hunt to see the difference. A 'little' reduction still has to be noticeable at a glance, and this is not. Too subtle.
 
 ### m-049 — human Pass, judge Fail (false fail: too strict)
 
