@@ -71,83 +71,15 @@ extension DevelopModel {
         Task {
             try? await Task.sleep(for: .seconds(2.5))  // first render, window and analysis settle
             switch scene {
-            case "exposure": await demoExposure(rec)
-            case "split": await demoSplit(rec)
-            case "assist": await demoAssist(rec, env: env)
-            case "mask": await demoMask(rec)
             case "presets": await demoPresets(rec, names: (env["PE_DEMO_PRESETS"] ?? "").split(separator: ",").map(String.init))
+            case "develop": await demoDevelop(rec)
+            case "thread": await demoThread(rec, env: env)
+            case "select": await demoSelect(rec, env: env)
+            case "style": await demoStyle(rec)
             default: await rec.snap(self, "still")
             }
             rec.finish()
         }
-    }
-
-    private func demoExposure(_ rec: DemoRecorder) async {
-        let n = 40, base = settings.number("exposure") ?? 0
-        for k in 0..<n {
-            let t = Double(k) / Double(n - 1)
-            // Up to +1.1 EV, down to −0.8 EV, back: one smooth drag.
-            let v = ((base + sin(t * 2 * .pi) * 0.95 + 0.15 * sin(t * 4 * .pi)) * 100).rounded() / 100
-            settings.setNumber("exposure", v)
-            requestRender()
-            await rec.snap(self, "exposure", values: ["exposure": v], settle: 0.06)
-        }
-    }
-
-    private func demoSplit(_ rec: DemoRecorder) async {
-        compare = .split
-        let n = 36
-        for k in 0..<n {
-            let t = Double(k) / Double(n - 1)
-            let x = 0.5 + 0.32 * sin(t * 2 * .pi)  // right, left, back to the middle
-            compareLive.splitX = x
-            await rec.snap(self, "split", values: ["splitX": x], settle: 0.05)
-        }
-    }
-
-    private func demoAssist(_ rec: DemoRecorder, env: [String: String]) async {
-        guard let p1 = env["PE_DEMO_ANSWER"].flatMap({ FileManager.default.contents(atPath: $0) })
-                .flatMap({ try? JSONDecoder().decode(AssistProposal.self, from: $0) }),
-              let p2 = env["PE_DEMO_TRY"].flatMap({ FileManager.default.contents(atPath: $0) })
-                .flatMap({ try? JSONDecoder().decode(AssistProposal.self, from: $0) }) else { return }
-        let prompt = env["PE_DEMO_PROMPT"] ?? "brighter and more vivid, bring out the clouds"
-        inspectorTab = .assist
-        await rec.snap(self, "idle")
-        assist.prompt = prompt
-        assist.phase = .thinking
-        await rec.snap(self, "thinking")
-        // The answer lands; pins come a beat later.
-        markerLive.visible = false
-        assist.proposal = p1
-        assist.turns = [AssistTurn(prompt: prompt, explanation: p1.explanation, changes: p1.changes)]
-        assist.draftRequests = 1
-        assist.phase = .result
-        updateAssistPreview()
-        await rec.snap(self, "answer", settle: 0.4)
-        markerLive.visible = true
-        await rec.snap(self, "pins", settle: 0.45)
-        markerLive.hovered = 1
-        await rec.snap(self, "hover", settle: 0.25)
-        markerLive.hovered = nil
-        markerLive.open = 1
-        await rec.snap(self, "open", settle: 0.3)
-        // Try on suggestion 1: a follow-up that builds on the draft (the real saved answer).
-        let tried = assistMarkers.first { $0.number == 1 }?.text ?? ""
-        markerLive.open = nil
-        assist.prompt = tried
-        assist.refining = true
-        await rec.snap(self, "trying")
-        assist.refining = false
-        assist.proposal = p2
-        assist.turns.append(AssistTurn(prompt: tried, explanation: p2.explanation, changes: p2.changes, fromSuggestion: 1))
-        assist.draftRequests = 2
-        assist.generation += 1
-        updateAssistPreview()
-        await rec.snap(self, "tried", settle: 0.45)
-        inspectorTab = .adjust
-        await rec.snap(self, "ghosts", settle: 0.3)
-        applyAssist(reduceMotion: true)
-        await rec.snap(self, "applied", settle: 0.4)
     }
 
     /// Hover two presets (the photo previews each), apply the second, then sweep the divider between the
@@ -174,12 +106,154 @@ extension DevelopModel {
         }
     }
 
-    private func demoMask(_ rec: DemoRecorder) async {
-        await rec.snap(self, "before")
+    /// Two drags (Exposure, then Shadows), each frame carrying the preview's own render time.
+    private func demoDevelop(_ rec: DemoRecorder) async {
+        for (key, amp, n) in [("exposure", 0.9, 30), ("shadows", 45.0, 22)] {
+            let base = settings.number(key) ?? 0
+            for k in 0..<n {
+                let t = Double(k) / Double(n - 1)
+                let v = ((base + sin(t * .pi) * amp) * 100).rounded() / 100
+                settings.setNumber(key, v)
+                requestRender()
+                await rec.snap(self, key, values: [key: v, "renderMs": Double(lastRenderMs ?? 0)], settle: 0.05)
+            }
+        }
+    }
+
+    private static func proposal(_ path: String?) -> AssistProposal? {
+        path.flatMap { FileManager.default.contents(atPath: $0) }.flatMap { try? JSONDecoder().decode(AssistProposal.self, from: $0) }
+    }
+
+    /// A conversation from saved answers: an ask, two follow-ups, the suggestions, Try on the first
+    /// (its answer saved too), a thumbs up, Apply, then a hand nudge of a slider the answer moved.
+    /// PE_DEMO_TURNS lists the answers' files (comma-separated), PE_DEMO_PROMPTS what was asked ("|").
+    private func demoThread(_ rec: DemoRecorder, env: [String: String]) async {
+        let answers = (env["PE_DEMO_TURNS"] ?? "").split(separator: ",").compactMap { Self.proposal(String($0)) }
+        let prompts = (env["PE_DEMO_PROMPTS"] ?? "").split(separator: "|").map(String.init)
+        guard answers.count == 4, prompts.count == 3 else { return }
+        inspectorTab = .assist
+        markerLive.visible = false
+        await rec.snap(self, "idle")
+        assist.prompt = prompts[0]
+        assist.phase = .thinking
+        await rec.snap(self, "thinking")
+        assist.proposal = answers[0]
+        assist.turns = [AssistTurn(prompt: prompts[0], explanation: answers[0].explanation, changes: answers[0].changes)]
+        assist.draftRequests = 1
+        assist.phase = .result
+        updateAssistPreview()
+        await rec.snap(self, "answer1", settle: 0.4)
+        for k in 1..<3 {
+            assist.prompt = prompts[k]
+            assist.refining = true
+            await rec.snap(self, "asking\(k + 1)")
+            assist.refining = false
+            assist.proposal = answers[k]
+            assist.turns.append(AssistTurn(prompt: prompts[k], explanation: answers[k].explanation, changes: answers[k].changes))
+            assist.draftRequests += 1
+            assist.generation += 1
+            updateAssistPreview()
+            await rec.snap(self, "answer\(k + 1)", settle: 0.4)
+        }
+        markerLive.visible = true
+        await rec.snap(self, "pins", settle: 0.45)
+        markerLive.hovered = 1
+        await rec.snap(self, "hover", settle: 0.25)
+        markerLive.hovered = nil
+        markerLive.open = 1
+        await rec.snap(self, "open", settle: 0.3)
+        let tried = assistMarkers.first { $0.number == 1 }?.text ?? ""
+        markerLive.open = nil
+        assist.prompt = tried
+        assist.refining = true
+        await rec.snap(self, "trying")
+        assist.refining = false
+        assist.proposal = answers[3]
+        assist.turns.append(AssistTurn(prompt: tried, explanation: answers[3].explanation, changes: answers[3].changes, fromSuggestion: 1))
+        assist.draftRequests += 1
+        assist.generation += 1
+        updateAssistPreview()
+        await rec.snap(self, "tried", settle: 0.45)
+        // Shown, not logged: the vote is set directly so the capture never writes to the Assist log.
+        assist.vote = 1
+        await rec.snap(self, "thumbs", settle: 0.2)
+        inspectorTab = .adjust
+        await rec.snap(self, "ghosts", settle: 0.3)
+        applyAssist(reduceMotion: true)
+        await rec.snap(self, "applied", settle: 0.4)
+        let start = settings.number("shadows") ?? 0
+        for k in 0..<16 {
+            let v = (start - 15 * Double(k) / 15).rounded()
+            settings.setNumber("shadows", v)
+            requestRender()
+            await rec.snap(self, "nudge", values: ["shadows": v], settle: 0.05)
+        }
+    }
+
+    /// Drag a box over the boat; it snaps to the object and the popover opens; "Make this the focus"
+    /// answers from a saved reply (PE_DEMO_SELECT_ANSWER); the divider compares; then subject and sky masks.
+    private func demoSelect(_ rec: DemoRecorder, env: [String: String]) async {
+        guard let p = Self.proposal(env["PE_DEMO_SELECT_ANSWER"]) else { return }
+        let a = CGPoint(x: 0.36, y: 0.69), b = CGPoint(x: 0.66, y: 0.985)
+        await rec.snap(self, "base")
+        for k in 1...8 {
+            let t = Double(k) / 8
+            selectionDragChanged(start: a, current: CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+            await rec.snap(self, "drag", values: ["t": t], settle: 0.04)
+        }
+        selectionDragEnded(start: a, end: b, plain: false)
+        await rec.snap(self, "box", settle: 0.1)
+        // The first segmentation loads the on-device model, which can take a while.
+        var waited = 0
+        while (selection?.levels.isEmpty ?? true) && waited < 300 { try? await Task.sleep(for: .milliseconds(100)); waited += 1 }
+        selectionLive.popoverOpen = true
+        await rec.snap(self, "snapped", settle: 0.8)
+        let prompt = "Make this the focus"
+        selectionLive.popoverOpen = false
+        inspectorTab = .assist
+        markerLive.visible = false
+        assist.prompt = prompt
+        assist.phase = .thinking
+        await rec.snap(self, "thinking")
+        assist.proposal = p
+        assist.turns = [AssistTurn(prompt: prompt, explanation: p.explanation, changes: p.changes, selection: selection?.label)]
+        assist.draftRequests = 1
+        assist.phase = .result
+        updateAssistPreview()
+        await rec.snap(self, "answer", settle: 0.5)
+        compare = .split
+        for k in 0..<24 {
+            let x = 0.5 + 0.3 * sin(Double(k) / 23 * 2 * .pi)
+            compareLive.splitX = x
+            await rec.snap(self, "split", values: ["splitX": x], settle: 0.05)
+        }
+        compare = .off
+        discardAssist()
+        clearSelection()
+        inspectorTab = .adjust
+        await rec.snap(self, "masksBase", settle: 0.3)
         addMask(.subject)
-        // Subject detection runs on device and the overlay draws once the mask's raster is ready.
         try? await Task.sleep(for: .seconds(6))
-        requestRender()  // the overlay is made with a render, so ask for one now the mask is ready
+        requestRender()
         await rec.snap(self, "subject", settle: 0.6)
+        addMask(.sky)
+        try? await Task.sleep(for: .seconds(4))
+        requestRender()
+        await rec.snap(self, "sky", settle: 0.6)
+    }
+
+    /// Auto (my style) on a photo, learnt from the library's other edits (the capture script seeds them).
+    private func demoStyle(_ rec: DemoRecorder) async {
+        inspectorTab = .assist
+        await rec.snap(self, "idle", settle: 0.3)
+        autoMyStyle()
+        await rec.snap(self, "thinking")
+        var waited = 0
+        while assist.phase == .thinking && waited < 150 { try? await Task.sleep(for: .milliseconds(100)); waited += 1 }
+        await rec.snap(self, "style", settle: 0.5)
+        inspectorTab = .adjust
+        await rec.snap(self, "ghosts", settle: 0.3)
+        applyAssist(reduceMotion: true)
+        await rec.snap(self, "applied", settle: 0.4)
     }
 }

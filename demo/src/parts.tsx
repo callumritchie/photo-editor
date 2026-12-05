@@ -6,11 +6,12 @@ import {
   AbsoluteFill, Easing, Img, continueRender, delayRender, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig,
 } from "remotion";
-import { loadFont } from "@remotion/google-fonts/Inter";
-
-const { fontFamily } = loadFont("normal", { weights: ["400", "600", "700"], subsets: ["latin"] });
-export const FONT = fontFamily;
-export const C = { canvas: "#161618", text: "#ededef", muted: "#a8a8b0", accent: "#ff8a2b", edge: "#ffffff1c" };
+// The app's own faces (design system: SF Pro Display at 20 px and up, SF Mono for numbers). The render
+// runs in Chrome on a Mac, where these resolve to the system fonts.
+export const FONT = '"SF Pro Display", -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
+export const MONO = '"SF Mono", ui-monospace, Menlo, monospace';
+export const C = { canvas: "#161618", text: "#ededef", muted: "#a8a8b0", faint: "#74747c", accent: "#ff8a2b", edge: "#ffffff1c",
+  panel: "#1f1f22", toneShadow: "#3a3a40", toneMid: "#8e8e96", toneLight: "#c4c4ca", pass: "#3fb27f" };
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -103,54 +104,146 @@ export const Caption: React.FC<{ from: number; to: number; text: string; square:
   const outT = interpolate(frame, [to - 6, to], [1, 0], { extrapolateLeft: "clamp" });
   return (
     <div style={{ position: "absolute", left: 0, right: 0, bottom: square ? 70 : 54, display: "flex", justifyContent: "center", opacity: inT * outT, transform: `translateY(${(1 - inT) * 8}px)` }}>
-      <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: square ? 38 : 40, letterSpacing: -0.4, color: C.text, padding: "14px 26px", borderRadius: 14, background: "#161618e6", boxShadow: "0 0 0 1px #ffffff14", maxWidth: square ? 900 : 1500, textAlign: "center", lineHeight: 1.25 }}>
+      <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: square ? 36 : 38, letterSpacing: "-0.012em", color: C.text, padding: "14px 26px", borderRadius: 14, background: "#161618e6", boxShadow: "0 0 0 1px #ffffff14", maxWidth: square ? 920 : 1500, textAlign: "center", lineHeight: 1.25, textWrap: "balance" } as React.CSSProperties}>
         {text}
       </div>
     </div>
   );
 };
 
-/** Title and end cards: the mark develops in (tone ramp, shadows to highlights), then the wordmark. */
-export const BrandCard: React.FC<{ line?: string; url?: string; square: boolean }> = ({ line, url, square }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const mark = spring({ frame, fps, config: { damping: 200 } });
-  const word = interpolate(frame, [10, 24], [0, 1], { easing: EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const sub = interpolate(frame, [22, 36], [0, 1], { easing: EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+/** The safelight mark, drawn so it can develop in once: the amber light comes up, then the tone ramp
+ *  appears from shadow to highlight (the brand's one animation for the mark). */
+export const Mark: React.FC<{ size: number; start?: number }> = ({ size, start = 0 }) => {
+  const f = useCurrentFrame() - start;
+  const k = (a: number, b: number) => interpolate(f, [a, b], [0, 1], { easing: EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const lit = k(0, 14), bars = [k(12, 24), k(16, 28), k(20, 32)];
   return (
-    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 34 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
-        <Img src={staticFile("fixtone-mark.svg")} style={{ width: square ? 96 : 120, opacity: mark, transform: `scale(${0.92 + 0.08 * mark})` }} />
-        <Img src={staticFile("fixtone-wordmark-on-dark.svg")} style={{ height: square ? 64 : 80, opacity: word, transform: `translateX(${(1 - word) * -10}px)` }} />
-      </div>
-      {line && <div style={{ fontFamily: FONT, fontSize: square ? 36 : 40, color: C.muted, opacity: sub, transform: `translateY(${(1 - sub) * 8}px)` }}>{line}</div>}
-      {url && <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: square ? 34 : 38, color: C.accent, opacity: sub }}>{url}</div>}
+    <svg width={size} height={size} viewBox="0 0 64 64">
+      <defs><clipPath id="mark-disc"><circle cx="32" cy="32" r="27" /></clipPath></defs>
+      <g clipPath="url(#mark-disc)">
+        <rect x="0" y="0" width="64" height="64" fill="#1b1b1e" />
+        <rect x="0" y="0" width="64" height="28.5" fill={C.accent} opacity={lit} />
+        <rect x="0" y="32" width="22" height="32" fill={C.toneShadow} opacity={bars[0]} />
+        <rect x="24" y="32" width="16" height="32" fill={C.toneMid} opacity={bars[1]} />
+        <rect x="42" y="32" width="22" height="32" fill={C.toneLight} opacity={bars[2]} />
+      </g>
+    </svg>
+  );
+};
+
+const rise = (frame: number, start: number, len = 10) =>
+  interpolate(frame, [start, start + len], [0, 1], { easing: EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
+/** The opening: the mark alone, large, then one line. */
+export const OpenCard: React.FC<{ line: string; square: boolean }> = ({ line, square }) => {
+  const f = useCurrentFrame();
+  const s = rise(f, 34, 12);
+  return (
+    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: square ? 44 : 52 }}>
+      <Mark size={square ? 240 : 280} start={4} />
+      <div style={{ fontFamily: FONT, fontWeight: 500, fontSize: square ? 40 : 44, letterSpacing: "-0.015em", color: C.muted, opacity: s, transform: `translateY(${(1 - s) * 8}px)` }}>{line}</div>
     </AbsoluteFill>
   );
 };
 
-/** The evals card: three numbers count up, then the white-balance result. */
-export const EvalsCard: React.FC<{ square: boolean }> = ({ square }) => {
-  const frame = useCurrentFrame();
-  const n = (to: number, start: number) => Math.round(interpolate(frame, [start, start + 18], [0, to], { easing: EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
-  const show = (start: number) => interpolate(frame, [start, start + 8], [0, 1], { easing: EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const stat = (big: React.ReactNode, small: string, start: number) => (
-    <div style={{ opacity: show(start), transform: `translateY(${(1 - show(start)) * 8}px)`, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-      <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: square ? 92 : 110, color: C.text, fontVariantNumeric: "tabular-nums", letterSpacing: -2 }}>{big}</div>
-      <div style={{ fontFamily: FONT, fontSize: square ? 26 : 30, color: C.muted }}>{small}</div>
+/** A chapter title between parts of the reel. */
+export const ChapterCard: React.FC<{ title: string; line: string; square: boolean }> = ({ title, line, square }) => {
+  const f = useCurrentFrame();
+  const a = rise(f, 2), b = rise(f, 10);
+  return (
+    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 18 }}>
+      <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: square ? 84 : 96, letterSpacing: "-0.03em", color: C.text, opacity: a, transform: `translateY(${(1 - a) * 10}px)` }}>{title}</div>
+      <div style={{ fontFamily: FONT, fontWeight: 500, fontSize: square ? 34 : 38, letterSpacing: "-0.01em", color: C.muted, opacity: b, textAlign: "center", padding: "0 60px" }}>{line}</div>
+    </AbsoluteFill>
+  );
+};
+
+/** The chapter's name, small, top left, while its scenes play. */
+export const ChapterTag: React.FC<{ text: string; square: boolean }> = ({ text, square }) => {
+  const o = rise(useCurrentFrame(), 4);
+  return (
+    <div style={{ position: "absolute", left: square ? 40 : 48, top: square ? 36 : 36, display: "flex", alignItems: "center", gap: 12, opacity: o,
+      padding: "10px 18px 10px 14px", borderRadius: 999, background: "#161618e6", boxShadow: "0 0 0 1px #ffffff14" }}>
+      <svg width="22" height="22" viewBox="0 0 64 64"><defs><clipPath id="tag-disc"><circle cx="32" cy="32" r="27" /></clipPath></defs>
+        <g clipPath="url(#tag-disc)"><rect width="64" height="28.5" fill={C.accent} /><rect y="32" width="22" height="32" fill={C.toneShadow} /><rect x="24" y="32" width="16" height="32" fill={C.toneMid} /><rect x="42" y="32" width="22" height="32" fill={C.toneLight} /></g></svg>
+      <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: square ? 26 : 28, letterSpacing: "-0.01em", color: C.text }}>{text}</div>
     </div>
   );
+};
+
+const Row: React.FC<{ show: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ show, children, style }) => (
+  <div style={{ opacity: show, transform: `translateY(${(1 - show) * 8}px)`, ...style }}>{children}</div>
+);
+
+/** Evals, part 1: deterministic code checks, and what they caught. */
+export const EvalsCodeCard: React.FC<{ square: boolean }> = ({ square }) => {
+  const f = useCurrentFrame();
+  const fs = square ? 0.86 : 1;
+  const checks = ["sliders moved the right way", "untouched sliders stayed put", "a “centred” crop is centred", "quoted numbers match the photo"];
   return (
-    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: square ? 50 : 64 }}>
-      <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: square ? 40 : 44, color: C.text, opacity: show(0) }}>Evals check the AI does what you asked</div>
-      <div style={{ display: "flex", gap: square ? 60 : 120, flexWrap: "wrap", justifyContent: "center" }}>
-        {stat(n(46, 6), "test cases", 6)}
-        {stat("pass/fail", "code checks, no AI judge", 14)}
-        {stat(`$0.${String(n(45, 22)).padStart(2, "0")}`, "per live run", 22)}
+    <AbsoluteFill style={{ background: C.canvas, justifyContent: "center", padding: square ? "0 70px" : "0 220px", gap: 30 * fs }}>
+      <Row show={rise(f, 0)}><div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 30 * fs, color: C.accent }}>Evals · 1 of 2</div></Row>
+      <Row show={rise(f, 4)}><div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 64 * fs, letterSpacing: "-0.03em", color: C.text, lineHeight: 1.1 }}>Code checks for what can be measured</div></Row>
+      <Row show={rise(f, 12)}><div style={{ fontFamily: FONT, fontSize: 34 * fs, color: C.muted }}>46 test cases from the failure modes I found reading real answers. Each check passes or fails, with no AI marking AI:</div></Row>
+      <div style={{ display: "grid", gridTemplateColumns: square ? "1fr" : "1fr 1fr", gap: "10px 40px" }}>
+        {checks.map((c, i) => <Row key={c} show={rise(f, 20 + i * 4)}><div style={{ fontFamily: FONT, fontSize: 32 * fs, color: C.text }}><span style={{ color: C.pass }}>✓ </span>{c}</div></Row>)}
       </div>
-      <div style={{ fontFamily: FONT, fontSize: square ? 30 : 34, color: C.text, opacity: show(52), textAlign: "center", padding: "0 40px" }}>
-        Caught: white balance moving the wrong way. <span style={{ color: C.accent, fontWeight: 600 }}>4 of 12 wrong → 16 of 16 right.</span>
+      <Row show={rise(f, 52)}><div style={{ fontFamily: FONT, fontSize: 34 * fs, color: C.text, marginTop: 10 }}>Caught: white balance moving the wrong way. <span style={{ color: C.accent, fontWeight: 600 }}>4 of 12 wrong → 16 of 16 right.</span></div></Row>
+    </AbsoluteFill>
+  );
+};
+
+/** Evals, part 2: LLM judges for what needs eyes, calibrated against my labels on unseen items. */
+export const EvalsJudgeCard: React.FC<{ square: boolean }> = ({ square }) => {
+  const f = useCurrentFrame();
+  const fs = square ? 0.86 : 1;
+  const bar = (label: string, v: number, start: number) => {
+    const w = rise(f, start, 16) * v;
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div style={{ fontFamily: MONO, fontSize: 24 * fs, color: C.muted, width: 56 * fs }}>{label}</div>
+        <div style={{ position: "relative", height: 16, width: 260 * fs, borderRadius: 8, background: "#2a2a2e" }}>
+          <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${w}%`, borderRadius: 8, background: C.accent }} />
+          <div style={{ position: "absolute", left: `${80}%`, top: -5, bottom: -5, width: 2, background: C.text, opacity: 0.55 }} />
+        </div>
+        <div style={{ fontFamily: MONO, fontSize: 26 * fs, color: C.text, fontVariantNumeric: "tabular-nums", width: 70 * fs }}>{Math.round(w)}%</div>
       </div>
+    );
+  };
+  const judge = (name: string, tpr: number, tnr: number, start: number) => (
+    <Row show={rise(f, start)} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 32 * fs, color: C.text }}>{name}</div>
+      {bar("TPR", tpr, start + 6)}
+      {bar("TNR", tnr, start + 10)}
+    </Row>
+  );
+  return (
+    <AbsoluteFill style={{ background: C.canvas, justifyContent: "center", padding: square ? "0 70px" : "0 220px", gap: 26 * fs }}>
+      <Row show={rise(f, 0)}><div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 30 * fs, color: C.accent }}>Evals · 2 of 2</div></Row>
+      <Row show={rise(f, 4)}><div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 64 * fs, letterSpacing: "-0.03em", color: C.text, lineHeight: 1.1 }}>LLM judges for what needs eyes</div></Row>
+      <Row show={rise(f, 12)}><div style={{ fontFamily: FONT, fontSize: 32 * fs, color: C.muted }}>I labelled 199 examples by hand. Each judge was tuned on some, then measured once on ones it hadn’t seen. Only judges above the line run.</div></Row>
+      <div style={{ display: "flex", gap: square ? 30 : 90, flexWrap: "wrap" }}>
+        {judge("Is the pin on the thing its note names?", 93, 83, 22)}
+        {judge("Is the coach’s observation true?", 91, 100, 30)}
+      </div>
+      <Row show={rise(f, 70)}><div style={{ fontFamily: FONT, fontSize: 32 * fs, color: C.text }}>Found: pins on the object in front of the wall, and a coach that called normal photos dark. <span style={{ color: C.muted }}>A third judge missed the bar, so it doesn’t run.</span></div></Row>
+    </AbsoluteFill>
+  );
+};
+
+/** The close: where the code is, and whose photos these are. */
+export const CreditsCard: React.FC<{ square: boolean }> = ({ square }) => {
+  const f = useCurrentFrame();
+  const fs = square ? 0.9 : 1;
+  return (
+    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 30 * fs }}>
+      <Row show={rise(f, 0)}><Mark size={110 * fs} start={-40} /></Row>
+      <Row show={rise(f, 4)}><div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 44 * fs, letterSpacing: "-0.015em", color: C.text }}>github.com/callumritchie/photo-editor</div></Row>
+      <Row show={rise(f, 10)}><div style={{ fontFamily: FONT, fontSize: 30 * fs, color: C.muted }}>Built in Rust and Swift for macOS · free and open source</div></Row>
+      <Row show={rise(f, 18)} style={{ marginTop: 26 * fs, textAlign: "center" }}>
+        <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 24 * fs, letterSpacing: "0.04em", color: C.faint }}>PHOTO CREDITS</div>
+        <div style={{ fontFamily: FONT, fontSize: 26 * fs, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>Sample raw files from the contributors to raw.pixls.us,<br />dedicated to the public domain under CC0 1.0</div>
+      </Row>
     </AbsoluteFill>
   );
 };

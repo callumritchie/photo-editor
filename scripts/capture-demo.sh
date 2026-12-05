@@ -20,7 +20,7 @@ app/build.sh >/dev/null 2>&1
 # The app may not read ~/Documents without a privacy prompt (each build is a new ad-hoc signature), so
 # the samples and saved answers are copied to the temp folder.
 mkdir -p "$WORK/raw" && cp fixtures/raw/* "$WORK/raw/"
-cp scripts/fixtures/assist-river.json scripts/fixtures/assist-river-try.json "$WORK/"
+cp scripts/fixtures/demo-*.json "$WORK/"
 "$PE" new "$LIB" >/dev/null
 "$PE" import "$LIB" "$WORK/raw" >/dev/null 2>&1
 db=$LIB/catalog.sqlite
@@ -39,14 +39,17 @@ index_of() {
 }
 HERO=$(index_of Leica-Q_Typ_116.dng); RIVER=$(index_of Pentax-K-1.pef); TOY=$(index_of Fujifilm-X-T3.raf)
 
-# `scripts/capture-demo.sh mask split` re-takes only those scenes.
+# `scripts/capture-demo.sh thread select` re-takes only those scenes.
 WANT=" $* "
 run() { # scene, then env pairs
   local scene=$1; shift
   if [[ "$WANT" != "  " && "$WANT" != *" $scene "* ]]; then return; fi
   rm -rf "${OUT:?}/$scene" && mkdir -p "$OUT/$scene"
   local args=()
-  for e in PE_CATALOG="$LIB" PE_WINDOW_SIZE=1280x800 "$@"; do args+=(--env "$e"); done
+  local cat="$LIB"
+  for e in "$@"; do [[ $e == PE_CATALOG=* ]] && cat=${e#PE_CATALOG=}; done
+  args+=(--env "PE_CATALOG=$cat" --env PE_WINDOW_SIZE=1280x800)
+  for e in "$@"; do [[ $e == PE_CATALOG=* ]] || args+=(--env "$e"); done
   open -n -W "${args[@]}" "$APP"
   echo "  $scene: $(ls "$OUT/$scene" | grep -c png) frames"
 }
@@ -54,13 +57,33 @@ run() { # scene, then env pairs
 echo "warming previews and analysis…"
 open -n -W --env PE_CATALOG="$LIB" --env PE_WINDOW_SIZE=1280x800 --env PE_SNAPSHOT="$WORK/warm.png" --env PE_SNAPSHOT_DELAY=45 "$APP"
 
+# A second library for Auto (my style): two virtual copies of every photo but the river (and its DNG
+# twin), each given one consistent look with small per-photo variation, so the style it learns is
+# plain to see. The river itself stays unedited and has no copies, so nothing leaks into its guess.
+SLIB=$WORK/style.pecat
+"$PE" new "$SLIB" >/dev/null
+"$PE" import "$SLIB" "$WORK/raw" >/dev/null 2>&1
+sdb=$SLIB/catalog.sqlite
+k=0
+for id in $(sqlite3 "$sdb" "select i.id from images i join files f on f.id = i.file_id where f.name not like 'Pentax-K-1.%' order by i.id"); do
+  for v in 1 2; do
+    vid=$("$PE" library "$SLIB" --command "{\"command\":\"createVersion\",\"imageId\":$id}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id") or d.get("imageId") or d["image"]["id"])')
+    k=$((k + 1)); j=$(( (k * 7) % 11 - 5 ))
+    "$PE" develop "$SLIB" "$vid" --command "{\"command\":\"set\",\"settings\":{\"contrast\":$((22 + j)),\"highlights\":$((-38 + j)),\"shadows\":$((30 - j)),\"vibrance\":$((18 + j)),\"clarity\":$((12 + j / 2)),\"blacks\":-12}}" >/dev/null
+  done
+done
+echo "  style library: $k edited copies"
+open -n -W --env PE_CATALOG="$SLIB" --env PE_WINDOW_SIZE=1280x800 --env PE_SNAPSHOT="$WORK/warm2.png" --env PE_SNAPSHOT_DELAY=45 "$APP"
+
 echo "scenes:"
 run library  PE_START_INDEX="$HERO" PE_SNAPSHOT="$PWD/$OUT/library/frame_000.png" PE_SNAPSHOT_DELAY=8
-run exposure PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=exposure PE_SNAPSHOT_FRAMES="$PWD/$OUT/exposure"
-run split    PE_START_MODE=develop PE_START_INDEX="$RIVER" PE_DEMO=split PE_SNAPSHOT_FRAMES="$PWD/$OUT/split"
-run assist   PE_START_MODE=develop PE_START_INDEX="$RIVER" PE_DEMO=assist PE_SNAPSHOT_FRAMES="$PWD/$OUT/assist" \
-  PE_DEMO_ANSWER="$WORK/assist-river.json" PE_DEMO_TRY="$WORK/assist-river-try.json"
-run mask     PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=mask PE_SNAPSHOT_FRAMES="$PWD/$OUT/mask"
+run develop  PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=develop PE_SNAPSHOT_FRAMES="$PWD/$OUT/develop"
+run thread   PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=thread PE_SNAPSHOT_FRAMES="$PWD/$OUT/thread" \
+  PE_DEMO_TURNS="$WORK/demo-boat-1.json,$WORK/demo-boat-2.json,$WORK/demo-boat-3.json,$WORK/demo-boat-4.json" \
+  PE_DEMO_PROMPTS="give it warm late-afternoon light, but keep the boat blue|a bit less warmth on the trees|now a little more contrast"
+run select   PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=select PE_SNAPSHOT_FRAMES="$PWD/$OUT/select" \
+  PE_DEMO_SELECT_ANSWER="$WORK/demo-canoe.json"
+run style    PE_CATALOG="$SLIB" PE_START_MODE=develop PE_START_NAME=Pentax-K-1.pef PE_DEMO=style PE_SNAPSHOT_FRAMES="$PWD/$OUT/style"
 # Presets: from a folder you name (never a path written here), e.g. DEMO_PRESETS=~/my-presets, with two of
 # their names in DEMO_PRESET_NAMES ("A,B": hover A, then hover and apply B). Skipped when unset.
 if [[ -n "${DEMO_PRESETS:-}" ]]; then
@@ -69,5 +92,5 @@ if [[ -n "${DEMO_PRESETS:-}" ]]; then
   run presets PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=presets PE_SNAPSHOT_FRAMES="$PWD/$OUT/presets" \
     PE_PANEL_SECTIONS=Presets PE_PANEL_SCROLL=Presets PE_PRESET_FOLDERS="${DEMO_PRESET_FOLDER:-}" PE_DEMO_PRESETS="${DEMO_PRESET_NAMES:-}"
 fi
-run lineup   PE_START_MODE=lineup PE_LINEUP_COUNT=4 PE_SNAPSHOT="$PWD/$OUT/lineup/frame_000.png" PE_SNAPSHOT_DELAY=10
+run lineup   PE_START_MODE=lineup PE_LINEUP_NAMES=Pentax-K-1.pef,Pentax-K-1.dng,Nikon-D750.nef,Fujifilm-X-T3.raf PE_SNAPSHOT="$PWD/$OUT/lineup/frame_000.png" PE_SNAPSHOT_DELAY=10
 echo "frames in $OUT"

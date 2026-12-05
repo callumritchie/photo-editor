@@ -576,6 +576,7 @@ struct SingleImage: View {
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
                         .font(FX.T.value).foregroundStyle(FX.C.textTertiary)
+                        .demoAnchor("renderMs")
                         .help("Preview renderer: \(Core.rendererName)")
                 }
                 if model.loading { ProgressView().controlSize(.small) }

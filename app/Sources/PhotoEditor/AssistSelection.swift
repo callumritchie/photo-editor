@@ -456,6 +456,7 @@ private struct SelectionPopover: View {
             ChipFlow {
                 ForEach(["Make this the focus", "Centre the crop on this", "Brighten this"], id: \.self) { c in
                     PromptChip(c) { ask(c) }
+                        .demoAnchor("sel.\(c)")
                 }
             }
             HStack(spacing: 6) {

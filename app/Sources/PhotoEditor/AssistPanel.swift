@@ -165,6 +165,7 @@ struct AssistConversation: View {
             if last && result {
                 HStack(spacing: 2) {
                     ThumbButtons(vote: a.vote, up: "Good answer", down: "Not helpful") { [weak model] v in model?.voteAnswer(v) }
+                        .demoAnchor("thumbs")
                     Spacer(minLength: 0)
                     let n = changeCount
                     if n > 0 {
