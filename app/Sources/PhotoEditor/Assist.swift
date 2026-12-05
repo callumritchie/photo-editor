@@ -670,6 +670,7 @@ struct AssistStartChips: View, Equatable {
             PromptChip("What would improve this?", action: coach)
                 .help("Ask the edit coach (Claude) for up to three observations and suggested changes")
             PromptChip("Auto (my style)", action: style)
+                .demoAnchor("chip.style")
                 .help("Suggest settings learnt from photos you've edited (on this Mac)")
             ForEach(chips, id: \.self) { c in PromptChip(c) { send(c) } }
         }

@@ -48,6 +48,7 @@ struct InspectorTabs: View, Equatable {
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? [.isSelected] : [])
         .help(t == .assist ? "AI assist (⌘K)" : "Adjust")
+        .demoAnchor(t == .assist ? "tab.assist" : "tab.adjust")
     }
 }
 
@@ -164,6 +165,7 @@ struct AssistConversation: View {
             if last && result {
                 HStack(spacing: 2) {
                     ThumbButtons(vote: a.vote, up: "Good answer", down: "Not helpful") { [weak model] v in model?.voteAnswer(v) }
+                        .demoAnchor("thumbs")
                     Spacer(minLength: 0)
                     let n = changeCount
                     if n > 0 {
@@ -237,6 +239,7 @@ struct AssistConversation: View {
             Button("Apply \(on)") { model.applyAssist(reduceMotion: reduceMotion) }
                 .buttonStyle(FXButtonStyle(kind: .primary, small: true))
                 .disabled(on == 0)
+                .demoAnchor("apply")
         }
         .padding(.top, 10)
         .overlay(alignment: .top) { Rectangle().fill(FX.C.borderSubtle).frame(height: 1) }
@@ -372,6 +375,7 @@ struct AssistComposer: View {
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(minHeight: 44)
         .background(RoundedRectangle(cornerRadius: 10).fill(FX.C.canvas))
+        .demoAnchor("composer")
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? FX.C.accent.opacity(0.7) : FX.C.borderStrong))
         .onChange(of: model.assist.phase) { _, phase in if phase != .thinking { text = "" } }
     }

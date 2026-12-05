@@ -208,6 +208,7 @@ private struct MarkerPin: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .demoAnchor("pin.\(marker.number)")
         .onHover { live.hovered = $0 ? marker.number : (live.hovered == marker.number ? nil : live.hovered) }
         .scaleEffect(shown || reduceMotion ? 1 : 0.9)
         .opacity(shown ? 1 : 0)
@@ -299,6 +300,7 @@ struct WorthTryingSection: View {
                 if !coach {
                     Button("Try") { model.tryNote(m.number) }
                         .buttonStyle(FXButtonStyle(kind: .neutral, small: true))
+                        .demoAnchor("try.\(m.number)")
                         .disabled(model.assist.refining)
                         .help("Ask for this next. It builds on the suggestions showing; nothing is applied yet.")
                 }
@@ -313,6 +315,7 @@ struct WorthTryingSection: View {
             if open { Rectangle().fill(FX.C.accent).frame(width: 2).padding(.vertical, 6) }
         }
         .contentShape(RoundedRectangle(cornerRadius: FX.R.md))
+        .demoAnchor("row.\(m.number)")
         .onTapGesture {
             live.visible = true
             live.open = open ? nil : m.number
