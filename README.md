@@ -102,7 +102,7 @@ Prompting a model to move sliders is easy to get subtly wrong, so Assist has its
   - pins on the named thing: TPR 93%, TNR 83%;
   - coach observations: TPR 91%, TNR 100%.
 
-  A third judge, "does the result match the request", didn't reach the bar (TPR 76%), so it doesn't run. `pe eval run --judges` reports each validated judge's pass rate corrected for its own measured errors ([`evals/judges`](evals/judges/README.md)).
+  A third judge, "does the result match the request", was retired after three tests: my own sense of "too subtle" shifted between labelling sessions, so the judge couldn't be calibrated against it, and that check stays with code. `pe eval run --judges` reports each validated judge's pass rate corrected for its own measured errors ([`evals/judges`](evals/judges/README.md)).
 - **Free to replay.** Answers are cached, so `cargo test` scores them with no key or network. A prompt change marks the affected cases stale. `pe eval run --live` prints a cost estimate first and stops at `--max-spend`.
 - **A review app** (`pe eval review`) shows before and after previews for every case. Notes on what looks wrong become the failure modes in [`evals/FAILURES.md`](evals/FAILURES.md).
 
