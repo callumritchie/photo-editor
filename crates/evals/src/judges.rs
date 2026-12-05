@@ -536,7 +536,12 @@ pub fn build_batch(
         let pool: Vec<usize> = usable
             .iter()
             .copied()
-            .filter(|&i| saved[i].suite != Suite::Coach && !used.contains(&(saved[i].source.clone(), saved[i].case.clone())) && !crops(&saved[i].answer))
+            .filter(|&i| {
+                saved[i].suite != Suite::Coach
+                    && all[&saved[i].case].selection.is_none()
+                    && !used.contains(&(saved[i].source.clone(), saved[i].case.clone()))
+                    && !crops(&saved[i].answer)
+            })
             .collect();
         let mut taken = vec![];
         let chosen = pick(&pool, &saved, real_n, 3, &mut rng, &mut taken);
@@ -989,7 +994,7 @@ pub fn run(cfg: &RunCfg) -> anyhow::Result<(Vec<Verdict>, f64)> {
     let mut out = vec![];
     let mut spent = 0.0;
     for it in &items {
-        if splits.get(&it.id).map(String::as_str) != Some(cfg.split) {
+        if splits.get(&it.id).map(String::as_str) != Some(cfg.split) || !in_scope(it) {
             continue;
         }
         let human = labels[&it.id].label == "pass";
@@ -1071,6 +1076,13 @@ fn judge_one(
     Ok(Some((v["result"] == "Pass", v["critique"].as_str().unwrap_or("").to_string(), cost)))
 }
 
+/// What a judge is used for. `match` judges whole-photo requests only: on a selected area the change is
+/// local and small, the judge failed every such item on test, and the code checks already cover
+/// selections (local direction, the rest untouched).
+pub fn in_scope(it: &Item) -> bool {
+    it.judge != "match" || !it.text.contains("amber box")
+}
+
 /// Judges that met the bar (TPR and TNR both at least `BAR`) on their test split, with the test
 /// pairs (human, judge) used to correct pass rates and bootstrap their intervals.
 pub const BAR: f64 = 0.8;
@@ -1097,8 +1109,9 @@ pub fn validated(dir: &Path) -> Vec<Validated> {
     out
 }
 
-/// Items for the validated judges from one eval run's answers: every pin note with a point (on the
-/// after image) and every coach observation (on the photo as it came in).
+/// Items for the validated judges from one eval run's answers: each whole-photo answer (before and
+/// after), every pin note with a point (on the after image) and every coach observation (on the photo
+/// as it came in).
 fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, img_dir: &Path, model: &str, judges: &[&str]) -> anyhow::Result<Vec<Item>> {
     use sha2::{Digest, Sha256};
     let mut all: HashMap<String, PhotoCase> = HashMap::new();
@@ -1151,38 +1164,62 @@ fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, im
                     batch: None,
                 });
             }
-        } else if judges.contains(&"pins") {
-            let Some(last) = crate::last_answer(&r.trace) else { continue };
-            let notes: Vec<(String, f32, f32)> = last["notes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|n| Some((n["text"].as_str()?.to_string(), n["point"]["x"].as_f64()? as f32, n["point"]["y"].as_f64()? as f32)))
-                .collect();
-            if notes.is_empty() {
-                continue;
-            }
-            let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
-            let (_, after) = crate::render_pair(&f, case, &r.trace, model, true)?;
-            let base = resize(&after)?;
-            for (k, (text, x, y)) in notes.into_iter().enumerate() {
-                let name = format!("run/{}-{tag}-n{k}.jpg", r.id);
-                let mut a = base.clone();
-                draw_ring(&mut a, x, y);
-                save(&a, &img_dir.join(&name))?;
+        } else {
+            if judges.contains(&"match") && case.selection.is_none() && crate::last_answer(&r.trace).is_some_and(|l| l["crop"].is_null()) {
+                let (b, a) = (format!("run/{}-{tag}-before.jpg", r.id), format!("run/{}-{tag}-after.jpg", r.id));
+                if !img_dir.join(&a).exists() {
+                    let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
+                    let (before, after) = crate::render_pair(&f, case, &r.trace, model, true)?;
+                    save(&resize(&before)?, &img_dir.join(&b))?;
+                    save(&resize(&after)?, &img_dir.join(&a))?;
+                }
                 items.push(Item {
-                    id: format!("run-{}-{tag}-n{k}", r.id),
-                    judge: "pins".into(),
+                    id: format!("run-{}-{tag}-m", r.id),
+                    judge: "match".into(),
                     case: case.id.clone(),
                     photo: case.photo.clone(),
-                    request: vec![],
-                    text,
+                    request: case.turns.clone(),
+                    text: String::new(),
                     section: String::new(),
-                    images: vec![name],
+                    images: vec![b, a],
                     synthetic: None,
-                    source: format!("{source}@{x:.3},{y:.3}"),
+                    source: source.clone(),
                     batch: None,
                 });
+            }
+            if judges.contains(&"pins") {
+                let Some(last) = crate::last_answer(&r.trace) else { continue };
+                let notes: Vec<(String, f32, f32)> = last["notes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|n| Some((n["text"].as_str()?.to_string(), n["point"]["x"].as_f64()? as f32, n["point"]["y"].as_f64()? as f32)))
+                    .collect();
+                if notes.is_empty() {
+                    continue;
+                }
+                let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
+                let (_, after) = crate::render_pair(&f, case, &r.trace, model, true)?;
+                let base = resize(&after)?;
+                for (k, (text, x, y)) in notes.into_iter().enumerate() {
+                    let name = format!("run/{}-{tag}-n{k}.jpg", r.id);
+                    let mut a = base.clone();
+                    draw_ring(&mut a, x, y);
+                    save(&a, &img_dir.join(&name))?;
+                    items.push(Item {
+                        id: format!("run-{}-{tag}-n{k}", r.id),
+                        judge: "pins".into(),
+                        case: case.id.clone(),
+                        photo: case.photo.clone(),
+                        request: vec![],
+                        text,
+                        section: String::new(),
+                        images: vec![name],
+                        synthetic: None,
+                        source: format!("{source}@{x:.3},{y:.3}"),
+                        batch: None,
+                    });
+                }
             }
         }
     }
@@ -1238,6 +1275,7 @@ pub fn judge_results(
         }
         let name = match v.judge.as_str() {
             "pins" => "Pins on the named thing",
+            "match" => "Result matches the request (whole photo)",
             "coach" => "Coach observation is true",
             _ => "Result matches the request",
         };

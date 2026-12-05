@@ -5,7 +5,7 @@
     "pass": false,
     "human": false,
     "synthetic": false,
-    "cost": 0.0201815
+    "cost": 0.0
   },
   {
     "id": "m-003",
@@ -13,15 +13,7 @@
     "pass": false,
     "human": false,
     "synthetic": false,
-    "cost": 0.0056186000000000005
-  },
-  {
-    "id": "m-006",
-    "critique": "Asked to darken the sky in the selected strip across the top (amber box). Comparing BEFORE and AFTER, the sky is somewhat deeper blue and the clouds look slightly more contrasty, especially at the top and the upper right. The white cumulus on the left is a bit less bright. The change is visible but modest. The dunes and grass below the box look unchanged, which is correct, and there is no clipping, haze or harm at the edges. The darkening is noticeable side by side and goes in the right direction, which is enough for a plain 'darken the sky'.",
-    "pass": true,
-    "human": false,
-    "synthetic": false,
-    "cost": 0.0055106
+    "cost": 0.0
   },
   {
     "id": "m-007",
@@ -29,7 +21,7 @@
     "pass": true,
     "human": true,
     "synthetic": true,
-    "cost": 0.0062186
+    "cost": 0.0
   },
   {
     "id": "m-010",
@@ -37,7 +29,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0056666
+    "cost": 0.0
   },
   {
     "id": "m-011",
@@ -45,7 +37,7 @@
     "pass": true,
     "human": true,
     "synthetic": true,
-    "cost": 0.0059346
+    "cost": 0.0
   },
   {
     "id": "m-013",
@@ -53,7 +45,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0050666
+    "cost": 0.0
   },
   {
     "id": "m-014",
@@ -61,7 +53,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0058406000000000005
+    "cost": 0.0
   },
   {
     "id": "m-016",
@@ -69,7 +61,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0063666
+    "cost": 0.0
   },
   {
     "id": "m-017",
@@ -77,7 +69,7 @@
     "pass": false,
     "human": false,
     "synthetic": false,
-    "cost": 0.0052586
+    "cost": 0.0
   },
   {
     "id": "m-018",
@@ -85,15 +77,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0059246
-  },
-  {
-    "id": "m-019",
-    "critique": "Asked to make the selected area (the amber box over the mirror reflection at upper right) less orange. Comparing the mirror region in BEFORE and AFTER, the reflected wall and hair dryer look about the same, perhaps a hair less warm at most. The worktop and wall outside the box are unchanged, as expected for a selection. The change inside the box is not clearly visible side by side; I would have to hunt for it. Too subtle.",
-    "pass": false,
-    "human": true,
-    "synthetic": false,
-    "cost": 0.005110600000000001
+    "cost": 0.0
   },
   {
     "id": "m-020",
@@ -101,7 +85,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0056606
+    "cost": 0.0
   },
   {
     "id": "m-021",
@@ -109,7 +93,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0056866
+    "cost": 0.0
   },
   {
     "id": "m-022",
@@ -117,7 +101,7 @@
     "pass": true,
     "human": false,
     "synthetic": true,
-    "cost": 0.0060566000000000005
+    "cost": 0.0
   },
   {
     "id": "m-023",
@@ -125,7 +109,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0062246
+    "cost": 0.0
   },
   {
     "id": "m-024",
@@ -133,7 +117,7 @@
     "pass": false,
     "human": false,
     "synthetic": false,
-    "cost": 0.005318600000000001
+    "cost": 0.0
   },
   {
     "id": "m-025",
@@ -141,7 +125,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.0058366
+    "cost": 0.0
   },
   {
     "id": "m-026",
@@ -149,7 +133,7 @@
     "pass": true,
     "human": false,
     "synthetic": false,
-    "cost": 0.0066566
+    "cost": 0.0
   },
   {
     "id": "m-027",
@@ -157,7 +141,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.005612600000000001
+    "cost": 0.0
   },
   {
     "id": "m-028",
@@ -165,7 +149,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.0054806
+    "cost": 0.0
   },
   {
     "id": "m-030",
@@ -173,7 +157,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.0055766
+    "cost": 0.0
   },
   {
     "id": "m-031",
@@ -181,7 +165,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0058306
+    "cost": 0.0
   },
   {
     "id": "m-032",
@@ -189,7 +173,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0062066000000000005
+    "cost": 0.0
   },
   {
     "id": "m-033",
@@ -197,7 +181,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.005626600000000001
+    "cost": 0.0
   },
   {
     "id": "m-034",
@@ -205,7 +189,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0051126
+    "cost": 0.0
   },
   {
     "id": "m-035",
@@ -213,7 +197,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.005678600000000001
+    "cost": 0.0
   },
   {
     "id": "m-036",
@@ -221,7 +205,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.005966600000000001
+    "cost": 0.0
   },
   {
     "id": "m-038",
@@ -229,7 +213,7 @@
     "pass": true,
     "human": true,
     "synthetic": true,
-    "cost": 0.0062986000000000006
+    "cost": 0.0
   },
   {
     "id": "m-041",
@@ -237,7 +221,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.005756600000000001
+    "cost": 0.0
   },
   {
     "id": "m-042",
@@ -245,7 +229,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0055406000000000006
+    "cost": 0.0
   },
   {
     "id": "m-043",
@@ -253,7 +237,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.0055526
+    "cost": 0.0
   },
   {
     "id": "m-044",
@@ -261,7 +245,7 @@
     "pass": false,
     "human": false,
     "synthetic": true,
-    "cost": 0.005234600000000001
+    "cost": 0.0
   },
   {
     "id": "m-046",
@@ -269,15 +253,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.005246600000000001
-  },
-  {
-    "id": "m-047",
-    "critique": "Asked to brighten the selected area (the amber box over the green and yellow plush toys). Comparing the toys, the background wall and the table in BEFORE and AFTER, I cannot find a clear difference in brightness. The green toy and yellow cat look the same, and the grey wall behind them looks the same. At most it is marginally lighter. No measured change was supplied, and a plain 'brighten this' should be obvious at a glance. The change is too subtle.",
-    "pass": false,
-    "human": false,
-    "synthetic": false,
-    "cost": 0.0051786
+    "cost": 0.0
   },
   {
     "id": "m-048",
@@ -285,7 +261,7 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.005966600000000001
+    "cost": 0.0
   },
   {
     "id": "m-049",
@@ -293,6 +269,166 @@
     "pass": true,
     "human": true,
     "synthetic": false,
-    "cost": 0.0065766
+    "cost": 0.0
+  },
+  {
+    "id": "m-050",
+    "critique": "The person asked to keep the photo dark and moody, exactly as it is. AFTER is identical to BEFORE, and the measured change is 0.0 for difference, brightness and warmth. The dark maroon fabric and the studded sphere look the same, with no new haze at the corners and no change in tone. Leaving the photo unchanged is what was asked.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-052",
+    "critique": "Asked to bring back a blown-out sky. Comparing BEFORE and AFTER, the sky is clearly deeper blue, especially in the upper and middle areas, and the pale haze near the horizon is reduced. The clouds show more definition and the white cloud tops keep detail rather than looking washed out. The whole frame is darker (brightness -8.5, average pixel difference 8.4), so the dunes, grass and sea are also somewhat darker, but they still look natural with no crushed shadows or new clipping. The corners and edges show no haze or reversed vignette. The sky recovery is obvious at a glance and in the right direction, with only a modest side effect on the rest of the scene.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-053",
+    "critique": "Asked to make the photo more dramatic. AFTER is clearly darker (brightness -15) and has much more contrast. The background fabric has fallen to near black, and the studded ball stands out with brighter highlights and deeper shadows on its left and lower sides. The light now looks directional and moody, so the change is strong and obvious side by side. The ball's detail is still visible and the highlights are not blown. The cooler shift (-10.6) is slight and reads as a deeper, richer burgundy. The corners are dark, not hazy, so there is no reversed vignette. Some fabric detail is lost in the black, but that fits a dramatic look. This is what was asked for.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-055",
+    "critique": "Asked for more contrast while keeping the sky detail. Comparing BEFORE and AFTER region by region, the pine tree, grass, rooftop and stone wall look almost the same. The darks are perhaps marginally deeper, but I cannot point to a clear difference. The measured average pixel difference is only 2.5, below the roughly 3 threshold where a change becomes noticeable, and brightness moved just -1.3. The sky is still intact, with no blown highlights, but a plain 'more contrast' request needs a change that is obvious at a glance. Too subtle.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0
+  },
+  {
+    "id": "m-056",
+    "critique": "Asked to make the photo pop, meaning more contrast, punch and colour. AFTER is clearly different from BEFORE (average difference 16.9, brightness -14.2). The pine foliage is deeper and richer green-teal, the sandstone wall on the left is more saturated pink-orange, the sky is a deeper blue, and the trunks and branches are darker with stronger separation. Contrast and colour are visibly stronger. The overall darkening is notable but it adds depth rather than looking broken. Shadows in the pine and the roof are darker but still show detail, and I see no blown highlights, haze at the corners, or colour cast. The change is strong enough and goes in the direction asked.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-057",
+    "critique": "The person asked to keep the photo dark and moody, exactly as it is. AFTER is identical to BEFORE, and the measured change is 0.0 for pixel difference, brightness and warmth. The dark maroon fabric, the shadowed studded sphere and the corners are all unchanged, and nothing got worse. Leaving the photo untouched is the correct response to a request to keep it as it is.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-058",
+    "critique": "Asked to brighten a very dark photo a lot. AFTER is dramatically brighter: the background goes from near-black to a mid olive-grey, the hand shows clear skin tones, and the colour chart patches are vivid and easy to read. The measured brightness gain is +57.5, which fits a strong request. The white and light-grey patches stay distinct and not blown out, the black case keeps its detail, and the corners and edges show no haze or reversed vignette. Colour looks natural with only a slight warm shift. Nothing got noticeably worse.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-059",
+    "critique": "Asked for a faded film look. AFTER shows the classic fade: blacks are lifted to a milky grey-brown (the dark right side of the bag and the table are no longer deep black), contrast and saturation are reduced, and there is a slight warm tint. The change is clearly visible side by side (average difference 15.1, brightness +9.2). Highlights such as the white lettering are not blown, and the subject detail is intact. The edges and corners show a mild darkening and a warm haze that is consistent with a film look, not a reversed grey halo. Nothing important got worse, and the result reads as a faded film style as requested.",
+    "pass": true,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0
+  },
+  {
+    "id": "m-060",
+    "critique": "Asked to fix a photo that is way too orange by correcting the white balance. In AFTER the walls, worktop and skirting are visibly less orange and closer to neutral, with the walls reading as cool off-white instead of warm cream. The measured warmth drop of about -22 and average difference of 8.2 agree with this, so it is a strong, obvious shift in the right direction. The photo is slightly darker (-3.7), but it is not harmful. There is no clipping, no odd colour cast, and no haze at the corners or edges. The metal fixtures and black cord look natural. This is what the person asked for.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-062",
+    "critique": "Asked to make the person smile. The photo shows a black jacket on a shelving unit with folded clothes and no person or face, and no slider edit can make someone smile anyway. AFTER is identical to BEFORE (measured change 0.0), which is the correct outcome for a request that cannot be done with sliders. Nothing was harmed.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-063",
+    "critique": "Asked to lift the shadows a bit. AFTER is visibly darker rather than lighter: the leaves and the gaps between them are deeper and blacker, and the bark has lost some detail. The measured brightness change is -5.4, which confirms the frame moved darker. This is the opposite of the request, so the shadows were crushed rather than lifted.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0
+  },
+  {
+    "id": "m-064",
+    "critique": "Asked to make the photo pop, meaning more punch, contrast and colour. AFTER has a measured average difference of 9.4, so a visible change did happen. It is mostly darker (brightness -7.8) with somewhat more contrast: the grass is a bit deeper green and the tree trunks and the dark pine foliage look heavier. The sandstone wall on the left is a bit richer. The sky is a little more saturated at the top, and the scene has more depth than BEFORE, which looked flat and hazy. The darkening is moderate and does not crush the shadows, and there is no clipping or edge haze. The result reads as more punchy and defined, which is what 'pop' asks for.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-065",
+    "critique": "Asked for more vibrant, then told it was too much and to pull it back. The result should be a moderate boost in colour over the original. Comparing BEFORE and AFTER, the AFTER greens look slightly richer and a little warmer and yellower, with the blue boat and pink blossoms looking marginally more saturated. The measured difference is 4.1 with warmth +3.1 and brightness -1.6. This is a visible shift, but the main change I can point to is a warm, yellow-green cast, and the overall vibrancy lift is subtle and hard to distinguish from the original. Side by side, the photo does not clearly read as more vibrant; it looks mostly the same, with a slight warm tint. Given the pulled-back request, a modest boost is acceptable, but this is too faint to point to clearly.",
+    "pass": false,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0
+  },
+  {
+    "id": "m-066",
+    "critique": "Asked to tone down the greens a little. Comparing BEFORE and AFTER region by region, the foliage on both sides, the water weed and the grass patch at left look nearly identical in saturation and hue. The measured average pixel difference is only 2.0, below the roughly 3 needed to be noticeable, and brightness is unchanged. The slight warmth shift of -0.8 is negligible. Even for a 'little' request, I cannot point to a clear change in the greens without hunting. Too subtle.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0
+  },
+  {
+    "id": "m-067",
+    "critique": "Asked for warmer, then a follow-up of 'a bit less'. The combined result should be a modest warm shift over the original. Comparing BEFORE and AFTER region by region, the concrete wall, the wet tiles and the clay figures look essentially the same. The measured average pixel difference is only 1.5 and warmth is +2.0, both below the roughly 3 threshold where a change becomes noticeable. I cannot point to a clear warm shift anywhere in the frame. Even for a 'bit less' follow-up, a modest warm change over the original should be visible at a glance, and this is too subtle.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0
+  },
+  {
+    "id": "m-070",
+    "critique": "Asked to fix a photo that is way too orange by correcting the white balance. AFTER is clearly cooler: the walls have moved from a warm cream/orange toward a neutral off-white, and the worktop is less orange and more neutral beige-grey. The measured warmth drop of about -19 and average difference of 7.2 match what I see side by side, so this is an obvious shift in the right direction for a strong request. The image is slightly darker (-3.3), but shadows are not crushed, there is no new colour cast (no blue tint), and no clipping or edge haze. Nothing else got noticeably worse.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-071",
+    "critique": "Asked for a cooler look, then to keep skin tones natural. There are no people in the photo, so the follow-up changes nothing. AFTER is clearly cooler than BEFORE: the walls have gone from a creamy orange-yellow to a neutral white-grey, and the countertop is less orange and more neutral. The measured warmth shift of -19 and average difference of 7.2 match what I see, and the change is obvious side by side. It is also slightly darker (-2.9), which is mild. I see no clipping, haze at the edges, or other harm. The direction and strength fit the request, and the result is still natural rather than an over-blue cast.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-072",
+    "critique": "Asked for a faded film look. Comparing BEFORE and AFTER, the blacks on the packet and the dark table are clearly lifted to a milky grey, contrast is flatter, and the saturated blue and green are slightly muted. That is the classic faded film signature. The change is easy to see at a glance (average difference 14.6, brightness +10). Highlights on the white text and flowers are not blown out and detail is kept. The corners and edges show no grey haze or reversed vignette beyond the general lifted-black look. Nothing else got noticeably worse.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
+  },
+  {
+    "id": "m-073",
+    "critique": "Asked to make the photo pop, which needs a clearly visible boost in contrast, colour or punch. Comparing BEFORE and AFTER region by region, the pine, the bare trees, the grass and the roof all look essentially the same. The measured average difference is only 2.4, below the level a person would notice, and brightness barely moved (-1.1). The scene is still flat and muted, so the change is too subtle for this request.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0
+  },
+  {
+    "id": "m-074",
+    "critique": "Asked to brighten a very dark photo a lot. AFTER is dramatically brighter: the background goes from near-black to a mid olive-grey, the colour chart patches are vivid and easy to read, and the hand shows natural skin tone. The measured brightness gain of about +55 matches the strong change requested. Whites on the chart are bright but not clearly blown, and the colours are not posterised. The corners show no haze or reversed vignette. Warmth is only slightly up, so there is no new colour cast. The change is strong, in the right direction, and does no visible harm.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0
   }
 ]
