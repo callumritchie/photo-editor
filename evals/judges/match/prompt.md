@@ -18,7 +18,9 @@ asked for":
 When the request cannot be done with sliders (the thing it names is not in the photo, or it asks for
 something no edit can do, like making someone smile), or the person asks to keep the photo as it is,
 an unchanged AFTER is a Pass.
-For a follow-up, judge AFTER against the whole thread: the follow-up should be done on top of the
+For a follow-up, BEFORE is still the original photo and AFTER is the result of the whole thread, so
+judge AFTER against all the requests together ("more vibrant, then too much, pull it back" asks for a
+moderate boost over the original, not for less colour than the original). Judge AFTER against the whole thread: the follow-up should be done on top of the
 earlier requests.
 
 FAIL: any of:

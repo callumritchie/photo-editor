@@ -53,6 +53,9 @@ pub struct Item {
     /// Where the answer came from (run folder), for tracing back.
     #[serde(default)]
     pub source: String,
+    /// Set on items added after the first set (`b2`, …): a fresh, unseen test batch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub batch: Option<String>,
 }
 
 /// A tiny deterministic generator (no dependency, same sequence on every machine).
@@ -334,6 +337,7 @@ pub fn build_items(
                 images: vec![format!("{id}-before.jpg"), format!("{id}-after.jpg")],
                 synthetic,
                 source: saved[i].source.clone(),
+                batch: None,
             });
         }
         counts.push(write_items(out, "match", &items)?);
@@ -405,6 +409,7 @@ pub fn build_items(
                 images: vec![format!("{id}.jpg")],
                 synthetic: synthetic.map(|s| format!("{s}:{:.2},{:.2}", notes[ni].2, notes[ni].3)),
                 source: saved[i].source.clone(),
+                batch: None,
             });
         }
         counts.push(write_items(out, "pins", &items)?);
@@ -483,11 +488,181 @@ pub fn build_items(
                 images: vec![format!("{id}.jpg")],
                 synthetic,
                 source: saved[i].source.clone(),
+                batch: None,
             });
         }
         counts.push(write_items(out, "coach", &items)?);
     }
     Ok(counts)
+}
+
+/// A fresh batch of items for one judge (match or coach), appended to its items.jsonl with new ids
+/// and tagged `batch`. Uses only answers (match) or observations (coach) that no existing item uses,
+/// so the batch can serve as an unseen test set after the first one was spent. Match leaves out
+/// answers that crop: crops are checked exactly by code.
+#[allow(clippy::too_many_arguments)]
+pub fn build_batch(
+    cases_dir: &Path,
+    raw_dir: &Path,
+    runs: &Path,
+    out: &Path,
+    model: &str,
+    seed: u64,
+    judge: &str,
+    real_n: usize,
+    fake_n: usize,
+) -> anyhow::Result<(usize, usize)> {
+    anyhow::ensure!(judge == "match" || judge == "coach", "fresh batches are for match and coach");
+    let saved = saved_answers(runs)?;
+    let mut all: HashMap<String, PhotoCase> = HashMap::new();
+    for s in [Suite::Describe, Suite::Selection, Suite::Coach] {
+        for c in cases::photo_cases(cases_dir, s)? {
+            all.insert(c.id.clone(), c);
+        }
+    }
+    let mut items = load_items(out, judge)?;
+    let batch = format!("b{}", items.iter().filter_map(|i| i.batch.as_deref()).collect::<std::collections::HashSet<_>>().len() + 2);
+    let img_dir = out.join("img");
+    let mut rng = Lcg::new(seed);
+    let next = |items: &Vec<Item>, prefix: &str| {
+        let n = items.iter().filter_map(|i| i.id.strip_prefix(prefix).and_then(|s| s.parse::<usize>().ok())).max().unwrap_or(0);
+        format!("{prefix}{:03}", n + 1)
+    };
+    let usable: Vec<usize> = (0..saved.len()).filter(|&i| all.contains_key(&saved[i].case)).collect();
+    let (mut real, mut fake) = (0, 0);
+    if judge == "match" {
+        let used: std::collections::HashSet<(String, String)> = items.iter().map(|i| (i.source.clone(), i.case.clone())).collect();
+        let crops = |a: &Value| crate::last_answer(a).is_some_and(|l| !l["crop"].is_null());
+        let pool: Vec<usize> = usable
+            .iter()
+            .copied()
+            .filter(|&i| saved[i].suite != Suite::Coach && !used.contains(&(saved[i].source.clone(), saved[i].case.clone())) && !crops(&saved[i].answer))
+            .collect();
+        let mut taken = vec![];
+        let chosen = pick(&pool, &saved, real_n, 3, &mut rng, &mut taken);
+        let spoil_from = pick(&pool, &saved, fake_n * 3, 3, &mut rng, &mut taken);
+        let mut rows: Vec<(usize, Value, Option<String>)> = chosen.iter().map(|&i| (i, saved[i].answer.clone(), None)).collect();
+        for &i in &spoil_from {
+            if fake == fake_n {
+                break;
+            }
+            if let Some((a, how)) = spoil_match(&saved[i].answer, fake % 2 == 0) {
+                fake += 1;
+                rows.push((i, a, Some(how)));
+            }
+        }
+        real = chosen.len();
+        rng.shuffle(&mut rows);
+        for (i, answer, synthetic) in rows {
+            let case = &all[&saved[i].case];
+            let id = next(&items, "m-");
+            let f = pe_raw::decode_file(&raw_dir.join(&case.photo))?;
+            let (before, after) = crate::render_pair(&f, case, &answer, model, true)?;
+            let (mut b, mut a) = (resize(&before)?, resize(&after)?);
+            let mut legend = String::new();
+            if let Some(s) = &case.selection {
+                draw_box(&mut b, s.bounds);
+                draw_box(&mut a, s.bounds);
+                legend = "The amber box is the area the person selected.".into();
+            }
+            save(&b, &img_dir.join(format!("{id}-before.jpg")))?;
+            save(&a, &img_dir.join(format!("{id}-after.jpg")))?;
+            items.push(Item {
+                id: id.clone(),
+                judge: "match".into(),
+                case: case.id.clone(),
+                photo: case.photo.clone(),
+                request: case.turns.clone(),
+                text: legend,
+                section: String::new(),
+                images: vec![format!("{id}-before.jpg"), format!("{id}-after.jpg")],
+                synthetic,
+                source: saved[i].source.clone(),
+                batch: Some(batch.clone()),
+            });
+        }
+    } else {
+        let used: std::collections::HashSet<String> = items.iter().map(|i| i.text.clone()).collect();
+        let mut obs: Vec<(usize, String, String)> = vec![];
+        let mut seen = std::collections::HashSet::new();
+        for &i in &usable {
+            if saved[i].suite != Suite::Coach {
+                continue;
+            }
+            for o in saved[i].answer["observations"].as_array().into_iter().flatten() {
+                if let Some(t) = o["text"].as_str() {
+                    if !used.contains(t) && seen.insert(t.to_string()) {
+                        obs.push((i, t.to_string(), o["section"].as_str().unwrap_or("").to_string()));
+                    }
+                }
+            }
+        }
+        let mut order: Vec<usize> = (0..obs.len()).collect();
+        rng.shuffle(&mut order);
+        let mut per_case: HashMap<String, usize> = HashMap::new();
+        let mut rows: Vec<(usize, Option<usize>)> = vec![];
+        let mut spent = std::collections::HashSet::new();
+        for &k in &order {
+            let c = per_case.entry(saved[obs[k].0].case.clone()).or_default();
+            if real == real_n || *c >= 6 {
+                continue;
+            }
+            *c += 1;
+            real += 1;
+            spent.insert(k);
+            rows.push((k, None));
+        }
+        for &k in &order {
+            if fake == fake_n {
+                break;
+            }
+            if spent.contains(&k) {
+                continue;
+            }
+            let photo = &all[&saved[obs[k].0].case].photo;
+            let others: Vec<usize> = (0..obs.len())
+                .filter(|&j| !spent.contains(&j) && j != k && &all[&saved[obs[j].0].case].photo != photo)
+                .collect();
+            if others.is_empty() {
+                continue;
+            }
+            let j = others[rng.below(others.len())];
+            spent.insert(j);
+            spent.insert(k);
+            rows.push((k, Some(j)));
+            fake += 1;
+        }
+        rng.shuffle(&mut rows);
+        for (oi, borrowed) in rows {
+            let i = obs[oi].0;
+            let (text, section, synthetic) = match borrowed {
+                Some(j) => (obs[j].1.clone(), obs[j].2.clone(), Some(format!("borrowed:{}", saved[obs[j].0].case))),
+                None => (obs[oi].1.clone(), obs[oi].2.clone(), None),
+            };
+            let case = &all[&saved[i].case];
+            let id = next(&items, "c-");
+            let f = pe_raw::decode_file(&raw_dir.join(&case.photo))?;
+            let (before, _) = crate::render_pair(&f, case, &json!([]), model, true)?;
+            save(&resize(&before)?, &img_dir.join(format!("{id}.jpg")))?;
+            items.push(Item {
+                id,
+                judge: "coach".into(),
+                case: case.id.clone(),
+                photo: case.photo.clone(),
+                request: vec![],
+                text,
+                section,
+                images: vec![],
+                synthetic,
+                source: saved[i].source.clone(),
+                batch: Some(batch.clone()),
+            });
+            let last = items.last_mut().unwrap();
+            last.images = vec![format!("{}.jpg", last.id)];
+        }
+    }
+    write_items(out, judge, &items)?;
+    Ok((real, fake))
 }
 
 fn write_items(out: &Path, judge: &str, items: &[Item]) -> anyhow::Result<(String, usize, usize)> {
@@ -688,7 +863,7 @@ fn measure(before: &Path, after: &Path) -> Option<String> {
         dw / n
     ))
 }
-const MEASURE_VERSION: &str = "measure-v1";
+const MEASURE_VERSION: &str = "measure-v2";
 
 /// The item as the judge sees it: its text, then its images, each introduced.
 fn item_blocks(it: &Item, img_dir: &Path) -> anyhow::Result<Vec<Value>> {
@@ -703,9 +878,16 @@ fn item_blocks(it: &Item, img_dir: &Path) -> anyhow::Result<Vec<Value>> {
                 req.push_str(&it.text);
                 req.push('\n');
             }
+            if it.request.len() > 1 {
+                req.push_str("BEFORE is the original photo, before any of these requests. AFTER is the result after all of them.\n");
+            }
             if it.images.len() == 2 {
-                if let Some(m) = measure(&img_dir.join(&it.images[0]), &img_dir.join(&it.images[1])) {
-                    req.push_str(&m);
+                // A whole-frame number misleads when the request is about a selected area.
+                let selected = it.text.contains("amber box");
+                if !selected {
+                    if let Some(m) = measure(&img_dir.join(&it.images[0]), &img_dir.join(&it.images[1])) {
+                        req.push_str(&m);
+                    }
                 }
                 b.push(json!({"type": "text", "text": req}));
                 b.push(json!({"type": "text", "text": "BEFORE:"}));

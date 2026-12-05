@@ -1,8 +1,9 @@
 {
  "m-001": {
-  "label": "pass",
-  "reason": "",
-  "at": "2026-12-05T14:22:38+00:00"
+  "label": "skip",
+  "reason": "Crop: checked exactly by code, not by the judge",
+  "at": "2026-12-05T15:02:59+00:00",
+  "was": "pass"
  },
  "m-002": {
   "label": "fail",
@@ -40,9 +41,10 @@
   "at": "2026-12-05T14:25:14+00:00"
  },
  "m-009": {
-  "label": "pass",
-  "reason": "",
-  "at": "2026-12-05T14:25:19+00:00"
+  "label": "fail",
+  "reason": "Too subtle (relabelled to match m-026: same request, same size of change)",
+  "at": "2026-12-05T15:02:59+00:00",
+  "was": "pass"
  },
  "m-010": {
   "label": "pass",
@@ -192,9 +194,10 @@
   "at": "2026-12-05T14:28:26+00:00"
  },
  "m-039": {
-  "label": "fail",
-  "reason": "Orange box isnt in the centre",
-  "at": "2026-12-05T14:28:44+00:00"
+  "label": "skip",
+  "reason": "Crop: checked exactly by code, not by the judge",
+  "at": "2026-12-05T15:02:59+00:00",
+  "was": "fail"
  },
  "m-040": {
   "label": "fail",

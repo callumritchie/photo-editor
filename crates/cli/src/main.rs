@@ -253,6 +253,21 @@ enum JudgeCmd {
         #[arg(long, default_value_t = 7)]
         seed: u64,
     },
+    /// Add a fresh batch of unseen items for one judge (match or coach), for a new test set.
+    Batch {
+        #[arg(long)]
+        judge: String,
+        #[arg(long, default_value_t = 18)]
+        real: usize,
+        #[arg(long, default_value_t = 7)]
+        deliberate: usize,
+        #[arg(long, default_value = "evals")]
+        dir: PathBuf,
+        #[arg(long, default_value = "fixtures/raw")]
+        raw: PathBuf,
+        #[arg(long, default_value_t = 11)]
+        seed: u64,
+    },
     /// Split a judge's labelled items into train / dev / test (stratified; written once).
     Split {
         #[arg(long)]
@@ -293,6 +308,12 @@ fn judge(cmd: JudgeCmd) -> Result<()> {
                 println!("{j:>6}: {real} real, {fake} deliberate fails  ({})", out.join(&j).join("items.jsonl").display());
             }
             println!("label them: python3 evals/review/label.py");
+            Ok(())
+        }
+        JudgeCmd::Batch { judge, real, deliberate, dir, raw, seed } => {
+            let out = dir.join("judges");
+            let (r, f) = judges::build_batch(&dir.join("cases"), &raw, &dir.join("runs"), &out, "claude-sonnet-5-5", seed, &judge, real, deliberate)?;
+            println!("{judge}: added {r} real, {f} deliberate fails; label them: python3 evals/review/label.py");
             Ok(())
         }
         JudgeCmd::Split { judge, dir, seed, force } => {
