@@ -120,7 +120,7 @@ Each live run costs about $0.45 on Sonnet 5.5.
 What the evals caught:
 - **Warmth instead of Kelvin.** Claude sometimes read the Kelvin number as the colour of the light and "cooled" an orange photo by raising it. Prompt rules didn't fix it. Offering white balance as Warmth (−100 to +100, positive is warmer) and converting back did: 16 of 16 right, against 4 of 12 wrong before.
 - **Crop bugs.** Two bugs in our own crop code: side-only trims were dropped, and "square" came back tall.
-- **Pins on the wrong thing, and a coach that calls normal photos dark.** The judges' first run found pins placed on an object in front of the surface the note names, and coach observations reading average brightness as "dark". Both are in [`evals/FAILURES.md`](evals/FAILURES.md) as the next prompt fixes.
+- **A coach that called normal photos dark, and pins on the wrong thing.** The judges' first run found both. A prompt fix took the coach from 67% to 91% true observations (judge, corrected 73% → 100%), with no code check regressing. The pins didn't improve with a prompt rule, so they're still open, with a fix in code to come ([`evals/FAILURES.md`](evals/FAILURES.md)).
 - **Edits too subtle to see.** The prompts now scale changes to the wording, and a visibility measure fitted to my own review labels flags edits nobody would notice.
 
 The limits are written down too:

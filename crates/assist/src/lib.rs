@@ -425,7 +425,9 @@ Don't offer \"subtler\" or \"stronger\": the app has those.\n\
 place in the photo: one short sentence (at most 80 characters) saying what is there and what to do, written so the \
 photographer can send it as their next request (\"The trees on the right are blocked up; lift their shadows\"). \
 Never describe a change this answer already makes. Give a point: x and y as fractions of the image from its \
-top-left corner, 0 to 1. Return none when nothing more is worth doing.\n\
+top-left corner, 0 to 1. Put the point on a clear, open part of the thing the note names, never on an object in \
+front of it: for a large surface (a wall, a worktop, the sky) the middle of a plain patch of it, away from fixtures, \
+cables or branches crossing it; for a small object, its centre. Return none when nothing more is worth doing.\n\
 - In a conversation, every answer is the complete proposal measured from the current values in the slider table, \
 not a change on top of your previous answer: repeat earlier changes you still want. If a follow-up needs \
 nothing new (\"keep the skin natural\" when the earlier change already does), repeat the previous changes \
@@ -919,6 +921,9 @@ Rules:
 - At most three observations, most important first. Each is one plain sentence of at most 90 characters, in British English, grounded in what you see or in the statistics (quote a number when you use one).
 - Tie each observation to the panel section whose sliders address it, and give its evidence: highlightClipping or shadowClipping when clipping is the point, otherwise none.
 - Give each observation a point: where on the photo it is, as x and y fractions of the image from its top-left corner (0 to 1). Use -1, -1 when it is about the whole photo.
+- Describe the photo as it looks, not as the numbers alone suggest. A mean luma in the 60s to 90s is normal for colourful, low-key or overcast scenes. Use tone words (dark, dim, heavy, flat, dull, muted, murky) only when a viewer would say so at a glance: not of a photo with strong colour, clear contrast or bright highlights.
+- A photo that already looks good needs fewer observations: one specific observation is better than three invented ones.
+- Name a colour cast only on things that should be neutral (whites, greys, skin). The colours a painting or a subject actually has are not a cast.
 - Suggest absolute slider values inside their ranges; change only what your observations call for, but enough that the improvement is plain to see side by side.
 - Don't judge sharpness or noise from this small preview: leave sharpening and noise reduction alone.
 - Warmth is white balance as a change from now: positive is warmer (more orange), negative cooler. A warm lean or orange cast is corrected with a negative Warmth.
