@@ -20,6 +20,9 @@ app/build.sh >/dev/null 2>&1
 # The app may not read ~/Documents without a privacy prompt (each build is a new ad-hoc signature), so
 # the samples and saved answers are copied to the temp folder.
 mkdir -p "$WORK/raw" && cp fixtures/raw/* "$WORK/raw/"
+# DEMO_EXTRA=<folder>: extra photos for the culling and match scenes (openly licensed, kept out of git,
+# credited on the end card), e.g. demo/local-photos.
+if [[ -n "${DEMO_EXTRA:-}" ]]; then cp "$DEMO_EXTRA"/*.jpg "$WORK/raw/"; fi
 cp scripts/fixtures/demo-*.json "$WORK/"
 "$PE" new "$LIB" >/dev/null
 "$PE" import "$LIB" "$WORK/raw" >/dev/null 2>&1
@@ -32,6 +35,11 @@ UPDATE images SET rating = 3 WHERE file_id = (SELECT id FROM files WHERE name = 
 UPDATE images SET rating = 3, label = 'red' WHERE file_id = (SELECT id FROM files WHERE name = 'Nikon-D750.nef');
 UPDATE images SET rating = 2, label = 'yellow' WHERE file_id = (SELECT id FROM files WHERE name = 'Fujifilm-X-T3.raf');
 SQL
+# Pexels strips capture times, so the portraits (one studio session) get times a few seconds apart, in
+# shot order, so Find Similar Shots can group them. Added metadata, in this throwaway library only.
+if [[ -n "${DEMO_EXTRA:-}" ]]; then
+  sqlite3 "$db" "UPDATE images SET capture_time = strftime('%Y-%m-%dT%H:%M:%S', '2020-12-14 15:00:00', '+' || (((SELECT CAST(substr(f.name, 18, 7) AS INTEGER) FROM files f WHERE f.id = images.file_id) - 6651650) * 4) || ' seconds') WHERE file_id IN (SELECT id FROM files WHERE name LIKE 'pexels-cottonbro-%')"
+fi
 index_of() {
   sqlite3 "$db" "select f.name from images i join files f on f.id = i.file_id
                  where i.master_id is null and (i.stack_id is null or i.stack_position = 0) order by i.capture_time" \
@@ -55,7 +63,7 @@ run() { # scene, then env pairs
 }
 
 echo "warming previews and analysis…"
-open -n -W --env PE_CATALOG="$LIB" --env PE_WINDOW_SIZE=1280x800 --env PE_SNAPSHOT="$WORK/warm.png" --env PE_SNAPSHOT_DELAY=45 "$APP"
+open -n -W --env PE_CATALOG="$LIB" --env PE_WINDOW_SIZE=1280x800 --env PE_SNAPSHOT="$WORK/warm.png" --env PE_SNAPSHOT_DELAY=70 "$APP"
 
 # A second library for Auto (my style): two virtual copies of every photo but the river (and its DNG
 # twin), each given one consistent look with small per-photo variation, so the style it learns is
@@ -76,21 +84,26 @@ echo "  style library: $k edited copies"
 open -n -W --env PE_CATALOG="$SLIB" --env PE_WINDOW_SIZE=1280x800 --env PE_SNAPSHOT="$WORK/warm2.png" --env PE_SNAPSHOT_DELAY=45 "$APP"
 
 echo "scenes:"
-run library  PE_START_INDEX="$HERO" PE_SNAPSHOT="$PWD/$OUT/library/frame_000.png" PE_SNAPSHOT_DELAY=8
-run develop  PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=develop PE_SNAPSHOT_FRAMES="$PWD/$OUT/develop"
-run thread   PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=thread PE_SNAPSHOT_FRAMES="$PWD/$OUT/thread" \
+run library  PE_START_NAME=Leica-Q_Typ_116.dng PE_SNAPSHOT="$PWD/$OUT/library/frame_000.png" PE_SNAPSHOT_DELAY=8
+run develop  PE_START_MODE=develop PE_START_NAME=Leica-Q_Typ_116.dng PE_DEMO=develop PE_SNAPSHOT_FRAMES="$PWD/$OUT/develop"
+run thread   PE_START_MODE=develop PE_START_NAME=Leica-Q_Typ_116.dng PE_DEMO=thread PE_SNAPSHOT_FRAMES="$PWD/$OUT/thread" \
   PE_DEMO_TURNS="$WORK/demo-boat-1.json,$WORK/demo-boat-2.json,$WORK/demo-boat-3.json,$WORK/demo-boat-4.json" \
   PE_DEMO_PROMPTS="give it warm late-afternoon light, but keep the boat blue|a bit less warmth on the trees|now a little more contrast"
-run select   PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=select PE_SNAPSHOT_FRAMES="$PWD/$OUT/select" \
-  PE_DEMO_SELECT_ANSWER="$WORK/demo-canoe.json"
+run select   PE_START_MODE=develop PE_START_NAME=Leica-Q_Typ_116.dng PE_DEMO=select PE_SNAPSHOT_FRAMES="$PWD/$OUT/select" \
+  PE_DEMO_SELECT_ANSWER="$WORK/demo-canoe.json" PE_DEMO_PART_ANSWER="$WORK/demo-wood.json" PE_DEMO_PART_PROMPT="warm up the wood a little"
 run style    PE_CATALOG="$SLIB" PE_START_MODE=develop PE_START_NAME=Pentax-K-1.pef PE_DEMO=style PE_SNAPSHOT_FRAMES="$PWD/$OUT/style"
 # Presets: from a folder you name (never a path written here), e.g. DEMO_PRESETS=~/my-presets, with two of
 # their names in DEMO_PRESET_NAMES ("A,B": hover A, then hover and apply B). Skipped when unset.
 if [[ -n "${DEMO_PRESETS:-}" ]]; then
   mkdir -p "$WORK/presets" && cp "$DEMO_PRESETS"/*.xmp "$WORK/presets/" 2>/dev/null || true
   for f in "$WORK"/presets/*.xmp; do "$PE" presets "$LIB" --import "$f" >/dev/null; done
-  run presets PE_START_MODE=develop PE_START_INDEX="$HERO" PE_DEMO=presets PE_SNAPSHOT_FRAMES="$PWD/$OUT/presets" \
+  run presets PE_START_MODE=develop PE_START_NAME=Leica-Q_Typ_116.dng PE_DEMO=presets PE_SNAPSHOT_FRAMES="$PWD/$OUT/presets" \
     PE_PANEL_SECTIONS=Presets PE_PANEL_SCROLL=Presets PE_PRESET_FOLDERS="${DEMO_PRESET_FOLDER:-}" PE_DEMO_PRESETS="${DEMO_PRESET_NAMES:-}"
 fi
-run lineup   PE_START_MODE=lineup PE_LINEUP_NAMES=Pentax-K-1.pef,Pentax-K-1.dng,Nikon-D750.nef,Fujifilm-X-T3.raf PE_SNAPSHOT="$PWD/$OUT/lineup/frame_000.png" PE_SNAPSHOT_DELAY=10
+run settings PE_SHOW_SETTINGS=1 PE_NO_KEYCHAIN=1 PE_SNAPSHOT="$PWD/$OUT/settings/frame_000.png" PE_SNAPSHOT_DELAY=6
+if [[ -n "${DEMO_EXTRA:-}" ]]; then
+  run similar  PE_FIND_SIMILAR=1 PE_SNAPSHOT="$PWD/$OUT/similar/frame_000.png" PE_SNAPSHOT_DELAY=12
+  run softfocus PE_AI_FILTER=softFocus PE_SNAPSHOT="$PWD/$OUT/softfocus/frame_000.png" PE_SNAPSHOT_DELAY=8
+  run lineup   PE_START_MODE=lineup PE_LINEUP_NAMES=pexels-cottonbro-6651651.jpg,pexels-cottonbro-6651654.jpg,pexels-cottonbro-6651660.jpg,pexels-cottonbro-6651659.jpg PE_SNAPSHOT="$PWD/$OUT/lineup/frame_000.png" PE_SNAPSHOT_DELAY=10
+fi
 echo "frames in $OUT"

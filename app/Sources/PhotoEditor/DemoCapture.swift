@@ -229,6 +229,29 @@ extension DevelopModel {
         }
         compare = .off
         discardAssist()
+        // A second example: narrow the selection to a part, then a detail, back to the part, and type a
+        // request about it (PE_DEMO_PART_ANSWER, saved).
+        if let q = Self.proposal(env["PE_DEMO_PART_ANSWER"]), let typed = env["PE_DEMO_PART_PROMPT"] {
+            selectionLive.popoverOpen = true
+            await rec.snap(self, "whole", settle: 0.3)
+            for (level, label) in [(1, "part"), (2, "detail"), (1, "partAgain")] {
+                setSelectionLevel(level)
+                selectionLive.popoverOpen = true
+                await rec.snap(self, label, settle: 0.5)
+            }
+            selectionLive.popoverOpen = false
+            inspectorTab = .assist
+            assist.prompt = typed
+            assist.phase = .thinking
+            await rec.snap(self, "typed")
+            assist.proposal = q
+            assist.turns = [AssistTurn(prompt: typed, explanation: q.explanation, changes: q.changes, selection: selection?.label)]
+            assist.draftRequests = 1
+            assist.phase = .result
+            updateAssistPreview()
+            await rec.snap(self, "partAnswer", settle: 0.5)
+            discardAssist()
+        }
         clearSelection()
         inspectorTab = .adjust
         await rec.snap(self, "masksBase", settle: 0.3)

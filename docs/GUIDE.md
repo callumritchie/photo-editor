@@ -197,6 +197,7 @@ Environment variables for testing the app (pass them with `open --env NAME=value
 | `PE_SNAPSHOT=<out.png>` (+ `PE_SNAPSHOT_DELAY=<s>`) | Render the app's own window to a PNG after a delay (default 6 s), then quit. Needs no screen-recording permission. |
 | `PE_WINDOW_SIZE=1280x800` | Size the main window at launch, for consistent snapshots. |
 | `PE_START_MODE=develop`, `PE_START_INDEX=<n>`, `PE_START_NAME=<file>` | Start in Develop and/or on the n-th photo, or on that file's original. |
+| `PE_NO_KEYCHAIN=1` | Never read the saved Claude key from the Keychain (demo captures). |
 | `PE_START_CROP`, `PE_ADD_MASK=linear\|radial\|…`, `PE_SELECT_MASK=<n>`, `PE_START_ZOOM=x,y` | Start in crop, with a new or selected mask, or at 1:1 at a point. |
 | `PE_PANEL_SECTIONS="Tone,Definition & Color"`, `PE_PANEL_TAB=Geometry=Lens`, `PE_CURVE_CHANNEL=Red` | Choose which inspector sections, tabs and tone curve channel start open. |
 | `PE_PRESET_FOLDERS=A,B` | Open these preset folders at launch. |

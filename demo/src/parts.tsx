@@ -134,14 +134,20 @@ export const Mark: React.FC<{ size: number; start?: number }> = ({ size, start =
 const rise = (frame: number, start: number, len = 10) =>
   interpolate(frame, [start, start + len], [0, 1], { easing: EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
-/** The opening: the mark alone, large, then one line. */
+/** The opening: the name, with the mark as its "o", then one line. */
 export const OpenCard: React.FC<{ line: string; square: boolean }> = ({ line, square }) => {
   const f = useCurrentFrame();
-  const s = rise(f, 34, 12);
+  const size = square ? 150 : 190;
+  const w = rise(f, 20, 12), s = rise(f, 40, 12);
+  const letters: React.CSSProperties = { fontFamily: FONT, fontWeight: 700, fontSize: size, letterSpacing: "-0.01em", color: C.text, lineHeight: 1 };
   return (
-    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: square ? 44 : 52 }}>
-      <Mark size={square ? 240 : 280} start={4} />
-      <div style={{ fontFamily: FONT, fontWeight: 500, fontSize: square ? 40 : 44, letterSpacing: "-0.015em", color: C.muted, opacity: s, transform: `translateY(${(1 - s) * 8}px)` }}>{line}</div>
+    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: square ? 40 : 48 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: size * 0.02 }}>
+        <span style={{ ...letters, opacity: w, transform: `translateX(${(1 - w) * 12}px)` }}>Fixt</span>
+        <div style={{ marginTop: size * 0.2 }}><Mark size={size * 0.72} start={2} /></div>
+        <span style={{ ...letters, opacity: w, transform: `translateX(${(1 - w) * -12}px)` }}>ne</span>
+      </div>
+      <div style={{ fontFamily: FONT, fontWeight: 500, fontSize: square ? 38 : 44, letterSpacing: "-0.015em", color: C.muted, opacity: s, transform: `translateY(${(1 - s) * 8}px)` }}>{line}</div>
     </AbsoluteFill>
   );
 };
@@ -226,7 +232,8 @@ export const EvalsJudgeCard: React.FC<{ square: boolean }> = ({ square }) => {
         {judge("Is the pin on the thing its note names?", 93, 83, 22)}
         {judge("Is the coach’s observation true?", 91, 100, 30)}
       </div>
-      <Row show={rise(f, 70)}><div style={{ fontFamily: FONT, fontSize: 32 * fs, color: C.text }}>Found: pins on the object in front of the wall, and a coach that called normal photos dark. <span style={{ color: C.muted }}>A third judge missed the bar, so it doesn’t run.</span></div></Row>
+      <Row show={rise(f, 70)}><div style={{ fontFamily: FONT, fontSize: 32 * fs, color: C.text }}>Found: a coach that called well-exposed photos dark. After a prompt fix, its true observations went <span style={{ color: C.accent, fontWeight: 600 }}>67% → 91%</span>.</div></Row>
+      <Row show={rise(f, 84)}><div style={{ fontFamily: FONT, fontSize: 28 * fs, color: C.muted }}>A third judge was retired: my own line for “too subtle” kept moving, so nothing could be calibrated to it.</div></Row>
     </AbsoluteFill>
   );
 };
@@ -238,11 +245,10 @@ export const CreditsCard: React.FC<{ square: boolean }> = ({ square }) => {
   return (
     <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 30 * fs }}>
       <Row show={rise(f, 0)}><Mark size={110 * fs} start={-40} /></Row>
-      <Row show={rise(f, 4)}><div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 44 * fs, letterSpacing: "-0.015em", color: C.text }}>github.com/callumritchie/photo-editor</div></Row>
-      <Row show={rise(f, 10)}><div style={{ fontFamily: FONT, fontSize: 30 * fs, color: C.muted }}>Built in Rust and Swift for macOS · free and open source</div></Row>
+      <Row show={rise(f, 4)}><div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 40 * fs, letterSpacing: "-0.015em", color: C.text }}>Built in Rust and Swift for macOS</div></Row>
       <Row show={rise(f, 18)} style={{ marginTop: 26 * fs, textAlign: "center" }}>
         <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 24 * fs, letterSpacing: "0.04em", color: C.faint }}>PHOTO CREDITS</div>
-        <div style={{ fontFamily: FONT, fontSize: 26 * fs, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>Sample raw files from the contributors to raw.pixls.us,<br />dedicated to the public domain under CC0 1.0</div>
+        <div style={{ fontFamily: FONT, fontSize: 26 * fs, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>Sample raw files from the contributors to raw.pixls.us, CC0 1.0<br />Portraits by cottonbro studio on Pexels</div>
       </Row>
     </AbsoluteFill>
   );

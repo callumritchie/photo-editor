@@ -7,6 +7,8 @@ import {
   C, Caption, CamKey, ChapterCard, ChapterTag, CreditsCard, Cursor, CursorKey, EASE_OUT, EvalsCodeCard, EvalsJudgeCard,
   OpenCard, Rect, Timeline, Window, useCamera, useTimeline,
 } from "./parts";
+import { DesignSystemScene } from "./ds";
+import { Img, staticFile } from "remotion";
 
 export const FPS = 30;
 const S = (s: number) => Math.round(s * FPS);
@@ -124,16 +126,15 @@ const PresetsScene: React.FC<Props> = ({ square }) => {
   );
 };
 
-// ---- AI Assist: a conversation (20 s) ----
+// ---- AI Assist: a conversation (28 s, with a pause after each reply) ----
 const ThreadScene: React.FC<Props> = ({ square }) => {
   const { width, height } = useVideoConfig();
   const f = useCurrentFrame();
   const t = useTimeline("thread");
-  // When each captured step shows (frames into the scene); the nudge frames play out at the end.
-  const beats: [string, number][] = [["idle", 0], ["thinking", 34], ["answer1", 62], ["asking2", 118], ["answer2", 146],
-    ["asking3", 190], ["answer3", 218], ["pins", 270], ["hover", 300], ["open", 322], ["trying", 356], ["tried", 380],
-    ["thumbs", 436], ["ghosts", 486], ["applied", 520]];
-  const nudgeAt = 556, nudgeLen = 50;
+  const beats: [string, number][] = [["idle", 0], ["thinking", 40], ["answer1", 76], ["asking2", 170], ["answer2", 200],
+    ["asking3", 280], ["answer3", 310], ["pins", 392], ["hover", 432], ["open", 462], ["trying", 512], ["tried", 542],
+    ["thumbs", 622], ["ghosts", 692], ["applied", 732]];
+  const nudgeAt = 772, nudgeLen = 50;
   let label = "idle";
   for (const [l, at] of beats) if (f >= at) label = l;
   const nudges = (t?.frames ?? []).filter((x) => x.label === "nudge");
@@ -145,10 +146,10 @@ const ThreadScene: React.FC<Props> = ({ square }) => {
   const pz = square ? 1.75 : 1.45;
   const cam = useCamera([
     { at: 0, target: panel, zoom: pz },
-    { at: 262, target: photo, zoom: square ? 1.3 : 1.12 },
-    { at: 348, target: panel, zoom: pz },
-    { at: 480, target: grow(at("apply", "ghosts"), 260), zoom: pz },
-    { at: 540, target: grow(at("slider.shadows", "applied"), 220), zoom: pz },
+    { at: 384, target: photo, zoom: square ? 1.3 : 1.12 },
+    { at: 504, target: panel, zoom: pz },
+    { at: 686, target: grow(at("apply", "ghosts"), 260), zoom: pz },
+    { at: 756, target: grow(at("slider.shadows", "applied"), 220), zoom: pz },
   ], width, height);
   const c = (r?: Rect, dx = 0.5, dy = 0.5) => (r ? { x: r.x + r.w * dx, y: r.y + r.h * dy } : { x: 640, y: 400 });
   const comp = c(at("composer", "idle"), 0.3), pin1 = c(at("pin.1", "pins")), try1 = c(at("try.1", "open")),
@@ -157,12 +158,12 @@ const ThreadScene: React.FC<Props> = ({ square }) => {
   const thumbX = (v: number) => (sl ? sl.x + 6 + ((v + 100) / 200) * (sl.w - 12) : 1100);
   const slY = sl ? sl.y + sl.h - 12 : 400;
   const keys: CursorKey[] = [
-    { at: 8, x: comp.x + 60, y: comp.y + 60 }, { at: 28, x: comp.x, y: comp.y, click: true },
-    { at: 112, x: comp.x, y: comp.y, click: true }, { at: 184, x: comp.x, y: comp.y, click: true },
-    { at: 272, x: pin1.x + 90, y: pin1.y + 70 }, { at: 296, x: pin1.x + 2, y: pin1.y + 2 }, { at: 318, x: pin1.x + 2, y: pin1.y + 2, click: true },
-    { at: 344, x: try1.x, y: try1.y }, { at: 352, x: try1.x, y: try1.y, click: true },
-    { at: 420, x: thumbs.x, y: thumbs.y }, { at: 432, x: thumbs.x, y: thumbs.y, click: true },
-    { at: 500, x: apply.x, y: apply.y }, { at: 516, x: apply.x, y: apply.y, click: true },
+    { at: 8, x: comp.x + 60, y: comp.y + 60 }, { at: 30, x: comp.x, y: comp.y, click: true },
+    { at: 160, x: comp.x, y: comp.y, click: true }, { at: 270, x: comp.x, y: comp.y, click: true },
+    { at: 396, x: pin1.x + 90, y: pin1.y + 70 }, { at: 428, x: pin1.x + 2, y: pin1.y + 2 }, { at: 458, x: pin1.x + 2, y: pin1.y + 2, click: true },
+    { at: 496, x: try1.x, y: try1.y }, { at: 506, x: try1.x, y: try1.y, click: true },
+    { at: 604, x: thumbs.x, y: thumbs.y }, { at: 618, x: thumbs.x, y: thumbs.y, click: true },
+    { at: 712, x: apply.x, y: apply.y }, { at: 728, x: apply.x, y: apply.y, click: true },
     ...(nudges.length ? [{ at: nudgeAt - 12, x: thumbX(nudges[0].values.shadows), y: slY }, { at: nudgeAt - 2, x: thumbX(nudges[0].values.shadows), y: slY, click: true },
       ...nudges.map((x, n) => ({ at: nudgeAt + Math.round((n / nudges.length) * nudgeLen), x: thumbX(x.values.shadows), y: slY }))] : []),
   ];
@@ -170,12 +171,12 @@ const ThreadScene: React.FC<Props> = ({ square }) => {
     <AbsoluteFill style={{ background: C.canvas }}>
       <Window scene="thread" index={idx} cam={cam}><Cursor keys={keys} /></Window>
       <ChapterTag text="AI Assist" square={square} />
-      <Caption from={6} to={108} text="Ask for an edit in plain words." square={square} />
-      <Caption from={114} to={262} text="Keep talking: each reply builds on the last." square={square} />
-      <Caption from={268} to={428} text="It marks what's worth trying next, on the photo." square={square} />
-      <Caption from={434} to={482} text="Thumbs up or down feed the evals." square={square} />
-      <Caption from={488} to={540} text="Nothing changes until you Apply. Then it's all on the sliders…" square={square} />
-      <Caption from={546} to={S(20)} text="…so you can fine-tune it by hand." square={square} />
+      <Caption from={6} to={160} text="Ask for an edit in plain words." square={square} />
+      <Caption from={166} to={384} text="Keep talking: each reply builds on the last." square={square} />
+      <Caption from={390} to={612} text="It marks what's worth trying next, on the photo." square={square} />
+      <Caption from={618} to={688} text="Thumbs up or down feed the evals." square={square} />
+      <Caption from={694} to={766} text="Nothing changes until you Apply. Then it's all on the sliders…" square={square} />
+      <Caption from={772} to={S(28)} text="…so you can fine-tune it by hand." square={square} />
     </AbsoluteFill>
   );
 };
@@ -197,12 +198,12 @@ const StyleScene: React.FC<Props> = ({ square }) => {
     <AbsoluteFill style={{ background: C.canvas }}>
       <Window scene="style" index={idx} cam={cam}><Cursor keys={[{ at: 6, x: cx + 50, y: cy + 60 }, { at: 30, x: cx, y: cy }, { at: 38, x: cx, y: cy, click: true }, { at: 70, x: cx - 260, y: cy + 380 }]} /></Window>
       <ChapterTag text="AI Assist" square={square} />
-      <Caption from={6} to={S(5)} text="Auto (my style) learns from your own edits, on your Mac." square={square} />
+      <Caption from={6} to={S(5)} text="Auto (my style) predicts the main sliders from how you edited similar photos." square={square} />
     </AbsoluteFill>
   );
 };
 
-// ---- Select part of a photo, then masks (11 s) ----
+// ---- Select part of a photo, ask about it, narrow it, then masks (17 s) ----
 const SelectScene: React.FC<Props> = ({ square }) => {
   const { width, height } = useVideoConfig();
   const f = useCurrentFrame();
@@ -211,6 +212,9 @@ const SelectScene: React.FC<Props> = ({ square }) => {
   const drags = frames.filter((x) => x.label === "drag"), splits = frames.filter((x) => x.label === "split");
   const pick = (l: string) => frames.find((x) => x.label === l)?.frame ?? 0;
   const dragAt = 14, dragLen = 22, splitAt = 150, splitLen = 70;
+  // After the split: the part / detail example from 240, then masks from 400.
+  const steps: [number, string][] = [[240, "whole"], [266, "part"], [300, "detail"], [330, "partAgain"], [352, "typed"], [372, "partAnswer"],
+    [420, "masksBase"], [440, "subject"], [474, "sky"]];
   let idx = pick("base");
   if (f >= dragAt && drags.length) idx = drags[Math.min(drags.length - 1, Math.floor(((f - dragAt) / dragLen) * drags.length))].frame;
   if (f >= dragAt + dragLen) idx = pick("box");
@@ -218,9 +222,7 @@ const SelectScene: React.FC<Props> = ({ square }) => {
   if (f >= 108) idx = pick("thinking");
   if (f >= 124) idx = pick("answer");
   if (f >= splitAt && splits.length) idx = splits[Math.min(splits.length - 1, Math.floor(((f - splitAt) / splitLen) * splits.length))].frame;
-  if (f >= splitAt + splitLen + 4) idx = pick("masksBase");
-  if (f >= 250) idx = pick("subject");
-  if (f >= 290) idx = pick("sky");
+  for (const [at, l] of steps) if (f >= at && frames.some((x) => x.label === l)) idx = pick(l);
   const photo = frames[0]?.anchors.photo;
   const pr = photo ?? { x: 70, y: 85, w: 1055, h: 705 };
   const P = (x: number, y: number) => ({ x: pr.x + pr.w * x, y: pr.y + pr.h * y });
@@ -228,7 +230,7 @@ const SelectScene: React.FC<Props> = ({ square }) => {
   const chip = frames.find((x) => x.label === "snapped")?.anchors["sel.Make this the focus"];
   const ch = chip ? { x: chip.x + chip.w / 2, y: chip.y + chip.h / 2 } : { x: a.x + 120, y: a.y - 60 };
   const hx = (x: number) => pr.x + pr.w * x;
-  const cam = useCamera([{ at: 0, target: photo, zoom: square ? 1.3 : 1.08 }, { at: 236, zoom: 1 }], width, height);
+  const cam = useCamera([{ at: 0, target: photo, zoom: square ? 1.3 : 1.08 }, { at: 412, zoom: 1 }], width, height);
   const keys: CursorKey[] = [
     { at: 4, x: a.x - 40, y: a.y - 40 }, { at: dragAt - 2, x: a.x, y: a.y, click: true },
     ...drags.map((x, n) => ({ at: dragAt + Math.round(((n + 1) / drags.length) * dragLen), x: a.x + (b.x - a.x) * (x.values.t ?? 0), y: a.y + (b.y - a.y) * (x.values.t ?? 0) })),
@@ -241,36 +243,75 @@ const SelectScene: React.FC<Props> = ({ square }) => {
       <ChapterTag text="Masks and selection" square={square} />
       <Caption from={8} to={104} text="Drag over part of a photo: the selection snaps to the object." square={square} />
       <Caption from={110} to={236} text="Then ask about just that part." square={square} />
-      <Caption from={242} to={S(11)} text="Subject and sky masks in one click, found on your Mac." square={square} />
+      <Caption from={242} to={346} text="Narrow it to a part, or a detail…" square={square} />
+      <Caption from={350} to={414} text="…and type what you want." square={square} />
+      <Caption from={420} to={S(17)} text="Subject and sky masks in one click, from on-device models." square={square} />
     </AbsoluteFill>
   );
 };
 
-// ---- Culling: the lineup (6 s). The CC0 samples have no bursts or faces, so only what they show. ----
-const CullingScene: React.FC<Props> = ({ square }) => {
+/** A single captured still (a window of any size, or a sheet), centred and eased in. */
+const Still: React.FC<{ scene: string; zoom?: number }> = ({ scene, zoom = 1 }) => {
   const { width, height } = useVideoConfig();
-  const cam = useCamera([{ at: 0, zoom: 1 }, { at: 8, zoom: square ? 1.1 : 1.04 }], width, height);
+  const f = useCurrentFrame();
+  const z = zoom * (0.98 + 0.02 * interpolate(f, [0, 30], [0, 1], { extrapolateRight: "clamp", easing: EASE_OUT }));
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      <Img src={staticFile(`frames/${scene}/frame_000.png`)} style={{ maxWidth: width * 0.9, maxHeight: height * 0.8, transform: `scale(${z})`, borderRadius: 12, boxShadow: "0 30px 80px #000000b0, 0 0 0 1px #ffffff1f" }} />
+    </AbsoluteFill>
+  );
+};
+
+// ---- Culling: similar shots, the soft-focus filter, the lineup (12 s) ----
+const CullingScene: React.FC<Props> = ({ square }) => {
+  const f = useCurrentFrame();
+  const a = interpolate(f, [124, 132], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE_OUT });
+  const b = interpolate(f, [236, 244], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE_OUT });
   return (
     <AbsoluteFill style={{ background: C.canvas }}>
-      <Window scene="lineup" index={0} cam={cam}><Cursor keys={[{ at: 10, x: 900, y: 600 }, { at: 46, x: 330, y: 250 }, { at: 58, x: 330, y: 250, click: true }]} /></Window>
+      <AbsoluteFill style={{ opacity: 1 - a }}><Still scene="similar" zoom={square ? 1.3 : 1.6} /></AbsoluteFill>
+      <AbsoluteFill style={{ opacity: a * (1 - b) }}><Still scene="softfocus" /></AbsoluteFill>
+      <AbsoluteFill style={{ opacity: b }}><Still scene="lineup" /></AbsoluteFill>
       <ChapterTag text="Culling" square={square} />
-      <Caption from={8} to={S(6)} text="Line up similar shots side by side to pick the keeper." square={square} />
+      <Caption from={8} to={124} text="Find Similar Shots groups a session and marks the best of each group." square={square} />
+      <Caption from={130} to={236} text="Filter to soft focus, closed eyes or the best picks in one click." square={square} />
+      <Caption from={242} to={S(12)} text="Compare side by side. Apple's Vision framework does the analysis, on the Mac." square={square} />
     </AbsoluteFill>
   );
 };
 
+// ---- Settings: bring your own key, choose the model (5 s) ----
+const SettingsScene: React.FC<Props> = ({ square }) => (
+  <AbsoluteFill style={{ background: C.canvas }}>
+    <Still scene="settings" zoom={square ? 1.5 : 1.75} />
+    <ChapterTag text="AI Assist" square={square} />
+    <Caption from={6} to={S(5)} text="Your own Claude API key, kept in the Keychain. Pick the model, see the cost." square={square} />
+  </AbsoluteFill>
+);
+
+// ---- Design system (5 s) ----
+const DesignScene: React.FC<Props> = ({ square }) => (
+  <AbsoluteFill style={{ background: C.canvas }}>
+    <DesignSystemScene square={square} />
+    <ChapterTag text="How it's built" square={square} />
+    <Caption from={10} to={S(5)} text="One design system, from tokens to components to the app." square={square} />
+  </AbsoluteFill>
+);
+
 const SCENES: [number, (square: boolean) => React.ReactNode][] = [
-  [S(4), (sq) => <OpenCard square={sq} line="A raw photo editor for the Mac" />],
+  [S(4), (sq) => <OpenCard square={sq} line="An experimental raw photo editor for the Mac" />],
   [S(6), (sq) => <LibraryScene square={sq} />],
+  [S(12), (sq) => <CullingScene square={sq} />],
   [S(7), (sq) => <DevelopScene square={sq} />],
   [S(6), (sq) => <PresetsScene square={sq} />],
   [S(2), (sq) => <ChapterCard square={sq} title="AI Assist" line="Claude, asked in plain words. Every change is a slider you can see." />],
-  [S(20), (sq) => <ThreadScene square={sq} />],
+  [S(5), (sq) => <SettingsScene square={sq} />],
+  [S(28), (sq) => <ThreadScene square={sq} />],
   [S(5), (sq) => <StyleScene square={sq} />],
-  [S(11), (sq) => <SelectScene square={sq} />],
-  [S(6), (sq) => <CullingScene square={sq} />],
+  [S(17), (sq) => <SelectScene square={sq} />],
+  [S(5), (sq) => <DesignScene square={sq} />],
   [S(7), (sq) => <EvalsCodeCard square={sq} />],
-  [S(8), (sq) => <EvalsJudgeCard square={sq} />],
+  [S(9), (sq) => <EvalsJudgeCard square={sq} />],
   [S(6), (sq) => <CreditsCard square={sq} />],
 ];
 export const REEL_FRAMES = SCENES.reduce((n, [len]) => n + len, 0);

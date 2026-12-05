@@ -1,6 +1,6 @@
 # Demo reel
 
-A 90-second, silent reel of Fixtone, in 16:9 (README, GitHub) and 1:1 (LinkedIn), made with
+A two-minute, silent reel of Fixtone, in 16:9 (README, GitHub) and 1:1 (LinkedIn), made with
 [Remotion](https://www.remotion.dev/) (free for individuals).
 
 1. **Capture** the app's own frames: `scripts/capture-demo.sh` (needs `scripts/fetch-samples.sh` first).
@@ -19,3 +19,14 @@ eval cases (`pe eval run --live --dir <scratch>`), so they are ordinary answers,
 Auto (my style) runs on a second throwaway library whose copies carry one consistent look; the photo it
 predicts for has no copies of its own. Captions and titles are set in SF Pro Display, so render on a Mac.
 Frames and renders are not committed.
+
+**Culling photos.** The culling beat needs a session of people, which the CC0 raw samples don't have. Point
+`DEMO_EXTRA` at a folder of openly licensed JPEGs (the reel uses eight studio portraits by cottonbro studio on
+Pexels, credited on the end card) kept in `demo/local-photos/`, which git ignores. Pexels strips capture
+times, so the capture script gives those photos times a few seconds apart, in shot order, in the throwaway
+library only; without times, Find Similar Shots can't group them. What the reel shows (one similar group,
+three soft-focus photos) is what the app's analysis found on them. Their closed-eyes frame scores 0.30 for
+"eyes open", just above the 0.25 cut-off, so it isn't flagged: a candidate for tuning, not changed for the demo.
+
+**Settings.** The Settings beat uses `PE_SHOW_SETTINGS` with `PE_NO_KEYCHAIN=1`, so the capture never reads
+the Keychain (no access dialog, and no saved key can reach a recording).
