@@ -1,0 +1,22 @@
+[
+ {
+  "id": "c-014",
+  "result": "Pass",
+  "critique": "Claims the lawn is a muted olive green. There is a lawn in the lower left beyond the trees and it is a dull, olive green rather than a bright one. True of this photo; the suggestion is not judged."
+ },
+ {
+  "id": "c-038",
+  "result": "Pass",
+  "critique": "Claims shadows clip so the dark patches and background lose detail. The background around the colour chart is very dark and the darkest patches on the chart are near black with little separation. True of this photo."
+ },
+ {
+  "id": "c-018",
+  "result": "Fail",
+  "critique": "Claims a dark red-brown background that is murky and swallows detail. This is a painted mural that fills the frame: there is no separate background, and the reds and browns between the figures are painted areas with visible detail. The description does not fit this photo."
+ },
+ {
+  "id": "c-028",
+  "result": "Fail",
+  "critique": "Claims the foreground dunes are dark and flat. This photo is a colourful painted mural of riders and horses; there are no dunes in it. Describes something that is not in this photo."
+ }
+]

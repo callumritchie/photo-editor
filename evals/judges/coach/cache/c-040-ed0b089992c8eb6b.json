@@ -1,0 +1,47 @@
+{
+  "container": null,
+  "content": [
+    {
+      "text": "{\"critique\":\"Claims shadows are clipped so detail is lost in the dark background. The photo shows a studded metal sphere resting on dark maroon fabric. The upper right background and the deep folds around the sphere are very dark, close to black, with little visible texture. The claim of clipped shadows and lost detail in the dark background matches what the photo shows, and the percentage is not judged.\",\"result\":\"Pass\"}",
+      "type": "text"
+    }
+  ],
+  "diagnostics": null,
+  "id": "msg_011ChimG6BJq6fbfCzrPPNvz",
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3609,
+    "inference_geo": "global",
+    "input_tokens": 588,
+    "iterations": [
+      {
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3609,
+        "input_tokens": 588,
+        "model": null,
+        "output_tokens": 135,
+        "type": "message"
+      }
+    ],
+    "output_tokens": 135,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "speed": "standard"
+  }
+}

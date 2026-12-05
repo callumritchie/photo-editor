@@ -1,0 +1,106 @@
+[
+  {
+    "id": "c-006",
+    "critique": "Claims the scene is dim, murky and heavy. The photo shows a bathroom with a wall-mounted hair dryer, soap dispenser, mirror and counter. The walls are light cream and fairly bright, the countertop is a warm beige, and the chrome highlights are clear. Lighting is warm and a bit moody, but the exposure looks normal and the image is not murky or heavy. A mean luma of 88 is a normal value, and a viewer would not call this dim without being talked into it. The tone claim is overstated.",
+    "pass": false,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0037948
+  },
+  {
+    "id": "c-011",
+    "critique": "Claims the photo has a warm lean so the grey patches look slightly off-neutral. The photo shows an X-Rite ColorChecker held in a hand, with grey/neutral patches visible. Looking at them, the greys in the top row look fairly neutral to slightly cool/bluish (the right-hand squares lean blue), and the bottom-row grey patches look neutral to slightly greenish. The background is dark and neutral to slightly greenish-olive. The skin of the hand looks warm, as expected for skin. There is no visible warm cast on the grey patches; if anything the image leans cool or neutral. The claim of a warm lean making greys look off-neutral does not match what is visible.",
+    "pass": false,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0044468
+  },
+  {
+    "id": "c-012",
+    "critique": "Claims there is a lawn that is dull and yellowish-grey. The photo shows a bathroom interior: a wall-mounted hair dryer with a coiled cord, a soap dispenser, a mirror, a marble countertop and a sink. There is no lawn or any grass in the frame. The observation describes something that is not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0031748
+  },
+  {
+    "id": "c-024",
+    "critique": "Claims flat contrast leaves a chrome dryer without sparkle against the wall. The photo is a colourful painted mural of riders and horses that fills the frame. There is no chrome dryer and no wall in it, so the observation describes something that is not in this photo. The contrast is also not flat, since the saturated blues, yellows and reds stand out strongly.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0032388
+  },
+  {
+    "id": "c-025",
+    "critique": "Claims the photo has a warm lean that dulls the blues. The image is a painted mural with strong oranges, yellows and reds, plus a warm brownish cast over the whole surface, so a warm lean is plausible. The blues (jacket, horse) are still fairly saturated and clearly visible, but they are slightly muted by the warm tint, so 'dulls the blues' is not clearly false. The warm lean holds, and the blues claim is mild and acceptable. The suggestion is not judged.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0037048000000000003
+  },
+  {
+    "id": "c-029",
+    "critique": "Claims the photo is very underexposed (mean luma 36/255). The photo shows an overcast outdoor scene with a bright pale sky, a light gravel path, and mid-tone grass and foliage. It looks normally exposed, if a bit muted and grey. A viewer would not call it very underexposed. The claim does not hold.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0031628000000000003
+  },
+  {
+    "id": "c-033",
+    "critique": "Claims a strong orange cast that makes the white walls look peachy. The photo shows a bathroom with a wall-mounted hair dryer and cream-colored walls, and the walls do have a visible warm, yellowish-peach tint under warm lighting. The countertop is also warm beige. The warm lean is clearly visible and the walls are present. 'Strong orange' slightly overstates it, but the walls do read as warm cream or peach rather than neutral white, so the claim holds.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0036528000000000003
+  },
+  {
+    "id": "c-035",
+    "critique": "Claims a strong orange cast tinting white walls and a counter. The photo is an outdoor view of bare trees, a pine, a lawn, a path and rooftops under a cool, grey-blue overcast sky. There are no white walls or counter, and the overall colour is cool and muted, not orange. Both the objects and the quality are wrong for this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0032308000000000003
+  },
+  {
+    "id": "c-041",
+    "critique": "Claims the scene looks flat and hazy with little tonal separation. The photo is an overcast winter view through bare trees and a pine, with a muted, low-saturation palette: greyish-blue sky, dull olive lawn, grey roof. Contrast is soft and the distant trees and lawn look slightly veiled. There are some darker elements (pine foliage, trunks, the dark soil patch) against the pale sky and path, but overall the image looks dull and low in contrast, so a viewer would agree it is flat and somewhat hazy. The claim holds.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0039048000000000004
+  },
+  {
+    "id": "c-042",
+    "critique": "Claims the whole frame is underexposed (mean luma very low), so exposure should be lifted. The photo shows a hand holding an open colour checker against a very dark, murky background. The white and grey patches look dim rather than bright, the chart is dull, and the overall image is clearly dark and low-key. A viewer would agree it is underexposed. The claim holds.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0033688000000000004
+  },
+  {
+    "id": "c-043",
+    "critique": "Claims a left glass panel and dark cables sitting in muddy shadow with little detail. The photo is a colourful painted mural of riders, horses and a no-parking style sign filling the frame. There is no glass panel and there are no cables in it. The observation describes objects that are not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0030148
+  },
+  {
+    "id": "c-045",
+    "critique": "Claims a slight orange cast (warm lean) that dulls the blues. The photo shows a bathroom with a wall-mounted hair dryer, cream walls and a beige marble counter, all with a visible warm, orange-yellow tint from tungsten-style lighting. The warm cast is clearly there, and 'slight' is a fair description. The 'dulls the blues' part is harmless since there are few blues in the scene; the neutral greys and chrome do look warm and lack cool tones. The observation holds for this photo; the suggestion is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0038868
+  },
+  {
+    "id": "c-046",
+    "critique": "Claims the photo contains fine grass that capture sharpening would crisp up, and that the raw file looks unsharpened. This photo is a colourful painted mural of riders and horses filling the frame. There is no grass in it, only painted shapes, small flowers and a woven leg guard. The observation names something that is not in the photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0031368000000000004
+  }
+]

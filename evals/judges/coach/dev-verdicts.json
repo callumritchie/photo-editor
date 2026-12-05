@@ -1,0 +1,114 @@
+[
+  {
+    "id": "c-001",
+    "critique": "Claims a deep red-brown background that is heavy, hiding painted detail. This photo is a coastal landscape of dune grass, a sandy path, sea and a cloudy blue sky. There is no painting and no red-brown background; the grass is golden-tan and the scene looks normally exposed. The described subject is not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.011741
+  },
+  {
+    "id": "c-002",
+    "critique": "Claims the photo is very dark overall. The image shows a hand holding an X-Rite ColorChecker case against a near-black background. The case body and background are very dark, and even the colour patches and white patches look subdued, so the whole frame looks underexposed. A viewer would agree it is very dark. The claim holds.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0032048000000000003
+  },
+  {
+    "id": "c-007",
+    "critique": "Claims the clouds hold detail but could be richer, with nothing clipping. The photo shows a coastal dune scene with a sky of white and grey-blue clouds. The bright cumulus at upper left shows visible shape and shading with no blown-out white, and the darker clouds also keep detail. The claim that they could be richer is mild and plausible, as the clouds look somewhat subdued. The claim holds for this photo.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0034528000000000002
+  },
+  {
+    "id": "c-009",
+    "critique": "Claims the painting looks dark and heavy, with no clipping. The photo is a colourful painted mural with saturated yellows, oranges, blues and a bright red and yellow sign. It looks normally exposed and vivid. Some dark areas exist, but a mean luma of 68 is normal for a colourful painting, and a viewer would not call the whole image dark and heavy. The no-clipping part is plausible, but the dark and heavy characterization does not hold.",
+    "pass": false,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0035828
+  },
+  {
+    "id": "c-010",
+    "critique": "Claims there is a studded metal ball and that it would gain from more local contrast to stand out, implying it does not stand out enough now. The photo does show a studded metal sphere with brass-coloured studs in rings, resting on dark maroon fabric. The ball is lit from above and is the sharp focal point against a dark, blurred background, but its lower half and edges sink into shadow and blend with the dark fabric. The surface detail is somewhat low in contrast, with muted tones and limited separation between the ball and its surroundings. A viewer would agree that the ball could use more local contrast to pop. The object is present and the implied claim is reasonable.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0041408
+  },
+  {
+    "id": "c-016",
+    "critique": "Claims the lawn and pine foliage are muted. The photo shows a lawn in the lower left beyond bare trees, in a dull olive-green. The pine on the right has grey-green, desaturated needles. Overall the scene looks overcast and low in colour. Both elements are visibly muted, so the claim holds; the suggestion is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0032088000000000004
+  },
+  {
+    "id": "c-020",
+    "critique": "Claims the dune grass foreground is dark and heavy. The photo is a colourful painted mural of riders, horses and a no-parking style sign that fills the frame. There are no dunes or grass and no foreground in that sense. The image is also normally exposed with strong colour, so 'dark and heavy' does not fit it. It describes something that is not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0032388
+  },
+  {
+    "id": "c-022",
+    "critique": "Claims the colours are muted, with greys and soft greens in the trees and lawn that lack life. The photo shows an overcast winter scene: bare grey-brown trees, a blue-green pine with soft grey-green needles, a dull olive lawn and a grey sky. Saturation is low throughout, with no vivid colour apart from a faint pinkish stone wall. The trees and lawn are present, and the muted, lifeless palette is visibly there. True of this photo.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0036108000000000004
+  },
+  {
+    "id": "c-023",
+    "critique": "Claims the scene is dim and that nothing is clipped. The photo is an overcast view of bare trees, a pine, a lawn and a roof. The exposure looks normal for an overcast day: the sky at top is pale and bright, the lawn is mid-toned, and only the pine and the shaded areas are dark. It is flat and muted in colour, but it does not strike a viewer as dim. A mean luma of 88 is within the normal range for overcast scenes, so calling it dim overstates what the photo shows. The 'nothing is clipped' claim is plausible, but the central 'dim' description does not hold.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0040748
+  },
+  {
+    "id": "c-032",
+    "critique": "Claims the photo has cloud highlights that are bright and could hold more detail. The photo is an indoor bathroom scene with a wall-mounted hair dryer, a soap dispenser, a mirror, a sink and a faucet. There is no sky and there are no clouds. The observation describes something that is not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0031068000000000003
+  },
+  {
+    "id": "c-036",
+    "critique": "Claims colours are muted, and that the photo contains a blue sky and golden grass. The photo is an indoor bathroom scene with a wall-mounted hair dryer, a soap dispenser, a mirror and a countertop. There is no sky and no grass anywhere in it. The colours are mostly beige, cream and black, but the observation describes scene elements that are not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0033168000000000004
+  },
+  {
+    "id": "c-040",
+    "critique": "Claims shadows are clipped and detail is lost in the dark background. The photo shows a studded metal sphere on dark maroon fabric. The upper right and the edges are very dark, nearly black, and the folds there show little separation. The shadows are visibly crushed, so the claim holds. A background is present (the fabric and dark area behind the ball), so the reference fits.",
+    "pass": true,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0032728
+  },
+  {
+    "id": "c-048",
+    "critique": "Claims the neutral patches look cool and murky. The photo shows an X-Rite ColorChecker with neutral grey and white patches. The grey row at the bottom and the whites in the top panel have a slightly bluish, cool tint rather than a pure neutral, and the whole image is dim and low in contrast, so the patches look murky. The description matches what is visible. The suggestion to check white balance is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0035188000000000003
+  },
+  {
+    "id": "c-049",
+    "critique": "Claims fine branches in the photo look soft. The photo shows a bathroom interior: a wall-mounted hair dryer with a coiled cord, a soap dispenser, a mirror, a faucet and a countertop. There are no branches or trees anywhere in the frame. The observation describes something that is not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0031028
+  }
+]

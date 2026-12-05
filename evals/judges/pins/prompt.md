@@ -11,7 +11,9 @@ the background, a wall), anywhere on it counts.
 
 FAIL: the ring is on something other than what the note names: a different object, a different part of
 the photo (for example, on the foreground when the note is about the sky), or empty space next to a
-small subject that it does not touch.
+small subject that it does not touch. If the ring is centred on a different object that sits in front of
+the named thing (a cable or fixture in front of a wall, a person in front of the sky), Fail, even though
+the named thing shows around it.
 
 ## Output
 

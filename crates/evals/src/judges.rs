@@ -664,6 +664,32 @@ fn image_block(img_dir: &Path, name: &str) -> anyhow::Result<Value> {
         "data": base64::engine::general_purpose::STANDARD.encode(bytes)}}))
 }
 
+/// How much AFTER differs from BEFORE over the whole frame, as a reading aid for the match judge:
+/// vision models miss global shifts a person sees at once. 0–255 scale. Part of the cache key via
+/// MEASURE_VERSION, since the images themselves are not.
+fn measure(before: &Path, after: &Path) -> Option<String> {
+    let a = image::open(before).ok()?.to_rgb8();
+    let b = image::open(after).ok()?.to_rgb8();
+    if a.dimensions() != b.dimensions() {
+        return None;
+    }
+    let n = (a.width() * a.height()) as f64;
+    let (mut diff, mut dl, mut dw) = (0.0f64, 0.0f64, 0.0f64);
+    for (p, q) in a.pixels().zip(b.pixels()) {
+        let d = |k: usize| q[k] as f64 - p[k] as f64;
+        diff += (d(0).abs() + d(1).abs() + d(2).abs()) / 3.0;
+        dl += 0.2126 * d(0) + 0.7152 * d(1) + 0.0722 * d(2);
+        dw += d(0) - d(2);
+    }
+    Some(format!(
+        "Measured change, whole frame (0–255): average pixel difference {:.1}; brightness {:+.1}; warmth (red minus blue) {:+.1}.\n",
+        diff / n,
+        dl / n,
+        dw / n
+    ))
+}
+const MEASURE_VERSION: &str = "measure-v1";
+
 /// The item as the judge sees it: its text, then its images, each introduced.
 fn item_blocks(it: &Item, img_dir: &Path) -> anyhow::Result<Vec<Value>> {
     let mut b = vec![];
@@ -675,8 +701,12 @@ fn item_blocks(it: &Item, img_dir: &Path) -> anyhow::Result<Vec<Value>> {
             }
             if !it.text.is_empty() {
                 req.push_str(&it.text);
+                req.push('\n');
             }
             if it.images.len() == 2 {
+                if let Some(m) = measure(&img_dir.join(&it.images[0]), &img_dir.join(&it.images[1])) {
+                    req.push_str(&m);
+                }
                 b.push(json!({"type": "text", "text": req}));
                 b.push(json!({"type": "text", "text": "BEFORE:"}));
                 b.push(image_block(img_dir, &it.images[0])?);
@@ -795,6 +825,9 @@ pub fn run(cfg: &RunCfg) -> anyhow::Result<(Vec<Verdict>, f64)> {
             h.update(serde_json::to_vec(it)?);
             h.update(cfg.model.as_bytes());
             h.update(EFFORT.as_bytes());
+            if it.judge == "match" {
+                h.update(MEASURE_VERSION.as_bytes());
+            }
             h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
         };
         let path = cache.join(format!("{}-{}.json", it.id, &fp[..16]));

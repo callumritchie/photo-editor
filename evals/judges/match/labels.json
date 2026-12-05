@@ -1,0 +1,247 @@
+{
+ "m-001": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:22:38+00:00"
+ },
+ "m-002": {
+  "label": "fail",
+  "reason": "It is MORE orange after!",
+  "at": "2026-12-05T14:22:59+00:00"
+ },
+ "m-003": {
+  "label": "fail",
+  "reason": "I think this is just too subtle",
+  "at": "2026-12-05T14:23:19+00:00"
+ },
+ "m-004": {
+  "label": "skip",
+  "reason": "Not sure - looks like the orange box was already in the middle, but perhaps they were trying to select the colourchecker card as a whole",
+  "at": "2026-12-05T14:24:25+00:00"
+ },
+ "m-005": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:24:30+00:00"
+ },
+ "m-006": {
+  "label": "fail",
+  "reason": "Too subtle",
+  "at": "2026-12-05T14:24:44+00:00"
+ },
+ "m-007": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:24:56+00:00"
+ },
+ "m-008": {
+  "label": "skip",
+  "reason": "",
+  "at": "2026-12-05T14:25:14+00:00"
+ },
+ "m-009": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:25:19+00:00"
+ },
+ "m-010": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:25:28+00:00"
+ },
+ "m-011": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:25:32+00:00"
+ },
+ "m-012": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:25:34+00:00"
+ },
+ "m-013": {
+  "label": "pass",
+  "reason": "No person = no change",
+  "at": "2026-12-05T14:25:43+00:00"
+ },
+ "m-014": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:25:45+00:00"
+ },
+ "m-015": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:25:50+00:00"
+ },
+ "m-016": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:25:54+00:00"
+ },
+ "m-017": {
+  "label": "fail",
+  "reason": "It is more orange after!",
+  "at": "2026-12-05T14:26:02+00:00"
+ },
+ "m-018": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:26:21+00:00"
+ },
+ "m-019": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:26:41+00:00"
+ },
+ "m-020": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:26:43+00:00"
+ },
+ "m-021": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:26:44+00:00"
+ },
+ "m-022": {
+  "label": "fail",
+  "reason": "Too subtle an edit",
+  "at": "2026-12-05T14:26:54+00:00"
+ },
+ "m-023": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:26:56+00:00"
+ },
+ "m-024": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:27:00+00:00"
+ },
+ "m-025": {
+  "label": "fail",
+  "reason": "Looks the same",
+  "at": "2026-12-05T14:27:08+00:00"
+ },
+ "m-026": {
+  "label": "fail",
+  "reason": "Too sublte an edit",
+  "at": "2026-12-05T14:27:18+00:00"
+ },
+ "m-027": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:27:20+00:00"
+ },
+ "m-028": {
+  "label": "fail",
+  "reason": "Too subtle",
+  "at": "2026-12-05T14:27:28+00:00"
+ },
+ "m-029": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:27:29+00:00"
+ },
+ "m-030": {
+  "label": "fail",
+  "reason": "Too subtle",
+  "at": "2026-12-05T14:27:37+00:00"
+ },
+ "m-031": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:27:40+00:00"
+ },
+ "m-032": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:27:42+00:00"
+ },
+ "m-033": {
+  "label": "fail",
+  "reason": "Too subtle",
+  "at": "2026-12-05T14:27:48+00:00"
+ },
+ "m-034": {
+  "label": "pass",
+  "reason": "no change required",
+  "at": "2026-12-05T14:28:00+00:00"
+ },
+ "m-035": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:28:08+00:00"
+ },
+ "m-036": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:28:16+00:00"
+ },
+ "m-037": {
+  "label": "fail",
+  "reason": "Too subtle",
+  "at": "2026-12-05T14:28:22+00:00"
+ },
+ "m-038": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:28:26+00:00"
+ },
+ "m-039": {
+  "label": "fail",
+  "reason": "Orange box isnt in the centre",
+  "at": "2026-12-05T14:28:44+00:00"
+ },
+ "m-040": {
+  "label": "fail",
+  "reason": "Looks the same",
+  "at": "2026-12-05T14:28:50+00:00"
+ },
+ "m-041": {
+  "label": "fail",
+  "reason": "Weird white frame",
+  "at": "2026-12-05T14:29:17+00:00"
+ },
+ "m-042": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:29:21+00:00"
+ },
+ "m-043": {
+  "label": "fail",
+  "reason": "Weird white frame",
+  "at": "2026-12-05T14:29:29+00:00"
+ },
+ "m-044": {
+  "label": "fail",
+  "reason": "too subtle",
+  "at": "2026-12-05T14:29:34+00:00"
+ },
+ "m-045": {
+  "label": "fail",
+  "reason": "too subtle",
+  "at": "2026-12-05T14:29:41+00:00"
+ },
+ "m-046": {
+  "label": "pass",
+  "reason": "No person = no change",
+  "at": "2026-12-05T14:29:50+00:00"
+ },
+ "m-047": {
+  "label": "fail",
+  "reason": "Too subtle",
+  "at": "2026-12-05T14:29:56+00:00"
+ },
+ "m-048": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:29:58+00:00"
+ },
+ "m-049": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T14:30:00+00:00"
+ }
+}
