@@ -1,0 +1,47 @@
+{
+  "container": null,
+  "content": [
+    {
+      "text": "{\"critique\":\"Claims colours are muted, and that the photo contains a blue sky and golden grass. The photo is an indoor bathroom scene with a wall-mounted hair dryer, a soap dispenser, a mirror and a countertop. There is no sky and no grass anywhere in it. The colours are mostly beige, cream and black, but the observation describes scene elements that are not in this photo.\",\"result\":\"Fail\"}",
+      "type": "text"
+    }
+  ],
+  "diagnostics": null,
+  "id": "msg_011Chimf1zBJhAY5SRu8cEfn",
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3734,
+    "inference_geo": "global",
+    "input_tokens": 590,
+    "iterations": [
+      {
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3734,
+        "input_tokens": 590,
+        "model": null,
+        "output_tokens": 139,
+        "type": "message"
+      }
+    ],
+    "output_tokens": 139,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "speed": "standard"
+  }
+}

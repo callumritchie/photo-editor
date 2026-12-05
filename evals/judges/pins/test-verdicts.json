@@ -1,0 +1,162 @@
+[
+  {
+    "id": "p-003",
+    "critique": "The note is about the face of the yellow toy, the pixelated cat-like plush in the centre-left of the photo. The ring sits on the upper part of that face, over the green eye area between the yellow blocks. That is on the face of the yellow toy, the thing the note names.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.010042
+  },
+  {
+    "id": "p-005",
+    "critique": "The note is about the toy colours, meaning the plush toys (the green crocheted toy and the yellow blocky cat) on the left side of the photo. The ring is on the right, on the Rosamonte yerba mate package, at the red logo banner below the 'A' in the lettering. That is a different object from the toys and is well clear of them. Not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0030928
+  },
+  {
+    "id": "p-006",
+    "critique": "The note is about the dark water at the lower left of the photo, where the reflections show. The ring sits at about (153, 383), on a dark patch of open water with reflections of the trees, among the floating plants left of the boat. That is the water the note names.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027248000000000003
+  },
+  {
+    "id": "p-007",
+    "critique": "The note is about the wet tiles, the glossy grey tiled floor in the lower right of the photo, beside the terracotta animal figures. The ring is at about (676, 419), on a wet tile between grout lines, so it is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027248000000000003
+  },
+  {
+    "id": "p-014",
+    "critique": "The note is about the planks and hull of the boat. The boat is at the bottom centre of the photo, and the ring sits on its wooden plank floor between the blue sides, just above the cross seat. That is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0026328000000000002
+  },
+  {
+    "id": "p-017",
+    "critique": "The note is about the selected animals, the terracotta animal figures that now sit at the centre of the frame. They are the clay sculptures: one at the upper centre, one at the right (a cat-like figure on a pig-like one), and one at the lower left. The ring is at the centre-right, on the body of the right-hand clay figure. That is one of the animals the note names, so the ring is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0032068
+  },
+  {
+    "id": "p-020",
+    "critique": "The note is about the colour patches and the grey row of the colour checker. The coloured squares run along the top strip and fill the lower card, and the grey row is the bottom row of patches on each card. The ring is in the upper card on a pale blue-white patch in the middle section, between the top colour strip and the dark grey strip. Those are the white-balance or tone reference chips, not the main colour patches and not the grey row. Because the ring is on a different set of patches than the ones named, it is not on the thing the note talks about.",
+    "pass": false,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0036828000000000004
+  },
+  {
+    "id": "p-023",
+    "critique": "The note is about the bright cloud, the large white cumulus at the upper left of the sky. The ring is centred around (192, 92), on the lower right part of that white cloud, where it meets the blue sky and darker cloud base. The ring sits on the bright cloud, so it is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0028788000000000004
+  },
+  {
+    "id": "p-024",
+    "critique": "The note is about the marble counter, which sits along the bottom right of the photo with the sink basin and the beige countertop edge. The ring is at the upper left, on the cream wall just above the soap dispenser. That is the wall, not the counter, and it is far from the counter. Not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0028828
+  },
+  {
+    "id": "p-027",
+    "critique": "The note is about the vignette, which darkens the corners of the frame. The ring is at the bottom right, in the dark area of the photo, which is a corner. The corners are the thing the note names, so the ring is on it.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0026328000000000002
+  },
+  {
+    "id": "p-031",
+    "critique": "The note is about the colour checker, the X-Rite card with colour patches in the centre of the photo, mounted on a wooden post. The ring sits at the left edge of the card, on the olive-green and blue patches. That is on the colour checker itself, so the ring is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0028388000000000003
+  },
+  {
+    "id": "p-033",
+    "critique": "The note is about the cliff face, the large rocky mountain wall running diagonally across the upper left and centre of the photo. The ring sits at the upper left on the dark rock band near the top edge of the cliff, just below the ridge line. It is on the cliff face itself, not on the sky or the trees. On the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0029588
+  },
+  {
+    "id": "p-035",
+    "critique": "The note is about the wet tiles, the grey paved floor in the lower right corner of the photo. The ring sits at the right, just beside the base of the clay animal, on a wet grey tile. That is the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0026248
+  },
+  {
+    "id": "p-038",
+    "critique": "The note is about the upper chart patches, meaning the upper half of the colour checker (the top lid with the coloured and pale grey patches). The ring is at the lower right, on the lower card, over the green and magenta patches in the main 24-patch grid. That is a different part of the chart, not the upper patches.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0030368
+  },
+  {
+    "id": "p-039",
+    "critique": "The note is about the sea, which is the band of water on the left side of the photo, running along the beach beneath the horizon. The ring is at about (154, 169), on the dark blue water just below the horizon line. It sits on the sea, so it is on the thing named.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0027488
+  },
+  {
+    "id": "p-043",
+    "critique": "The note is about the wall and the bottle as seen in the mirror, which is in the upper right of the photo. The mirrored bottle (the white dispenser) is at about x=680, y=90. The ring is centred on that reflected bottle, so it is on one of the things the note names.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0028288000000000002
+  },
+  {
+    "id": "p-044",
+    "critique": "The note is about the blue in the sky at the top right of the photo. The sky fills the upper part of the frame, with deep blue and dark clouds toward the top right. The ring is at the lower left, on the dark grass in the foreground. That is far from the sky and not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0028248
+  },
+  {
+    "id": "p-045",
+    "critique": "The note is about the marble worktop, the countertop at the bottom right of the photo with the sink basin. The ring is at the upper left, on the white wall above the soap dispenser. That is the wall, not the worktop, and it is far from it.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0027068
+  },
+  {
+    "id": "p-047",
+    "critique": "The note is about the dry bank and grasses, which line the river's edge. The right bank in the lower right is dry, brownish ground with dead grasses. The ring sits on that right bank, on the dry earth and grass. On the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0026908
+  },
+  {
+    "id": "p-048",
+    "critique": "The note is about the dark, murky roof in the foreground. That roof is the greenish-grey flat surface at the bottom left, with a stone edge along its top. The ring is at about (192, 475), on that roof surface, so it is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027448000000000004
+  }
+]

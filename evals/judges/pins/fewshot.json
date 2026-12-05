@@ -1,0 +1,22 @@
+[
+ {
+  "id": "p-025",
+  "result": "Pass",
+  "critique": "The note is about the blue hull and wooden floor of the boat. The boat is at the bottom centre; the ring sits on its wooden floor between the blue sides. On the thing named."
+ },
+ {
+  "id": "p-013",
+  "result": "Pass",
+  "critique": "The note is about the foliage canopy. The canopy is the mass of trees across the top half; the ring is in the trees at the upper right. A large area, and the ring is on it."
+ },
+ {
+  "id": "p-032",
+  "result": "Fail",
+  "critique": "The note is about the grass on the right, which fills the lower right of the photo. The ring is in the sky at the upper left, on a cloud. Not on the grass."
+ },
+ {
+  "id": "p-050",
+  "result": "Fail",
+  "critique": "The note is about the ball, the studded metal sphere in the centre. The ring is on the dark fabric at the far right, well clear of the ball and not touching it. Not on the thing named."
+ }
+]

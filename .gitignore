@@ -3,5 +3,8 @@
 /out/
 *.part
 .DS_Store
-/evals/runs/
+/evals/runs
 /evals/local/
+
+# Judge item images (rebuilt by `pe eval judge items` from the local runs)
+/evals/judges/img/
