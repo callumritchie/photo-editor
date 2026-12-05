@@ -39,7 +39,7 @@ replay for free. Images live in `img/` (not committed; `pe eval judge items` reb
 |---|---|---|---|
 | `pins` | 93% (13/14, 95% CI 69–99%) | 83% (5/6, 44–97%) | Validated: runs with `pe eval run --judges` |
 | `coach` | 91% (10/11, 62–98%) | 100% (5/5, 57–100%) | Validated, with a caveat: every Fail in its test set was a deliberate one |
-| `match` | 76% (13/17, 53–90%) | 83% (5/6, 44–97%) | Not validated: doesn't run |
+| `match` | 89% (8/9, 56–98%) | 22% (2/9, 6–55%) | Retired: doesn't run (whole-photo test, 2026-12-05) |
 
 Test sets are small (16–23 labelled items), so the intervals are wide. TNR rests on few Fail labels.
 
@@ -49,7 +49,13 @@ Test sets are small (16–23 labelled items), so the intervals are wide. TNR res
   - it judged crops, which code already checks exactly;
   - two of my labels were inconsistent with others for the same request, and I corrected them (recorded in `labels.json` with the old label).
 - **Second test.** The first test split joined dev, and a fresh batch of 25 unseen items per judge became the new test. coach passed on it. match still failed: it is too strict on a small brightening inside a selected area (it can't see a local change it isn't told the size of).
-- **Coach advice isn't judged.** I marked 27 coach items Unsure as "stylistic decision", so the judge checks only what an observation says the photo *is*, never the advice.
+- **match, third try, then retired.** Scoped to whole-photo requests (it had failed every selection item, and code checks cover selections), with prompt and examples frozen, it scored TPR 97% / TNR 85% on dev and was measured on 20 fresh items: TPR 89%, TNR 22%. It passed 7 of the 9 results I failed. Two reasons, both about the criterion rather than the prompt:
+- "Too subtle" doesn't hold steady in my own labels. The same kind of change (lift the shadows a bit, about 5 on the 0–255 difference) passed in the first set and failed in this one.
+- Some of my fails judge a turn, not the result ("keep the skin tones natural" with no people should change nothing, but the judge only sees the original and the end).
+
+So "visible enough" stays with the code-based visibility measure, which is fitted to my review labels, and the turn-by-turn check stays with the code checks on follow-ups. The judge is kept in the repo, with its reports, but it doesn't run.
+
+**Coach advice isn't judged.** I marked 27 coach items Unsure as "stylistic decision", so the judge checks only what an observation says the photo *is*, never the advice.
 - **match measures the change.** match items carry the measured whole-frame change (pixel difference, brightness, warmth) as a reading aid. Without it, the judge called visible global shifts "the same".
 
 **When to re-validate.** Re-run test on a fresh batch after any change to a judge's prompt or examples, the judge model, or the Assist prompts that produce what it judges.

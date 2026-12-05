@@ -147,6 +147,9 @@ Fix to try: ask for the point on a plain stretch of the named thing, away from o
 4 of the 6 coach observations judged false read an average brightness of 68–91 as "dark", "dim" or "heavy" on photos that look normally exposed (the mural c06, the dunes c03, the bathroom c02). The other two call a vivid sky flat (c03) and give a painting an orange cast it doesn't have (c06).
 Fix to try: don't describe a photo as dark from mean luma alone. Mean luma in the 60s–90s is normal for colourful or low-key scenes.
 
+### A judge that couldn't be trusted
+"Does the result match the request" was retired after three tests (last: TPR 89%, TNR 22% on 20 fresh whole-photo items). My own idea of "too subtle" moved between labelling sessions, and some of my fails were about one turn of a conversation, which the judge can't see. Both stay with code: the visibility measure and the follow-up checks.
+
 ### What labelling taught
 - "Too subtle" is the main way a real edit fails (5 of 8 real match fails in the first set).
 - Coach advice is taste: half the coach observations got Unsure. Only the description is checkable.
