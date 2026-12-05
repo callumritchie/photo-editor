@@ -1161,6 +1161,7 @@ mod tests {
                 images: vec![],
                 synthetic: (k >= 30).then(|| "moved".into()),
                 source: String::new(),
+                batch: None,
             })
             .collect();
         let labels: BTreeMap<String, Label> = items
