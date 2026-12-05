@@ -257,7 +257,7 @@ enum JudgeCmd {
         #[arg(long, default_value_t = 7)]
         seed: u64,
     },
-    /// Add a fresh batch of unseen items for one judge (match or coach), for a new test set.
+    /// Add a fresh batch of unseen items for one judge, for a new test set or a spot-check (--run).
     Batch {
         #[arg(long)]
         judge: String,
@@ -271,6 +271,9 @@ enum JudgeCmd {
         raw: PathBuf,
         #[arg(long, default_value_t = 11)]
         seed: u64,
+        /// Only answers from this run folder (evals/runs/<run>): a spot-check on new answers.
+        #[arg(long)]
+        run: Option<String>,
     },
     /// Split a judge's labelled items into train / dev / test (stratified; written once).
     Split {
@@ -314,9 +317,9 @@ fn judge(cmd: JudgeCmd) -> Result<()> {
             println!("label them: python3 evals/review/label.py");
             Ok(())
         }
-        JudgeCmd::Batch { judge, real, deliberate, dir, raw, seed } => {
+        JudgeCmd::Batch { judge, real, deliberate, dir, raw, seed, run } => {
             let out = dir.join("judges");
-            let (r, f) = judges::build_batch(&dir.join("cases"), &raw, &dir.join("runs"), &out, "claude-sonnet-5-5", seed, &judge, real, deliberate)?;
+            let (r, f) = judges::build_batch(&dir.join("cases"), &raw, &dir.join("runs"), &out, "claude-sonnet-5-5", seed, &judge, real, deliberate, run.as_deref())?;
             println!("{judge}: added {r} real, {f} deliberate fails; label them: python3 evals/review/label.py");
             Ok(())
         }

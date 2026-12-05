@@ -496,7 +496,7 @@ pub fn build_items(
     Ok(counts)
 }
 
-/// A fresh batch of items for one judge (match or coach), appended to its items.jsonl with new ids
+/// A fresh batch of items for one judge, appended to its items.jsonl with new ids
 /// and tagged `batch`. Uses only answers (match) or observations (coach) that no existing item uses,
 /// so the batch can serve as an unseen test set after the first one was spent. Match leaves out
 /// answers that crop: crops are checked exactly by code.
@@ -511,8 +511,9 @@ pub fn build_batch(
     judge: &str,
     real_n: usize,
     fake_n: usize,
+    only_run: Option<&str>,
 ) -> anyhow::Result<(usize, usize)> {
-    anyhow::ensure!(judge == "match" || judge == "coach", "fresh batches are for match and coach");
+    anyhow::ensure!(JUDGES.contains(&judge), "judge: match, pins or coach");
     let saved = saved_answers(runs)?;
     let mut all: HashMap<String, PhotoCase> = HashMap::new();
     for s in [Suite::Describe, Suite::Selection, Suite::Coach] {
@@ -528,7 +529,10 @@ pub fn build_batch(
         let n = items.iter().filter_map(|i| i.id.strip_prefix(prefix).and_then(|s| s.parse::<usize>().ok())).max().unwrap_or(0);
         format!("{prefix}{:03}", n + 1)
     };
-    let usable: Vec<usize> = (0..saved.len()).filter(|&i| all.contains_key(&saved[i].case)).collect();
+    // `only_run`: answers from that run folder only (a spot-check of the judge on new answers).
+    let usable: Vec<usize> = (0..saved.len())
+        .filter(|&i| all.contains_key(&saved[i].case) && only_run.is_none_or(|r| saved[i].source == r))
+        .collect();
     let (mut real, mut fake) = (0, 0);
     if judge == "match" {
         let used: std::collections::HashSet<(String, String)> = items.iter().map(|i| (i.source.clone(), i.case.clone())).collect();
@@ -582,6 +586,76 @@ pub fn build_batch(
                 section: String::new(),
                 images: vec![format!("{id}-before.jpg"), format!("{id}-after.jpg")],
                 synthetic,
+                source: saved[i].source.clone(),
+                batch: Some(batch.clone()),
+            });
+        }
+    } else if judge == "pins" {
+        let used: std::collections::HashSet<String> = items.iter().map(|i| i.text.clone()).collect();
+        let mut notes: Vec<(usize, String, f32, f32)> = vec![];
+        for &i in &usable {
+            if saved[i].suite == Suite::Coach {
+                continue;
+            }
+            let Some(last) = crate::last_answer(&saved[i].answer) else { continue };
+            for n in last["notes"].as_array().into_iter().flatten() {
+                let (Some(x), Some(y), Some(t)) = (n["point"]["x"].as_f64(), n["point"]["y"].as_f64(), n["text"].as_str()) else {
+                    continue;
+                };
+                if !used.contains(t) {
+                    notes.push((i, t.to_string(), x as f32, y as f32));
+                }
+            }
+        }
+        let mut order: Vec<usize> = (0..notes.len()).collect();
+        rng.shuffle(&mut order);
+        let mut per_case: HashMap<String, usize> = HashMap::new();
+        let mut rows: Vec<(usize, bool)> = vec![];
+        for k in order {
+            let c = per_case.entry(saved[notes[k].0].case.clone()).or_default();
+            if *c >= 2 {
+                continue;
+            }
+            if real < real_n {
+                rows.push((k, false));
+                real += 1;
+            } else if fake < fake_n {
+                rows.push((k, true));
+                fake += 1;
+            } else {
+                break;
+            }
+            *c += 1;
+        }
+        rng.shuffle(&mut rows);
+        for (ni, moved) in rows {
+            let (i, text, x0, y0) = notes[ni].clone();
+            let (mut x, mut y) = (x0, y0);
+            if moved {
+                // As in build_items: the opposite side of the frame, kept off the very edge.
+                x = (1.0 - x).clamp(0.08, 0.92);
+                y = (1.0 - y).clamp(0.08, 0.92);
+                if ((x - x0).powi(2) + (y - y0).powi(2)).sqrt() < 0.3 {
+                    x = (x + 0.45) % 1.0;
+                }
+            }
+            let case = &all[&saved[i].case];
+            let id = next(&items, "p-");
+            let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
+            let (_, after) = crate::render_pair(&f, case, &saved[i].answer, model, true)?;
+            let mut a = resize(&after)?;
+            draw_ring(&mut a, x, y);
+            save(&a, &img_dir.join(format!("{id}.jpg")))?;
+            items.push(Item {
+                id: id.clone(),
+                judge: "pins".into(),
+                case: case.id.clone(),
+                photo: case.photo.clone(),
+                request: vec![],
+                text,
+                section: String::new(),
+                images: vec![format!("{id}.jpg")],
+                synthetic: moved.then(|| format!("moved:{x0:.2},{y0:.2}")),
                 source: saved[i].source.clone(),
                 batch: Some(batch.clone()),
             });

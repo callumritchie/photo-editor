@@ -1,5 +1,5 @@
 {
-  "fingerprint": "cb022c6d224294f3339c85f58dbadef834b921ec951b95b61411e3840a31691d",
+  "fingerprint": "f6900255db17582b1121d54247cce6bfb3f35658c04e1131c142107d295dafc5",
   "asShot": [
     4974.656,
     -2.5315406
@@ -24,12 +24,12 @@
     "container": null,
     "content": [
       {
-        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0.2,\"right\":0.84,\"top\":0.4,\"use\":true},\"explanation\":\"Reframed the crop around the selected terracotta figures so they sit centrally, keeping the photo's shape.\",\"followUps\":[\"Lift the shadows on the figures\",\"Add texture to the clay\",\"Cool the wet paving slightly\"],\"inverse\":[],\"local\":[],\"notes\":[]}",
+        "text": "{\"changes\":[],\"crop\":{\"bottom\":1,\"left\":0.2,\"right\":1,\"top\":0.2,\"use\":true},\"explanation\":\"Reframed the crop so the selected clay figures sit in the centre of the frame, keeping the photo's shape.\",\"followUps\":[\"Deeper terracotta tones\",\"Add texture to the clay\",\"Cool the grey concrete\"],\"inverse\":[],\"local\":[],\"notes\":[{\"point\":{\"x\":0.2,\"y\":0.2},\"text\":\"The concrete wall is flat and grey; add some clarity to bring out its cracks\"}]}",
         "type": "text"
       }
     ],
     "diagnostics": null,
-    "id": "msg_011ChdUPKEphxYMgee7vGkaj",
+    "id": "msg_011Chiw3xXGDJhwc31Nr5Hkw",
     "model": "claude-sonnet-5-5",
     "role": "assistant",
     "stop_details": null,
@@ -42,7 +42,7 @@
         "ephemeral_5m_input_tokens": 0
       },
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 2971,
+      "cache_read_input_tokens": 3056,
       "inference_geo": "global",
       "input_tokens": 4007,
       "iterations": [
@@ -52,14 +52,14 @@
             "ephemeral_5m_input_tokens": 0
           },
           "cache_creation_input_tokens": 0,
-          "cache_read_input_tokens": 2971,
+          "cache_read_input_tokens": 3056,
           "input_tokens": 4007,
           "model": null,
-          "output_tokens": 147,
+          "output_tokens": 194,
           "type": "message"
         }
       ],
-      "output_tokens": 147,
+      "output_tokens": 194,
       "output_tokens_details": {
         "thinking_tokens": 0
       },
