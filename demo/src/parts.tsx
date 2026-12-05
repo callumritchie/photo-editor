@@ -137,17 +137,17 @@ const rise = (frame: number, start: number, len = 10) =>
 /** The opening: the name, with the mark as its "o", then one line. */
 export const OpenCard: React.FC<{ line: string; square: boolean }> = ({ line, square }) => {
   const f = useCurrentFrame();
-  const size = square ? 150 : 190;
+  const size = square ? 120 : 150;
   const w = rise(f, 20, 12), s = rise(f, 40, 12);
   const letters: React.CSSProperties = { fontFamily: FONT, fontWeight: 700, fontSize: size, letterSpacing: "-0.01em", color: C.text, lineHeight: 1 };
   return (
-    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: square ? 40 : 48 }}>
+    <AbsoluteFill style={{ background: C.canvas, alignItems: "center", justifyContent: "center", flexDirection: "column", gap: square ? 30 : 36 }}>
       <div style={{ display: "flex", alignItems: "center", gap: size * 0.02 }}>
         <span style={{ ...letters, opacity: w, transform: `translateX(${(1 - w) * 12}px)` }}>Fixt</span>
         <div style={{ marginTop: size * 0.2 }}><Mark size={size * 0.72} start={2} /></div>
         <span style={{ ...letters, opacity: w, transform: `translateX(${(1 - w) * -12}px)` }}>ne</span>
       </div>
-      <div style={{ fontFamily: FONT, fontWeight: 500, fontSize: square ? 38 : 44, letterSpacing: "-0.015em", color: C.muted, opacity: s, transform: `translateY(${(1 - s) * 8}px)` }}>{line}</div>
+      <div style={{ fontFamily: FONT, fontWeight: 500, fontSize: square ? 27 : 31, letterSpacing: "-0.01em", color: C.muted, opacity: s, transform: `translateY(${(1 - s) * 8}px)` }}>{line}</div>
     </AbsoluteFill>
   );
 };

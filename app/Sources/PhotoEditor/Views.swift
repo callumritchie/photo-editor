@@ -412,6 +412,7 @@ struct ThumbCell: View {
             }
             .frame(height: 18)
             .padding(.horizontal, 2)
+            .demoAnchor("cellfoot.\(item.name)")
         }
         .padding(EdgeInsets(top: 8, leading: 8, bottom: 4, trailing: 8))
         .background(RoundedRectangle(cornerRadius: FX.R.md).fill(isFocused || hovering ? FX.C.surface3 : FX.C.surface2))

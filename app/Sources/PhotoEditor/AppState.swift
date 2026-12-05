@@ -113,6 +113,8 @@ final class AppState: ObservableObject {
         }
         // PE_AI_FILTER=eyesClosed|softFocus|bestPick|notAnalysed (UI snapshots).
         if let f = envs["PE_AI_FILTER"] { aiFilter = f; reload() }
+        // PE_DEMO=library|softfocus: the demo reel's library scenes (DemoCapture.swift).
+        if let s = envs["PE_DEMO"], s == "library" || s == "softfocus" { demoLibraryIfRequested(s) }
         showKeywords = envs["PE_SHOW_KEYWORDS"] != nil
         // PE_EDIT_COLLECTION=<id>: open an auto collection's rule editor (UI snapshots).
         if let cid = Int64(envs["PE_EDIT_COLLECTION"] ?? ""), let c = collections.first(where: { $0.id == cid }) {

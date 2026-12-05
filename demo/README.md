@@ -28,6 +28,21 @@ library only; without times, Find Similar Shots can't group them. What the reel 
 three soft-focus photos) is what the app's analysis found on them. Their closed-eyes frame scores 0.30 for
 "eyes open", just above the 0.25 cut-off, so it isn't flagged: a candidate for tuning, not changed for the demo.
 
+**Library and soft focus.** Both are scripted in the grid (`PE_DEMO=library|softfocus`): the library scene
+rates, flags and labels one photo, then filters by rating and by flag; the soft-focus scene shows the session,
+then turns on the Soft focus filter.
+
+**Typing.** The Assist prompts are typed into the field a few characters per frame (`demoTyping`, demo only),
+and the real thinking state shows before each saved answer lands.
+
+**Auto (my style).** With `DEMO_PRESETS` set, the style library's copies all carry one of your presets
+(`DEMO_STYLE_PRESET`, default the second of `DEMO_PRESET_NAMES`), so the learnt look is plain to see; the
+target photo (`STYLE_TARGET`) has no copies of its own.
+
+**Selection.** With `DEMO_EXTRA` set, the selection scene uses a portrait and narrows with the named parts
+(Face, Eyes, Lips, from on-device face landmarks), which read more clearly than segmentation levels. Its two
+answers (`demo-portrait-focus.json`, `demo-portrait-part.json`) were made like the others, as eval cases.
+
 **Settings.** The Settings beat uses `PE_SHOW_SETTINGS` with `PE_NO_KEYCHAIN=1`, so the capture never reads
 the Keychain (no access dialog, and no saved key can reach a recording).
 

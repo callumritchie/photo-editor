@@ -41,8 +41,8 @@ private final class DemoRecorder {
     }
 
     /// Wait for the render and SwiftUI to settle, then save the window and what it shows.
-    func snap(_ model: DevelopModel, _ label: String, values: [String: Double] = [:], settle: Double = 0.12) async {
-        while !model.renderIdle { try? await Task.sleep(for: .milliseconds(15)) }
+    func snap(_ model: DevelopModel?, _ label: String, values: [String: Double] = [:], settle: Double = 0.12) async {
+        while let model, !model.renderIdle { try? await Task.sleep(for: .milliseconds(15)) }
         try? await Task.sleep(for: .seconds(settle))
         let i = frames.count
         AppDelegate.snapshot(to: dir.appendingPathComponent(String(format: "frame_%03d.png", i)))
@@ -62,7 +62,62 @@ private final class DemoRecorder {
     }
 }
 
+extension AppState {
+    /// The library scenes (PE_DEMO=library|softfocus), played in the grid rather than in Develop.
+    func demoLibraryIfRequested(_ scene: String) {
+        guard let dir = ProcessInfo.processInfo.environment["PE_SNAPSHOT_FRAMES"] else { return }
+        let rec = DemoRecorder(dir: URL(fileURLWithPath: dir))
+        Task {
+            try? await Task.sleep(for: .seconds(4))  // thumbnails and analysis badges settle
+            if scene == "library" { await demoLibrary(rec) } else { await demoSoftFocus(rec) }
+            rec.finish()
+        }
+    }
+
+    /// Rate, flag and label the photo PE_DEMO_LIBRARY_NAME, then filter the grid by rating and by flag.
+    private func demoLibrary(_ rec: DemoRecorder) async {
+        let name = ProcessInfo.processInfo.environment["PE_DEMO_LIBRARY_NAME"] ?? ""
+        guard let item = images.first(where: { $0.name == name && $0.masterId == nil }) else { return }
+        select(item.id)
+        await rec.snap(nil, "base", settle: 0.5)
+        for r in 1...5 {  // the stars fill one by one, as a click on the fifth star reads on screen
+            setRating(r)
+            await rec.snap(nil, "rate", values: ["rating": Double(r)], settle: 0.04)
+        }
+        setFlag(1)
+        await rec.snap(nil, "picked", settle: 0.25)
+        toggleLabel("green")
+        await rec.snap(nil, "labelled", settle: 0.25)
+        minRating = 4
+        reload()
+        await rec.snap(nil, "minRating", settle: 0.6)
+        flagFilter = 1
+        reload()
+        await rec.snap(nil, "pickedOnly", settle: 0.6)
+    }
+
+    /// The whole session, then the Soft focus filter narrows the grid to what analysis flagged.
+    private func demoSoftFocus(_ rec: DemoRecorder) async {
+        await rec.snap(nil, "all", settle: 0.5)
+        aiFilter = "softFocus"
+        reload()
+        await rec.snap(nil, "filtered", settle: 0.6)
+    }
+}
+
 extension DevelopModel {
+    /// Shows `text` in the composer a few characters per frame, as if typed (demoTyping, composer only).
+    private func demoType(_ rec: DemoRecorder, _ text: String, label: String) async {
+        let chars = Array(text)
+        var n = 0
+        while n < chars.count {
+            n = min(chars.count, n + 3)
+            assist.demoTyping = String(chars[..<n])
+            await rec.snap(self, label, settle: 0.03)
+        }
+        assist.demoTyping = nil
+    }
+
     /// Runs the scene named by PE_DEMO, if any (called once the photo has loaded).
     func demoIfRequested() {
         let env = ProcessInfo.processInfo.environment
@@ -134,6 +189,7 @@ extension DevelopModel {
         inspectorTab = .assist
         markerLive.visible = false
         await rec.snap(self, "idle")
+        await demoType(rec, prompts[0], label: "type1")
         assist.prompt = prompts[0]
         assist.phase = .thinking
         await rec.snap(self, "thinking")
@@ -144,6 +200,7 @@ extension DevelopModel {
         updateAssistPreview()
         await rec.snap(self, "answer1", settle: 0.4)
         for k in 1..<3 {
+            await demoType(rec, prompts[k], label: "type\(k + 1)")
             assist.prompt = prompts[k]
             assist.refining = true
             await rec.snap(self, "asking\(k + 1)")
@@ -194,8 +251,11 @@ extension DevelopModel {
     /// answers from a saved reply (PE_DEMO_SELECT_ANSWER); the divider compares; then subject and sky masks.
     private func demoSelect(_ rec: DemoRecorder, env: [String: String]) async {
         guard let p = Self.proposal(env["PE_DEMO_SELECT_ANSWER"]) else { return }
-        let a = CGPoint(x: 0.36, y: 0.69), b = CGPoint(x: 0.66, y: 0.985)
-        await rec.snap(self, "base")
+        // PE_DEMO_SELECT_BOX="x0,y0,x1,y1" (fractions of the photo): the drag; the canoe by default.
+        let box = (env["PE_DEMO_SELECT_BOX"] ?? "0.36,0.69,0.66,0.985").split(separator: ",").compactMap { Double($0) }
+        guard box.count == 4 else { return }
+        let a = CGPoint(x: box[0], y: box[1]), b = CGPoint(x: box[2], y: box[3])
+        await rec.snap(self, "base", values: ["ax": a.x, "ay": a.y, "bx": b.x, "by": b.y])
         for k in 1...8 {
             let t = Double(k) / 8
             selectionDragChanged(start: a, current: CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
@@ -234,13 +294,28 @@ extension DevelopModel {
         if let q = Self.proposal(env["PE_DEMO_PART_ANSWER"]), let typed = env["PE_DEMO_PART_PROMPT"] {
             selectionLive.popoverOpen = true
             await rec.snap(self, "whole", settle: 0.3)
-            for (level, label) in [(1, "part"), (2, "detail"), (1, "partAgain")] {
-                setSelectionLevel(level)
-                selectionLive.popoverOpen = true
-                await rec.snap(self, label, settle: 0.5)
+            if env["PE_DEMO_PEOPLE_PARTS"] != nil {
+                // A portrait: the named parts (on-device face landmarks) read far more clearly than the
+                // segmentation levels: the face, then the eyes, then the lips the typed request is about.
+                for (part, label) in [(PeopleParts.Part.face, "part"), (.eyes, "detail"), (.lips, "partAgain")] {
+                    selectPeoplePart(part)
+                    try? await Task.sleep(for: .milliseconds(100))
+                    var waited = 0
+                    while busy != nil && waited < 100 { try? await Task.sleep(for: .milliseconds(100)); waited += 1 }
+                    selectionLive.popoverOpen = true
+                    await rec.snap(self, label, values: ["people": 1], settle: 0.5)
+                }
+            } else {
+                for (level, label) in [(1, "part"), (2, "detail"), (1, "partAgain")] {
+                    setSelectionLevel(level)
+                    selectionLive.popoverOpen = true
+                    await rec.snap(self, label, settle: 0.5)
+                }
             }
             selectionLive.popoverOpen = false
             inspectorTab = .assist
+            await rec.snap(self, "toPanel", settle: 0.3)
+            await demoType(rec, typed, label: "type")
             assist.prompt = typed
             assist.phase = .thinking
             await rec.snap(self, "typed")
@@ -274,6 +349,14 @@ extension DevelopModel {
         var waited = 0
         while assist.phase == .thinking && waited < 150 { try? await Task.sleep(for: .milliseconds(100)); waited += 1 }
         await rec.snap(self, "style", settle: 0.5)
+        // Before and after side by side: the divider sweeps across the learnt look.
+        compare = .split
+        for k in 0..<24 {
+            let x = 0.5 + 0.32 * sin(Double(k) / 23 * 2 * .pi)
+            compareLive.splitX = x
+            await rec.snap(self, "split", values: ["splitX": x], settle: 0.05)
+        }
+        compare = .off
         inspectorTab = .adjust
         await rec.snap(self, "ghosts", settle: 0.3)
         applyAssist(reduceMotion: true)

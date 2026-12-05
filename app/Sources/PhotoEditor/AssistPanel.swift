@@ -378,6 +378,7 @@ struct AssistComposer: View {
         .demoAnchor("composer")
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? FX.C.accent.opacity(0.7) : FX.C.borderStrong))
         .onChange(of: model.assist.phase) { _, phase in if phase != .thinking { text = "" } }
+        .onChange(of: model.assist.demoTyping) { _, t in if let t { text = t } }
     }
 
     private var placeholder: String {
