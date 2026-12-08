@@ -312,47 +312,115 @@ fn judge(cmd: JudgeCmd) -> Result<()> {
     match cmd {
         JudgeCmd::Items { dir, raw, seed } => {
             let out = dir.join("judges");
-            let counts = judges::build_items(&dir.join("cases"), &raw, &dir.join("runs"), &out, "claude-sonnet-5-5", seed)?;
+            let counts = judges::build_items(
+                &dir.join("cases"),
+                &raw,
+                &dir.join("runs"),
+                &out,
+                "claude-sonnet-5-5",
+                seed,
+            )?;
             for (j, real, fake) in counts {
-                println!("{j:>6}: {real} real, {fake} deliberate fails  ({})", out.join(&j).join("items.jsonl").display());
+                println!(
+                    "{j:>6}: {real} real, {fake} deliberate fails  ({})",
+                    out.join(&j).join("items.jsonl").display()
+                );
             }
             println!("label them: python3 evals/review/label.py");
             Ok(())
         }
-        JudgeCmd::Batch { judge, real, deliberate, dir, raw, seed } => {
+        JudgeCmd::Batch {
+            judge,
+            real,
+            deliberate,
+            dir,
+            raw,
+            seed,
+        } => {
             let out = dir.join("judges");
-            let (r, f) = judges::build_batch(&dir.join("cases"), &raw, &dir.join("runs"), &out, "claude-sonnet-5-5", seed, &judge, real, deliberate)?;
+            let (r, f) = judges::build_batch(
+                &dir.join("cases"),
+                &raw,
+                &dir.join("runs"),
+                &out,
+                "claude-sonnet-5-5",
+                seed,
+                &judge,
+                real,
+                deliberate,
+            )?;
             println!("{judge}: added {r} real, {f} deliberate fails; label them: python3 evals/review/label.py");
             Ok(())
         }
-        JudgeCmd::Split { judge, dir, seed, force } => {
+        JudgeCmd::Split {
+            judge,
+            dir,
+            seed,
+            force,
+        } => {
             let jd = dir.join("judges");
             let path = jd.join(&judge).join("splits.json");
-            anyhow::ensure!(!path.exists() || force, "{} exists; splits are fixed once made (--force before any run)", path.display());
+            anyhow::ensure!(
+                !path.exists() || force,
+                "{} exists; splits are fixed once made (--force before any run)",
+                path.display()
+            );
             let items = judges::load_items(&jd, &judge)?;
             let labels = judges::load_labels(&jd, &judge)?;
             let s = judges::split(&items, &labels, seed);
             std::fs::write(&path, serde_json::to_vec_pretty(&s)?)?;
             for name in ["train", "dev", "test"] {
-                let ids: Vec<&String> = s.iter().filter(|(_, v)| *v == name).map(|(k, _)| k).collect();
-                let pass = ids.iter().filter(|id| labels[id.as_str()].label == "pass").count();
-                println!("{name:>5}: {} items ({pass} pass, {} fail)", ids.len(), ids.len() - pass);
+                let ids: Vec<&String> = s
+                    .iter()
+                    .filter(|(_, v)| *v == name)
+                    .map(|(k, _)| k)
+                    .collect();
+                let pass = ids
+                    .iter()
+                    .filter(|id| labels[id.as_str()].label == "pass")
+                    .count();
+                println!(
+                    "{name:>5}: {} items ({pass} pass, {} fail)",
+                    ids.len(),
+                    ids.len() - pass
+                );
             }
             Ok(())
         }
-        JudgeCmd::Run { judge, split, live, model, max_spend, dir } => {
+        JudgeCmd::Run {
+            judge,
+            split,
+            live,
+            model,
+            max_spend,
+            dir,
+        } => {
             anyhow::ensure!(split == "dev" || split == "test", "split: dev or test");
             let jd = dir.join("judges");
             let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
-            anyhow::ensure!(!live || !key.trim().is_empty(), "--live needs ANTHROPIC_API_KEY");
-            let cfg = judges::RunCfg { dir: &jd, judge: &judge, split: &split, model: &model, key: &key, live, max_spend };
+            anyhow::ensure!(
+                !live || !key.trim().is_empty(),
+                "--live needs ANTHROPIC_API_KEY"
+            );
+            let cfg = judges::RunCfg {
+                dir: &jd,
+                judge: &judge,
+                split: &split,
+                model: &model,
+                key: &key,
+                live,
+                max_spend,
+            };
             let (verdicts, spent) = judges::run(&cfg)?;
             let items = judges::load_items(&jd, &judge)?;
             let labels = judges::load_labels(&jd, &judge)?;
             let md = judges::report(&judge, &split, &model, &verdicts, &items, &labels);
             let out = jd.join(&judge).join(format!("{split}-report.md"));
             std::fs::write(&out, &md)?;
-            std::fs::write(jd.join(&judge).join(format!("{split}-verdicts.json")), serde_json::to_vec_pretty(&verdicts)?)?;
+            std::fs::write(
+                jd.join(&judge).join(format!("{split}-verdicts.json")),
+                serde_json::to_vec_pretty(&verdicts)?,
+            )?;
             print!("{}", md.split("## Disagreements").next().unwrap_or(""));
             println!("spent ${spent:.3}; full report: {}", out.display());
             Ok(())
@@ -397,8 +465,15 @@ fn eval(cmd: EvalCmd) -> Result<()> {
             let mut report = pe_evals::report(&results, spent, &model);
             if judges {
                 let (md, judged) = pe_evals::judges::judge_results(
-                    &dir.join("judges"), &cfg.cases_dir, &cfg.raw_dir, &results, &model, "claude-sonnet-5-5",
-                    &cfg.key, live, max_spend,
+                    &dir.join("judges"),
+                    &cfg.cases_dir,
+                    &cfg.raw_dir,
+                    &results,
+                    &model,
+                    "claude-sonnet-5-5",
+                    &cfg.key,
+                    live,
+                    max_spend,
                 )?;
                 report = format!("{report}\n{md}\nJudges spent ${judged:.3}.\n");
             }
