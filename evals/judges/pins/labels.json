@@ -248,5 +248,55 @@
   "label": "fail",
   "reason": "",
   "at": "2026-12-05T14:32:58+00:00"
+ },
+ "p-051": {
+  "label": "fail",
+  "reason": "this is a soap dispenser not the wall",
+  "at": "2026-12-05T17:06:43+00:00"
+ },
+ "p-052": {
+  "label": "fail",
+  "reason": "Partial - this does select the wall, but also includes the cable - there would be better places to positiion this.",
+  "at": "2026-12-05T17:07:21+00:00"
+ },
+ "p-053": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T17:07:26+00:00"
+ },
+ "p-054": {
+  "label": "fail",
+  "reason": "",
+  "at": "2026-12-05T17:07:28+00:00"
+ },
+ "p-055": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T17:07:30+00:00"
+ },
+ "p-056": {
+  "label": "fail",
+  "reason": "that is the bottom",
+  "at": "2026-12-05T17:07:38+00:00"
+ },
+ "p-057": {
+  "label": "fail",
+  "reason": "Too much sky rather than cliff",
+  "at": "2026-12-05T17:08:01+00:00"
+ },
+ "p-058": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T17:08:03+00:00"
+ },
+ "p-059": {
+  "label": "pass",
+  "reason": "",
+  "at": "2026-12-05T17:08:06+00:00"
+ },
+ "p-060": {
+  "label": "pass",
+  "reason": "Marginal pass - acceptable but could be placed further left",
+  "at": "2026-12-05T17:08:35+00:00"
  }
 }

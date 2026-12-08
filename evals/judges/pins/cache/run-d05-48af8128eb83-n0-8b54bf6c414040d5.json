@@ -1,0 +1,47 @@
+{
+  "container": null,
+  "content": [
+    {
+      "text": "{\"critique\":\"The note is about the big cumulus cloud, the bright white cloud in the upper left of the sky, left of centre. The ring is at about (192, 102), on the lower right part of that bright cloud mass, where the white cloud meets the darker cloud base. It sits on the named cloud.\",\"result\":\"Pass\"}",
+      "type": "text"
+    }
+  ],
+  "diagnostics": null,
+  "id": "msg_011ChiwAcgrCn4Cvd3zQM65M",
+  "model": "claude-sonnet-5-5",
+  "role": "assistant",
+  "stop_details": null,
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3144,
+    "inference_geo": "global",
+    "input_tokens": 588,
+    "iterations": [
+      {
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 0,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3144,
+        "input_tokens": 588,
+        "model": null,
+        "output_tokens": 107,
+        "type": "message"
+      }
+    ],
+    "output_tokens": 107,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "speed": "standard"
+  }
+}

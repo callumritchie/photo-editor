@@ -1,0 +1,82 @@
+[
+  {
+    "id": "p-051",
+    "critique": "The note is about the wall, the cream-coloured surface behind the fixtures. The ring is at the left of centre, centred on the wall-mounted soap dispenser, which sits in front of the wall. Wall shows around it, but the ring is on a different object, not the wall itself.",
+    "pass": false,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.010078
+  },
+  {
+    "id": "p-052",
+    "critique": "The note is about the wall, the large cream wall behind the hairdryer and soap dispenser. The ring is at the upper centre, between the dispenser and the dryer, and it is centred on the black coiled cord where it leaves the dryer. The cord is a fixture in front of the wall, so even though wall shows around it, the ring is on the cord and not on the wall.",
+    "pass": false,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0031208000000000004
+  },
+  {
+    "id": "p-053",
+    "critique": "The note is about the red and white stripe on the jacket sleeve, which is a small accent on the upper arm at left of centre. The ring is centred on that stripe, covering the white band and the red band. On the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027568000000000002
+  },
+  {
+    "id": "p-054",
+    "critique": "The note is about the river, the grey water filling the lower half of the photo. The ring is in the upper part of the image, on a white cloud in the sky above the mountain. It is not on the river or touching it.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0025848000000000004
+  },
+  {
+    "id": "p-055",
+    "critique": "The note is about the sky behind the bare trees, a large area showing through the branches across the top of the photo. The ring is at the upper left, in the pale sky patch among the thin branches of the bare trees. A fine twig or two may cross it, but the sky is what it is centred on. On the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0028988
+  },
+  {
+    "id": "p-056",
+    "critique": "The note is about the heavy clouds at the top of the photo, which fill the sky across the upper portion. The ring is at the lower right, on the dune grass in the foreground. That is nowhere near the clouds, so it is not on the thing the note names.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0027508000000000003
+  },
+  {
+    "id": "p-057",
+    "critique": "The note is about the cliff face, the large rocky mountain slope running diagonally across the upper left. The ring is at about (231, 102), which is in the blue sky just above the cliff's ridge line. The ring's lower edge appears close to the ridge, but the ring is centred in open sky and does not sit on the rock. Not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0030588
+  },
+  {
+    "id": "p-058",
+    "critique": "The note is about the yellow plush toy, which sits in the left-centre of the photo between the green plush and the yerba mate package. The ring is at about (231, 282), on the plush's yellow face, just below the dark eye patch. That is on the fabric of the yellow plush, so it is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0029228
+  },
+  {
+    "id": "p-059",
+    "critique": "The note is about the foreground horse, the terracotta figure with a mane at the bottom left, which is in shade. The ring sits on that figure's body just behind its neck and mane, so it is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0026068000000000003
+  },
+  {
+    "id": "p-060",
+    "critique": "The note is about the big bright cumulus cloud on the left side of the sky. That cloud spans roughly x 120-250, y 35-110, with its brightest part at the upper left. The ring is centred around (231, 102), on the right-hand lower edge of that cumulus, where the bright white cloud meets the darker cloud. The ring sits on the cumulus's bright lower right portion, so it is on or touching the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0033328000000000003
+  }
+]
