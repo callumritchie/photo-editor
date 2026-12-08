@@ -141,11 +141,20 @@ Their first run over all 46 cached answers ($0.23):
 
 ### F10. A pin on the object in front of the surface it names
 3 of the 5 pins judged off-target sit on something in front of the large surface the note is about: the hairdryer cable instead of the worktop (d01, d19), the soap dispenser instead of the wall (s08). The other two are on the wrong part of the right object (inside the sign rather than on its red edge, d07; on a colour patch rather than the grey row, d11).
-Fix to try: ask for the point on a plain stretch of the named thing, away from objects in front of it.
+Tried (2026-12-05): a prompt rule to put the point on a clear part of the named thing, never on an object in front of it. **No change**: pins 90% raw / 96% corrected after, against 90% / 97% before, and my spot-check of the new answers still failed 3 of 8 real pins (the soap dispenser for "the wall", sky for "the cliff face"). The model can't place a point that precisely from a preview. **Open.** The next fix is in code: snap the pin onto the named thing with the on-device object finder.
 
 ### F11. The coach calls normal exposure "dark"
 4 of the 6 coach observations judged false read an average brightness of 68–91 as "dark", "dim" or "heavy" on photos that look normally exposed (the mural c06, the dunes c03, the bathroom c02). The other two call a vivid sky flat (c03) and give a painting an orange cast it doesn't have (c06).
-Fix to try: don't describe a photo as dark from mean luma alone. Mean luma in the 60s–90s is normal for colourful or low-key scenes.
+**Fixed** (2026-12-05), in two tries:
+- First rule, "dark/dim only when it looks underexposed": dark claims went from 4 to 1, but "flat" took their place (3 new).
+- Second rule: tone words only when a viewer would say so at a glance; a cast only on what should be neutral; fewer observations for a photo that already looks good.
+
+Coach 67% raw / 73% corrected before, 91% / 100% after (95% CI 91–100%), with 11 observations instead of 16–18. Code checks stayed 46/46.
+
+Caveat: measured on the same 6 coach cases that surfaced it. My spot-check passed all 6 new observations and the judge agreed on every one, but none were fails, so the judge's catch rate on new answers is untested.
+
+### Do the judges still hold after the prompt change?
+Spot-check on 16 new answers (10 pins, 6 coach), labelled blind: the judges agreed with every label (pins 5/5 Pass and 5/5 Fail, coach 6/6 Pass).
 
 ### A judge that couldn't be trusted
 "Does the result match the request" was retired after three tests (last: TPR 89%, TNR 22% on 20 fresh whole-photo items). My own idea of "too subtle" moved between labelling sessions, and some of my fails were about one turn of a conversation, which the judge can't see. Both stay with code: the visibility measure and the follow-up checks.

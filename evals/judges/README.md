@@ -60,4 +60,6 @@ So "visible enough" stays with the code-based visibility measure, which is fitte
 
 **When to re-validate.** Re-run test on a fresh batch after any change to a judge's prompt or examples, the judge model, or the Assist prompts that produce what it judges.
 
+**Spot-check after the F10/F11 prompt change (2026-12-05).** 16 items from the new answers (`pe eval judge batch --run <run>`, split `spot`): pins agreed 10/10 (5 Pass, 5 Fail), coach 6/6 (all Pass, so its TNR on new answers is untested).
+
 **Using them.** `pe eval run --judges` runs the validated judges over the run's pins and coach observations. It reports the raw pass rate and the rate corrected for the judge's measured errors, θ = (p + TNR − 1) / (TPR + TNR − 1), with a 95% bootstrap interval over the judge's test labels. It is off by default, and verdicts are cached in `<judge>/cache`, so a replay is free.
