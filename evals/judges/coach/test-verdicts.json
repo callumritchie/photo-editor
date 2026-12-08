@@ -1,0 +1,130 @@
+[
+  {
+    "id": "c-051",
+    "critique": "Claims the photo is very dark and that detail is buried. The image shows a studded metal sphere on deep maroon fabric, lit by a low-key light. Most of the frame, including the fabric and background, is dark and shadowy, so the overall impression is dark. The sphere itself is lit and its studs and rings are clearly visible, so detail is not buried there. The dark fabric folds do lose some texture. The photo reads as low-key and dark, and a viewer would agree with 'very dark'. 'Detail is buried' overstates it somewhat, but the main tone claim holds.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.012551
+  },
+  {
+    "id": "c-053",
+    "critique": "Claims shadows clip so the dark background and black chart areas lose detail. The photo shows a hand holding an open X-Rite color checker against a very dark, nearly black background. The chart's case and its darkest patches are near black with little separation, so detail in those areas is lost. The claim holds for this photo.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0031748
+  },
+  {
+    "id": "c-054",
+    "critique": "Claims the grey-green pines and park look dull, lacking punch. The photo shows a blue-grey pine on the right and a park with bare trees and a olive-tinted lawn beyond. The scene is overcast and low in saturation, with a hazy, washed-out look and muted greens. Pines and park are both present and the dull description fits. The dehaze and vibrance suggestion is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0033608
+  },
+  {
+    "id": "c-056",
+    "critique": "Claims a strong orange cast that turns the white walls and worktop amber. The photo shows a bathroom with a wall-mounted hairdryer, white-ish walls and a beige/pink marble counter. The walls look a warm cream or light peach and the counter is a soft tan, which is a mild warm tungsten tint. The walls are not amber or strongly orange, and the metal and white fixtures stay fairly neutral. 'Strong orange cast' overstates what is visible, since a viewer would call it mildly warm rather than strongly orange.",
+    "pass": false,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0038668
+  },
+  {
+    "id": "c-059",
+    "critique": "The observation claims there is a chrome dryer in the photo whose contrast is flat. The photo shows a hand holding an open X-Rite ColorChecker case against a dark, blurry background. There is no dryer and nothing chrome in it. The observation names an object that is not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0031148
+  },
+  {
+    "id": "c-060",
+    "critique": "Claims shadows clip on a small share of pixels, crushing detail in the dark background. The photo shows a hand holding an open X-Rite ColorChecker, with a very dark, near-black blurred background around it. The darkest chart patches are also near black. Detail is lost in the background and the darkest areas, so the claim holds. The exact percentage is checked elsewhere.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0034028
+  },
+  {
+    "id": "c-061",
+    "critique": "Claims muted greens and a grey, washed-out sky, implying low depth and clarity. The photo shows a pine tree and a lawn with dull, desaturated olive and blue-grey greens, and the sky visible at the top is pale grey-blue and overcast. The whole scene looks flat and hazy with low contrast. All of these claims hold for this photo.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0032468
+  },
+  {
+    "id": "c-062",
+    "critique": "Claims the greens and the blue-grey sky are muted and lack depth. The photo shows a pine with dull blue-green needles, an olive-grey lawn, and a pale blue-grey overcast sky at the top. The colours are desaturated and the scene looks hazy and flat, so a viewer would agree with the description. Both the greens and the sky are present and the claim holds. The suggestion is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0034108000000000003
+  },
+  {
+    "id": "c-064",
+    "critique": "Claims the photo is very dark and needs lifting. The photo shows an overcast outdoor scene with a bright, pale sky, a lit lawn, a light path and a light stone wall. Exposure looks normal, if a bit dull and low in contrast. Only the pine foliage and a few shadowed areas are dark. A viewer would not call this very dark, so the claim does not hold.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0033328000000000003
+  },
+  {
+    "id": "c-065",
+    "critique": "Claims the photo is a mural that is dark overall. The photo shows a wall-mounted hair dryer with a coiled cord, a soap dispenser, a mirror and a marble countertop with a sink in a bathroom. There is no mural in it, so the subject described is not in this photo. The tone claim is also doubtful, since the cream wall and countertop look moderately lit rather than dark.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0033608
+  },
+  {
+    "id": "c-066",
+    "critique": "Claims a slight orange/warm lean across the photo that warms the blues and greens. The photo shows a bathroom with a wall-mounted hair dryer, cream walls, and a beige marble counter. The whites and creams look noticeably warm and yellow-orange from the tungsten-style lighting, so a slight warm cast is visibly present. The mention of blues and greens is loose, since there are few of either, but the main claim of a mild warm lean holds. The suggestion to cool it is not judged.",
+    "pass": true,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0037028
+  },
+  {
+    "id": "c-069",
+    "critique": "Claims the scene looks flat and hazy with almost no clipping at either end. The photo is an overcast view of bare trees, a pine, a lawn and a roof. Colours are muted and desaturated, with a grey-blue sky and low contrast, and no deep blacks or bright highlights. That gives it a flat, slightly hazy look, and the lack of clipping matches. A viewer would agree with the description without being talked into it.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0034768000000000004
+  },
+  {
+    "id": "c-070",
+    "critique": "Claims the fine bare branches are soft. The photo has bare deciduous trees on the left with thin branches, so the subject is present. Those fine twigs look slightly soft and low in contrast against the hazy sky and background, with no crisp edge definition. The claim holds.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0029488
+  },
+  {
+    "id": "c-073",
+    "critique": "Claims that fine branches and needles look soft. The photo is a colourful painted mural of riders and horses that fills the frame. There are no branches or needles anywhere in it, so the observation describes things that are not in this photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0027808000000000004
+  },
+  {
+    "id": "c-074",
+    "critique": "Claims a strong warm cast that turns the white walls and worktop orange-beige. The photo shows a bathroom with a wall-mounted hairdryer, cream walls, and a beige marble-like worktop with a basin. The walls read as warm cream/peach rather than neutral white, and the worktop is distinctly warm tan, consistent with tungsten-style lighting. The walls and worktop are present and the warm lean is visible. 'Strong' and 'orange' are somewhat of an overstatement, since the tint is moderate, but a viewer would agree the scene has a clear warm cast on the white surfaces.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0040948
+  },
+  {
+    "id": "c-075",
+    "critique": "Claims the scene looks flat and hazy with little tonal separation. The photo shows a wall-mounted hair dryer in a bathroom with a black coiled cord, chrome and dark plastic parts, a cream wall, a tan counter and a mirror. There is clear tonal separation: the black cord and dryer body stand out against the light wall, the chrome has bright highlights, and the sink basin is bright white. Contrast is solid and there is no veiling haze. The warm lighting is moody, but the image is not flat or hazy. A viewer would not agree with the description.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0039348000000000005
+  }
+]

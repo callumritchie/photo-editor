@@ -1,0 +1,178 @@
+[
+  {
+    "id": "p-002",
+    "critique": "The note is about the selected figures, the terracotta animal sculptures sitting on the ledge. There are several of them: one at upper centre-left, two at the right and lower centre, and one at the bottom left. The ring is on the upper figure's body and foreleg, near its shoulder. That is one of the figures the note names, so the ring is on the thing named.",
+    "pass": true,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.010298
+  },
+  {
+    "id": "p-004",
+    "critique": "The note is about the foliage, which is the large mass of trees and leaves framing the canopy on both sides and the water plants below. The ring is in the upper left, on the leafy willow branches. That is foliage, a large area, so the ring is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027548000000000004
+  },
+  {
+    "id": "p-008",
+    "critique": "The note is about the sandy path, which winds through the dune grass in the lower centre of the photo. The ring is at the upper centre-left, in the sky on a dark cloud, far from the path. Not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0026268000000000003
+  },
+  {
+    "id": "p-009",
+    "critique": "The note is about the toys, the plush figures (a green crocheted one and a yellow blocky cat) on the left side of the photo. The ring is at the right of centre, on the Rosamonte yerba mate package, on the edge of the red logo and the letter O. That is a different object, well away from the toys and not touching them.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0029648
+  },
+  {
+    "id": "p-010",
+    "critique": "The note is about the blue sleeve and warm skin tones. In the painting, the left figure has a blue sleeve extending right from the shoulder to a red-orange fist, and his face has warm skin tones. The ring is at the upper left of the sleeve, where the sleeve meets the neck and jaw area, touching the blue shoulder and the orange skin of the face. It sits on both the sleeve and the skin tones named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0033088
+  },
+  {
+    "id": "p-011",
+    "critique": "The note is about the snowy peak and ridges. The snowy peak is the small pointed summit in the centre-right of the photo, just below the large cloud and above the tree line. The ring is centred on that peak, enclosing its snowy tip. On the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027728
+  },
+  {
+    "id": "p-012",
+    "critique": "The note is about the pale sky visible between the branches, which sits at the top of the photo, mainly the upper left and centre above the bare trees. The ring is at the bottom right, on the dark lower part of the pine tree near its trunk, close to the roof. That is dark foliage, not sky. Not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0029608
+  },
+  {
+    "id": "p-015",
+    "critique": "The note is about the upper right sky, which is the large area of sky and clouds across the top right of the photo. The ring sits at the top right, around x=615, y=30, on the sky and dark clouds there. That is the part of the sky the note names.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027048000000000003
+  },
+  {
+    "id": "p-016",
+    "critique": "The note is about the jacket, the large dark black jacket that fills the centre and right of the photo. The ring sits at roughly the middle of the frame, on the black fabric of the jacket's chest/front panel. It is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0028208
+  },
+  {
+    "id": "p-018",
+    "critique": "The note is about the water, which here is the river running through the lower centre of the photo. The ring sits in the middle of the river, left of centre, on the water surface and clear of the banks. It is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0025808000000000003
+  },
+  {
+    "id": "p-019",
+    "critique": "The note is about the cliff face, the large rocky mountain slope running across the upper left of the photo. The ring sits at roughly (231, 153), on the grey rock face of the cliff, just above the tree line. It is on the thing named, and the cliff is large, so anywhere on it counts.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0028888000000000004
+  },
+  {
+    "id": "p-026",
+    "critique": "The note is about the worktop, the beige marble countertop along the bottom of the photo. The ring sits at the lower centre-right, on the marble surface just above the sink basin. It is on the worktop, not on the hairdryer or its cable.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0027188000000000004
+  },
+  {
+    "id": "p-028",
+    "critique": "The note is about the dark leaves on the left side of the photo. That foliage fills the left third of the frame, to the left of the log and colour checker card. The ring is on the right side of the photo, centred on a white flower among the leaves right of the card. That is the wrong side, and the ring is on a flower rather than on the left-hand leaves. Not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0030968000000000002
+  },
+  {
+    "id": "p-029",
+    "critique": "The note is about the snowy peak. In the photo, a small snow-capped peak sits in the distance at the centre right, just below the large cloud and above the tree line. The ring is centred there, on the small bluish-white summit peeking out beneath the cloud. It is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0028428000000000004
+  },
+  {
+    "id": "p-030",
+    "critique": "The note is about the shaded foliage in the lower right of the photo. The ring is at the upper left, around (115, 128), on a leaf next to a white flower bud. That is foliage, but it is in the upper left, not the lower right. The ring is on the wrong part of the photo.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0028388000000000003
+  },
+  {
+    "id": "p-034",
+    "critique": "The note is about the fabric, the dark maroon cloth that surrounds the ball and fills much of the frame. The ring is at the right side, on the dark folds of the fabric, well away from the ball. The fabric is a large area and the ring sits on it.",
+    "pass": true,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0027528
+  },
+  {
+    "id": "p-036",
+    "critique": "The note is about the sky at the top left, which is pale and flat. The sky shows as a pale blue-grey patch at the top left, seen through the bare branches. The ring sits at the top left, around x=155, y=25, on that sky patch, with only thin branches crossing it. Because the sky is a large area, the ring counts as being on it.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0030388000000000004
+  },
+  {
+    "id": "p-037",
+    "critique": "The note is about the walls, the large pale wall surface behind the hair dryer and soap dispenser. The ring is at the centre-left, between the dispenser and the dryer mount, and it is centred on the black coiled cord that hangs in front of the wall. The wall shows around the ring, but the ring is centred on the cord, a different object in front of the wall. Not on the thing named.",
+    "pass": false,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0031628000000000003
+  },
+  {
+    "id": "p-040",
+    "critique": "The note is about the corners darkening (a vignette) to push focus onto the ball. The thing the note names is the corners, and the ring is at the lower left, in the bottom-left corner of the photo, on the dark fabric. The ball is in the centre and the ring is nowhere near it, but the ball is the goal of the edit, not the target of the pin. The ring is on the corner the note talks about.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0032028
+  },
+  {
+    "id": "p-041",
+    "critique": "The note is about the yellow plush face, the yellow pixel-style toy in the centre-left of the photo, between the green toy and the yerba mate package. The ring sits on that toy's face, on the eye area with its green and white pixel squares, surrounded by yellow plush. That is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0029088
+  },
+  {
+    "id": "p-046",
+    "critique": "The note is about the grass, which is the green-yellow lawn in the middle-left of the photo behind the bare trees. The ring sits at about (231, 384), at the lower edge of the lawn, right beside a tree trunk. The ground there looks dark, like bare soil or a shadowed path rather than grass. The grass is visible just above and to the left of the ring, and the dark patch seems to start right where the ring is. The ring is most likely on the dark bare ground, not on the grass, but it is very close to the grass edge. It is ambiguous, but the ring appears to be centred on the dark soil patch rather than on lawn.",
+    "pass": false,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0039588
+  },
+  {
+    "id": "p-049",
+    "critique": "The note is about the terracotta figures, the reddish-brown animal sculptures sitting on the ledge in the centre and lower part of the photo. The ring is at the upper left of the group, on the body and front leg of the upper-left figure. That is one of the terracotta figures, so the ring is on the thing named.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0029368000000000003
+  }
+]

@@ -7,6 +7,7 @@
 
 pub mod cases;
 pub mod checks;
+pub mod judges;
 
 use cases::{CollectionCase, PhotoCase, Suite};
 use checks::Outcome;
@@ -802,72 +803,8 @@ pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
         };
         let path = cfg.raw_dir.join(&case.photo);
         let frame = pe_raw::decode_file(&path)?;
-        let as_shot = pe_pipeline::wb::temperature_of(&frame.xyz_to_cam, frame.wb);
-        let req = Request {
-            prompt: String::new(),
-            settings: Settings::default(),
-            as_shot_temperature: as_shot.map(|a| a.0),
-            as_shot_tint: as_shot.map(|a| a.1),
-            model: cfg.model.clone(),
-            history: vec![],
-            selection: None,
-            preview_aspect: None,
-        };
-        // The last answer's changes (describe/selection keep a list of turns; the coach one proposal).
-        let last = if trace.is_array() {
-            trace.as_array().and_then(|a| a.last()).cloned()
-        } else {
-            Some(trace["proposal"].clone())
-        };
-        let changes: Vec<pe_assist::Change> = last
-            .as_ref()
-            .and_then(|p| p["changes"].as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|c| {
-                        Some(pe_assist::Change {
-                            key: c["key"].as_str()?.into(),
-                            label: c["label"].as_str().unwrap_or("").into(),
-                            section: c["section"].as_str().unwrap_or("").into(),
-                            from: c["from"].as_f64()? as f32,
-                            to: c["to"].as_f64()? as f32,
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let before = pe_assist::preview_jpeg(&frame, &req.settings)
-            .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
-        let mut settings = pe_assist::apply(&req, &changes);
-        // A selection's masks, as the app makes them for a plain box: a soft ellipse filling it (the
-        // object outline isn't available here), plus its inverse for the "around it" changes.
-        if let (Some(s), Some(p)) = (&case.selection, last.as_ref()) {
-            let b = s.bounds;
-            let shape = json!({"type": "radial", "cx": (b[0] + b[2]) / 2.0, "cy": (b[1] + b[3]) / 2.0,
-                               "rx": (b[2] - b[0]) / 2.0, "ry": (b[3] - b[1]) / 2.0, "angle": 0.0, "feather": 0.5});
-            let mut masks = vec![];
-            for (field, invert) in [("local", false), ("inverse", true)] {
-                let adjust: serde_json::Map<String, Value> = p[field]
-                    .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|c| Some((c["key"].as_str()?.to_string(), c["to"].clone())))
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if !adjust.is_empty() {
-                    masks.push(json!({"id": format!("eval-{field}"), "name": field, "enabled": true, "amount": 100.0,
-                                      "components": [{"mode": "add", "invert": invert, "shape": shape}], "adjust": adjust}));
-                }
-            }
-            if !masks.is_empty() {
-                let mut v = serde_json::to_value(&settings)?;
-                v["masks"] = Value::Array(masks);
-                settings = serde_json::from_value(v)?;
-            }
-        }
-        let mut after = pe_assist::preview_jpeg(&frame, &settings)
-            .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
+        let last = last_answer(trace);
+        let (before, mut after) = render_pair(&frame, case, trace, &cfg.model, false)?;
         let whole = mean_difference(&before, &after, None)?;
         let inside = case
             .selection
@@ -906,6 +843,96 @@ pub fn previews(cfg: &Config, out: &Path) -> anyhow::Result<usize> {
 /// Fitted to the review labels (FAILURES.md F9). The second review showed the pixel measure doesn't track
 /// what you see for coach and selection edits (the coach on c03 at 3.9 looked fine, c04 at 6.7 too subtle;
 /// a selection at 7 still looked too subtle), so those are reported, not judged.
+/// The answer a trace ends on: the last turn of a describe/selection trace, the coach's proposal.
+pub(crate) fn last_answer(trace: &Value) -> Option<Value> {
+    if trace.is_array() {
+        trace.as_array().and_then(|a| a.last()).cloned()
+    } else {
+        Some(trace["proposal"].clone())
+    }
+}
+
+/// Before and after previews of a saved answer on its photo (no outlines drawn).
+pub(crate) fn render_pair(
+    frame: &pe_raw::RawFrame,
+    case: &PhotoCase,
+    trace: &Value,
+    model: &str,
+    all_turns: bool,
+) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
+    let as_shot = pe_pipeline::wb::temperature_of(&frame.xyz_to_cam, frame.wb);
+    let req = Request {
+        prompt: String::new(),
+        settings: Settings::default(),
+        as_shot_temperature: as_shot.map(|a| a.0),
+        as_shot_tint: as_shot.map(|a| a.1),
+        model: model.to_string(),
+        history: vec![],
+        selection: None,
+        preview_aspect: None,
+    };
+    // The last answer's changes (describe/selection keep a list of turns; the coach one proposal).
+    let last = last_answer(trace);
+    // The last answer's changes; with `all_turns`, every turn's changes in order (a later turn's
+    // value for a slider wins), so a follow-up is shown on top of the turns before it.
+    let turns: Vec<Value> = if all_turns && trace.is_array() {
+        trace.as_array().cloned().unwrap_or_default()
+    } else {
+        last.iter().cloned().collect()
+    };
+    let mut changes: Vec<pe_assist::Change> = vec![];
+    for turn in &turns {
+        for c in turn["changes"].as_array().into_iter().flatten() {
+            let (Some(key), Some(from), Some(to)) =
+                (c["key"].as_str(), c["from"].as_f64(), c["to"].as_f64())
+            else {
+                continue;
+            };
+            changes.retain(|x| x.key != key);
+            changes.push(pe_assist::Change {
+                key: key.into(),
+                label: c["label"].as_str().unwrap_or("").into(),
+                section: c["section"].as_str().unwrap_or("").into(),
+                from: from as f32,
+                to: to as f32,
+            });
+        }
+    }
+    let before = pe_assist::preview_jpeg(frame, &req.settings)
+        .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
+    let mut settings = pe_assist::apply(&req, &changes);
+    // A selection's masks, as the app makes them for a plain box: a soft ellipse filling it (the
+    // object outline isn't available here), plus its inverse for the "around it" changes.
+    if let (Some(s), Some(p)) = (&case.selection, last.as_ref()) {
+        let b = s.bounds;
+        let shape = json!({"type": "radial", "cx": (b[0] + b[2]) / 2.0, "cy": (b[1] + b[3]) / 2.0,
+                           "rx": (b[2] - b[0]) / 2.0, "ry": (b[3] - b[1]) / 2.0, "angle": 0.0, "feather": 0.5});
+        let mut masks = vec![];
+        for (field, invert) in [("local", false), ("inverse", true)] {
+            let adjust: serde_json::Map<String, Value> = p[field]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|c| Some((c["key"].as_str()?.to_string(), c["to"].clone())))
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !adjust.is_empty() {
+                masks.push(json!({"id": format!("eval-{field}"), "name": field, "enabled": true, "amount": 100.0,
+                                  "components": [{"mode": "add", "invert": invert, "shape": shape}], "adjust": adjust}));
+            }
+        }
+        if !masks.is_empty() {
+            let mut v = serde_json::to_value(&settings)?;
+            v["masks"] = Value::Array(masks);
+            settings = serde_json::from_value(v)?;
+        }
+    }
+    let after = pe_assist::preview_jpeg(frame, &settings)
+        .ok_or_else(|| anyhow::anyhow!("no preview for {}", case.id))?;
+    Ok((before, after))
+}
+
 pub fn min_visible(case: &PhotoCase, suite: Suite) -> Option<f64> {
     let t = case.tuple.as_str();
     if suite != Suite::Describe {

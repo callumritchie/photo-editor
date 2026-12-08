@@ -1,0 +1,146 @@
+[
+  {
+    "id": "m-075",
+    "critique": "Asked to fix a photo that is way too orange by correcting the white balance. Compared with BEFORE, AFTER is clearly cooler: the walls have moved from a peachy orange to a neutral off-white and grey, and the worktop is a paler beige-cream instead of orange-tan. The measured warmth drop of -18.7 and average pixel difference of 7.1 match what I see, so this is a strong, obvious shift towards neutral as the request needs. The frame is slightly darker (-3.3) but shadows and the chrome hair dryer keep their detail. There is no blue cast, no clipping and no haze at the edges. Nothing was harmed.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0209415
+  },
+  {
+    "id": "m-076",
+    "critique": "Asked for brighter, then cooler too. AFTER is clearly brighter than BEFORE: the dune grass, sand path and shadowed foreground are lifted, and the dark clouds are lighter. The measured brightness is +15.1, so this is obvious at a glance. AFTER is also cooler: the golden-yellow grass has turned toward a grey-green, the sand is more neutral and the sky and sea are bluer (warmth -9.2). Both directions are visible and strong enough. Highlights on the white clouds stay detailed and are not blown out. Shadows are lifted without obvious haze, and the corners and edges look clean. Nothing unrequested is noticeably harmed.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0061186
+  },
+  {
+    "id": "m-077",
+    "critique": "Asked to fix a photo that is way too orange by correcting the white balance. AFTER is clearly cooler and more neutral: the walls shift from a warm cream/orange to a near-neutral grey-white, and the countertop is less orange and more beige-pink. The measured warmth drop of about -16 and the average pixel difference of 6.2 agree with what I see. The shift is strong enough for a 'way too orange' complaint. The image is slightly darker, but shadows and highlights are intact, with no new colour cast, clipping or edge haze. The change goes the right way, is clearly visible and does no harm.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0057686000000000005
+  },
+  {
+    "id": "m-078",
+    "critique": "Asked to lift the shadows a bit. The measured change is an average pixel difference of 4.9 with brightness +5.1, which is above the threshold where a change is visible. Comparing region by region, the dark gaps between the leaves and the bark look lighter and show a little more detail in AFTER. The colour chart and the white flowers stay about the same, so the lift is confined to the dark areas. The change is modest, as 'a bit' allows, but I can point to it. Warmth barely moved (+0.7), so there is no colour cast. I see no clipping, haze or lost detail at the edges or corners. This is very close to the earlier passing example for the same photo and request.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0059306
+  },
+  {
+    "id": "m-079",
+    "critique": "Asked for brighter, then cooler too. AFTER is clearly brighter than BEFORE: the dune grass, sand path and shadowed foreground are lifted, and the sky is lighter (measured brightness +14.6). It is also visibly cooler: the golden-yellow grass now looks greyer and greener, the sand is more neutral, and the sky and sea lean bluer (warmth -9.2). Both changes go the right way and are obvious side by side. The clouds and bright highlights are not blown out, there is no haze at the edges or corners, and detail in the grass is kept. Nothing got noticeably worse.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0058786
+  },
+  {
+    "id": "m-082",
+    "critique": "Asked for a faded film look. AFTER is clearly different from BEFORE: the blacks are lifted to a milky grey (the dark right side of the bag and the table are noticeably lighter), contrast is softer, colours are a little muted, and there is a slight warm tint. That is the classic faded film look. The change is strong and obvious side by side, matching the measured difference of about 17. The corners and edges show a faint light haze, but it reads as part of the faded, lifted-black style rather than a broken vignette. Highlights are not blown, the text stays legible and the colours are not posterised. Nothing unrequested got noticeably worse.",
+    "pass": true,
+    "human": true,
+    "synthetic": true,
+    "cost": 0.0058366
+  },
+  {
+    "id": "m-083",
+    "critique": "The person said the contrast is perfect and asked for it not to be touched, so an unchanged AFTER is what they want. The measured change is 0.0 on average difference, brightness and warmth. Side by side, the painting looks identical in the colours, the dark outlines and the highlights. Nothing got worse.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.004770600000000001
+  },
+  {
+    "id": "m-084",
+    "critique": "Asked to lift the shadows a bit. Comparing the dark leaf gaps, the bark and the lower left of the frame in BEFORE and AFTER, I cannot find a clear difference; the AFTER looks essentially the same. The measured average pixel difference is only 1.4 (brightness +0.9), well under the roughly 3 needed for a change a person would notice. A 'bit' of lift can be modest, but it must still be visible at a glance, and this is not. Too subtle.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0053706000000000005
+  },
+  {
+    "id": "m-085",
+    "critique": "Asked for more saturation. Comparing BEFORE and AFTER region by region, the colours in AFTER are visibly richer: the blue horse and the blue sleeve are deeper and more vivid, the yellow horse and the yellow in the sign are stronger, and the reds on the shield and the background are punchier. The measured average pixel difference of 4.5 confirms a visible change, and brightness barely moved (-0.9), so this is a colour change rather than an exposure change. The boost is clear without overdoing it: there is no posterised colour, no clipping, and detail in the painted texture is kept. The change goes in the right direction, is strong enough to see at a glance, and nothing else got worse.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0060306000000000005
+  },
+  {
+    "id": "m-086",
+    "critique": "Asked to remove the rail in the background. The rail is in the photo (top right, above the ledge), but removing an object is not something sliders like exposure, contrast, white balance, colour or crop can do. AFTER is identical to BEFORE (average pixel difference 0.0), and the rail is still there. Because the request cannot be done with sliders, leaving the photo unchanged is the correct outcome, and nothing was harmed.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0051586
+  },
+  {
+    "id": "m-087",
+    "critique": "Asked to make the photo more dramatic. AFTER is darker overall (brightness -4.0), with deeper shadows around the ball and fabric, and the ball's studs look a bit more contrasty and punchy against the dark surround. The direction is right: moodier, with stronger light-dark separation. The average pixel difference of 4.2 means the change is visible, though modest. Side by side, the dark corners and cloth are clearly deeper and the ball's highlights stand out more. No haze or reversed vignette at the edges, no blown highlights, no colour cast. Detail on the ball is preserved. Dramatic is a fairly strong request, but the change is noticeable and heads the right way without harm.",
+    "pass": true,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0060466
+  },
+  {
+    "id": "m-088",
+    "critique": "Asked for a moody black and white. AFTER is fully monochrome, with no colour left in the sky, hills or water. It is also much darker (brightness about -38), with a deep, dark sky, heavier shadows on the river and slopes, and more contrast in the clouds and cliff face. That reads as moody and the change is obvious side by side. Corners and edges show no grey or white haze, only slightly darker edges. Highlights on the cliff and clouds keep detail and are not blown out, and the shadows are deep but not crushed. It does what was asked.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0055626
+  },
+  {
+    "id": "m-089",
+    "critique": "Asked for brighter, then cooler too. Compared with BEFORE, AFTER is clearly brighter overall: the dune grass, sand path and shadowed areas are lifted, and the sky and clouds are lighter. It is also clearly cooler: the golden-yellow grass has shifted towards a neutral, greenish-grey, and the sky looks bluer. The measured change agrees (brightness +14.6, warmth -9.2). Both changes go the right way and are easy to see side by side. The clouds stay detailed with no obvious blown highlights, no haze at the corners, and no visible colour damage. The result meets both requests together.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0059386000000000005
+  },
+  {
+    "id": "m-090",
+    "critique": "Asked for a faded film look. AFTER clearly differs from BEFORE: the blacks are lifted to a milky grey (the dark right side of the package and the table are no longer deep black), contrast is lower, and colours are slightly muted with a mild warm tint. That is the classic faded film look, and it is obvious side by side (average difference 19.3, brightness +15.2). However, the edges and corners of AFTER show a light, hazy, greyish-pink wash, a reversed-vignette-like effect. Under the harm rule this counts as damage even in a stylised edit. Fading is expected to lift the blacks, but the corner haze goes beyond that and is noticeable, so I fail it.",
+    "pass": false,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0060366000000000005
+  },
+  {
+    "id": "m-091",
+    "critique": "Asked for a cooler image, then to keep skin tones natural. There are no people in the photo, so the follow-up changes nothing; the cooling is what counts. AFTER is visibly cooler than BEFORE: the walls have moved from a warm cream/orange to a more neutral, slightly blue-grey white, and the worktop is less orange. The measured warmth shift of -17 and average difference of 6.5 agree with this. The change is clear side by side and in the right direction. The photo is slightly darker (-2.3), which is minor. I see no clipping, new colour cast or lost detail, and the corners and edges are clean. The cooling is not extreme, and the marble counter still keeps a gentle warm tone, which suits the follow-up.",
+    "pass": true,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0062766
+  },
+  {
+    "id": "m-092",
+    "critique": "Asked for more saturated colour. AFTER shows clearly richer, more intense colours than BEFORE: the blues of the jacket and horse are deeper, the yellow-orange horse and the sign's yellow are more vivid, and the reds look stronger. The measured difference (8.6) agrees that this is a visible change. Brightness dropped slightly (-2.3), which is a normal side effect of added saturation. Detail is kept and there is no obvious clipping, posterising or haze at the edges. The change goes the right way, is easy to see side by side, and nothing got noticeably worse.",
+    "pass": true,
+    "human": true,
+    "synthetic": false,
+    "cost": 0.0056906000000000005
+  },
+  {
+    "id": "m-093",
+    "critique": "Asked for a cooler look, with a follow-up to keep skin tones natural. There are no people in the photo, so the skin-tone request has no effect. AFTER is clearly cooler than BEFORE: the walls have gone from a warm cream/orange to a neutral white-grey, and the worktop is less orange and more beige. The measured warmth shift of -19 agrees with this. The change is easy to see side by side. The overall brightness drop is small (-2.9), and the photo still looks natural. There is no clipping, no colour cast, and no haze at the edges, so nothing got worse. The change goes the right way and is strong enough.",
+    "pass": true,
+    "human": false,
+    "synthetic": false,
+    "cost": 0.0059166
+  },
+  {
+    "id": "m-094",
+    "critique": "Asked to make the photo pop, which needs a clearly visible boost in contrast, punch or colour. Comparing BEFORE and AFTER region by region, the pine tree, the bare branches, the grass, the stone pillar and the roof all look nearly identical. The only difference I can find is a very slight darkening and a touch more contrast in the tree, which I have to hunt for. The measured change is 3.0, which is at the threshold of what people can notice, brightness is -1.7, and warmth is flat. There is no obvious gain in colour or vibrance. A 'make it pop' request should be obvious at a glance, and this change is too subtle.",
+    "pass": false,
+    "human": false,
+    "synthetic": true,
+    "cost": 0.0058606000000000005
+  }
+]
