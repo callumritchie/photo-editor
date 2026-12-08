@@ -450,12 +450,14 @@ private struct SelectionPopover: View {
                 ChipFlow(spacing: 4) {
                     ForEach([PeopleParts.Part.face, .eyes, .lips], id: \.rawValue) { part in
                         PromptChip(part.rawValue) { model.selectPeoplePart(part) }
+                            .demoAnchor("sel.\(part.rawValue)")
                     }
                 }
             }
             ChipFlow {
                 ForEach(["Make this the focus", "Centre the crop on this", "Brighten this"], id: \.self) { c in
                     PromptChip(c) { ask(c) }
+                        .demoAnchor("sel.\(c)")
                 }
             }
             HStack(spacing: 6) {

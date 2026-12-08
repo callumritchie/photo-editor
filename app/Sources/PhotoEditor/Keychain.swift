@@ -21,6 +21,9 @@ enum ClaudeKey {
     static var fromEnvironment: Bool { saved == nil && current != nil }
 
     static var saved: String? {
+        // PE_NO_KEYCHAIN=1 (demo capture): never read the Keychain, so a fresh build can't raise an access
+        // dialog and no saved key can reach a recording.
+        if ProcessInfo.processInfo.environment["PE_NO_KEYCHAIN"] != nil { return nil }
         var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne

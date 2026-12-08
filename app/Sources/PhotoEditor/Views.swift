@@ -412,6 +412,7 @@ struct ThumbCell: View {
             }
             .frame(height: 18)
             .padding(.horizontal, 2)
+            .demoAnchor("cellfoot.\(item.name)")
         }
         .padding(EdgeInsets(top: 8, leading: 8, bottom: 4, trailing: 8))
         .background(RoundedRectangle(cornerRadius: FX.R.md).fill(isFocused || hovering ? FX.C.surface3 : FX.C.surface2))
@@ -495,6 +496,7 @@ struct SingleImage: View {
                     ZoomView(model: model).padding(.bottom, 36)
                 } else if let image = model.image ?? fallback {
                     Image(nsImage: image).resizable().scaledToFit()
+                        .demoAnchor("photo")
                         .overlay {
                             if model.maskEditing && !model.cropping && model.image != nil {
                                 MaskCanvas(model: model)
@@ -575,6 +577,7 @@ struct SingleImage: View {
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
                         .font(FX.T.value).foregroundStyle(FX.C.textTertiary)
+                        .demoAnchor("renderMs")
                         .help("Preview renderer: \(Core.rendererName)")
                 }
                 if model.loading { ProgressView().controlSize(.small) }
@@ -657,6 +660,7 @@ struct SingleImage: View {
             model.applyCompareEnvIfRequested()
             model.applySelectionEnvIfRequested()
             model.perfDragIfRequested()
+            model.demoIfRequested()
             model.loadAssistFixtureIfRequested()
             if ProcessInfo.processInfo.environment["PE_START_STYLE"] != nil { model.autoMyStyle() }
         }

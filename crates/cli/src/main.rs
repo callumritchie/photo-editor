@@ -89,6 +89,11 @@ enum Cmd {
         model: String,
         #[arg(long)]
         apply: bool,
+        /// Ask as a follow-up to a saved answer (its JSON, as printed here); --after-prompt is what was asked.
+        #[arg(long)]
+        after: Option<PathBuf>,
+        #[arg(long, default_value = "")]
+        after_prompt: String,
     },
     /// Turn a description into auto-collection rules with Claude (needs ANTHROPIC_API_KEY), e.g.
     /// `pe describe-collection Lib.pecat "beach photos with closed eyes from last summer"`.
@@ -751,6 +756,8 @@ fn main() -> Result<()> {
             coach,
             model,
             apply,
+            after,
+            after_prompt,
         } => {
             let mut cat = pe_catalog::Catalog::open(&catalog)?;
             let img = cat.image(id)?.context("no such photo")?;
@@ -763,7 +770,19 @@ fn main() -> Result<()> {
                 as_shot_temperature: as_shot.map(|t| t.0),
                 as_shot_tint: as_shot.map(|t| t.1),
                 model,
-                history: vec![],
+                history: match &after {
+                    Some(path) => {
+                        let prev: serde_json::Value =
+                            serde_json::from_str(&std::fs::read_to_string(path)?)?;
+                        vec![serde_json::from_value(serde_json::json!({
+                            "prompt": after_prompt,
+                            "explanation": prev["explanation"],
+                            "changes": prev["changes"].as_array().map(|cs| cs.iter()
+                                .map(|c| serde_json::json!({"key": c["key"], "to": c["to"]})).collect::<Vec<_>>()),
+                        }))?]
+                    }
+                    None => vec![],
+                },
                 selection: None,
                 preview_aspect: None,
             };
