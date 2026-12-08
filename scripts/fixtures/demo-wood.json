@@ -1,0 +1,41 @@
+{
+  "changes": [],
+  "costUsd": 0.018294,
+  "crop": null,
+  "explanation": "Warmed the selected boat planks a little with a local temperature lift and a touch of saturation to bring out the wood.",
+  "followUps": [
+    "Deepen the blue of the boat",
+    "Add clarity to the planks",
+    "Lift shadows in the water"
+  ],
+  "inverse": [],
+  "local": [
+    {
+      "key": "temperature",
+      "label": "Temperature",
+      "to": 25.0
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": 10.0
+    }
+  ],
+  "model": "claude-sonnet-5-5",
+  "notes": [
+    {
+      "point": {
+        "x": 0.20000000298023224,
+        "y": 0.6499999761581421
+      },
+      "text": "The water on the left is dark; lift its shadows to show the leaves."
+    },
+    {
+      "point": {
+        "x": 0.550000011920929,
+        "y": 0.11999999731779099
+      },
+      "text": "The sky is bright and pinkish; lower its highlights and cool it slightly."
+    }
+  ]
+}

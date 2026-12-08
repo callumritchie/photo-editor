@@ -156,6 +156,8 @@ final class DevelopModel: ObservableObject {
     private(set) var preview: PreviewImage?
     private var rendering = false
     private var pending = false
+    /// No render running or queued (demo capture waits for this).
+    var renderIdle: Bool { !rendering && !pending }
 
     var asShotTemperature: Double { preview?.asShotTemperature ?? 5500 }
     var asShotTint: Double { preview?.asShotTint ?? 0 }
@@ -288,7 +290,8 @@ final class DevelopModel: ObservableObject {
     /// main-thread tick lateness (ms) to PE_PERF_OUT. Late ticks mean view updates overran the frame budget.
     func perfDragIfRequested() {
         let env = ProcessInfo.processInfo.environment
-        if let dir = env["PE_SNAPSHOT_FRAMES"] { snapshotFrames(to: dir); return }
+        // PE_DEMO scenes (DemoCapture.swift) use PE_SNAPSHOT_FRAMES too; the README sweep runs only without one.
+        if env["PE_DEMO"] == nil, let dir = env["PE_SNAPSHOT_FRAMES"] { snapshotFrames(to: dir); return }
         guard let n = Int(env["PE_PERF_DRAG"] ?? ""), let out = env["PE_PERF_OUT"] else { return }
         var i = 0, last = Date(), gaps: [Double] = []
         Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { t in
@@ -490,7 +493,13 @@ struct DevelopPanel: View {
                 expanded.insert("Masks")
                 proxy.scrollTo("Masks", anchor: .top)
             }
-            .onAppear { if model.selectedMask != nil { expanded.insert("Masks") } }
+            .onAppear {
+                if model.selectedMask != nil { expanded.insert("Masks") }
+                // PE_PANEL_SCROLL=<section> (snapshots, demo reel): bring that section to the top.
+                if let s = ProcessInfo.processInfo.environment["PE_PANEL_SCROLL"] {
+                    Task { @MainActor in try? await Task.sleep(for: .milliseconds(300)); proxy.scrollTo(s, anchor: .top) }
+                }
+            }
         }
     }
 
@@ -585,7 +594,7 @@ struct DevelopPanel: View {
                                 .id("Tone Curve")
                         }
                     }
-                    collapsible("Presets") { presets }
+                    collapsible("Presets") { presets }.id("Presets")
                     collapsible("Snapshots") { snapshots }
                     collapsible("History") { history }
     }
@@ -898,6 +907,7 @@ struct DevelopPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .demoAnchor("preset.\(p.name)")
             .onHover { inside in model.previewPreset(inside ? p.id : nil, amount: app.presetAmount) }
             .help("Click to apply; hover to preview")
             .contextMenu {

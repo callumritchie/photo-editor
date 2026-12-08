@@ -883,7 +883,9 @@ pub(crate) fn render_pair(
     let mut changes: Vec<pe_assist::Change> = vec![];
     for turn in &turns {
         for c in turn["changes"].as_array().into_iter().flatten() {
-            let (Some(key), Some(from), Some(to)) = (c["key"].as_str(), c["from"].as_f64(), c["to"].as_f64()) else {
+            let (Some(key), Some(from), Some(to)) =
+                (c["key"].as_str(), c["from"].as_f64(), c["to"].as_f64())
+            else {
                 continue;
             };
             changes.retain(|x| x.key != key);

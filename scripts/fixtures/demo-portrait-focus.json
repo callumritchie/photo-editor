@@ -1,0 +1,67 @@
+{
+  "changes": [],
+  "costUsd": 0.011844200000000001,
+  "crop": null,
+  "explanation": "Brightened and sharpened the selected portrait, and darkened and softened the surrounding background to draw the eye in.",
+  "followUps": [
+    "Deeper lip red",
+    "Smoother background glow",
+    "Warmer skin glow"
+  ],
+  "inverse": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": -0.6000000238418579
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "to": -20.0
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": -25.0
+    }
+  ],
+  "local": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": 0.30000001192092896
+    },
+    {
+      "key": "contrast",
+      "label": "Contrast",
+      "to": 15.0
+    },
+    {
+      "key": "texture",
+      "label": "Texture",
+      "to": 10.0
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "to": 15.0
+    }
+  ],
+  "model": "claude-sonnet-5-5",
+  "notes": [
+    {
+      "point": {
+        "x": 0.30000001192092896,
+        "y": 0.6600000262260437
+      },
+      "text": "The lips are the strongest colour accent; add a little saturation to them"
+    },
+    {
+      "point": {
+        "x": 0.550000011920929,
+        "y": 0.2800000011920929
+      },
+      "text": "The hair has a bright sheen on top; lower its highlights a little"
+    }
+  ]
+}

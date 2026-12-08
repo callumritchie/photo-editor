@@ -1,0 +1,72 @@
+{
+  "changes": [],
+  "costUsd": 0.0119942,
+  "crop": null,
+  "explanation": "Brightened and added punch to the boat, and darkened and softened the surroundings so it draws the eye.",
+  "followUps": [
+    "Warm the light on the far end",
+    "Deeper greens in the foliage",
+    "Lift the dark water slightly"
+  ],
+  "inverse": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": -0.5
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "to": -10.0
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": -15.0
+    }
+  ],
+  "local": [
+    {
+      "key": "exposure",
+      "label": "Exposure",
+      "to": 0.5
+    },
+    {
+      "key": "contrast",
+      "label": "Contrast",
+      "to": 20.0
+    },
+    {
+      "key": "shadows",
+      "label": "Shadows",
+      "to": 20.0
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "to": 25.0
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "to": 25.0
+    }
+  ],
+  "model": "claude-sonnet-5-5",
+  "notes": [
+    {
+      "point": {
+        "x": 0.550000011920929,
+        "y": 0.11999999731779099
+      },
+      "text": "The sky is bright and pinkish at the top; pull its highlights down"
+    },
+    {
+      "point": {
+        "x": 0.11999999731779099,
+        "y": 0.6200000047683716
+      },
+      "text": "The foreground plants on the left are flat; add some texture"
+    }
+  ]
+}

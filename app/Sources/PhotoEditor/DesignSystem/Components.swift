@@ -399,7 +399,9 @@ struct ParamSlider: View {
         return s.replacingOccurrences(of: "-", with: "\u{2212}")
     }
 
-    var body: some View {
+    var body: some View { sliderBody.demoAnchor("slider.\(spec.key)") }
+
+    private var sliderBody: some View {
         VStack(spacing: 2) {
             HStack(spacing: 6) {
                 Text(spec.label)

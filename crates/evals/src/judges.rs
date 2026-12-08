@@ -14,10 +14,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
+use anyhow::{bail, Context};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::cases::{self, PhotoCase, Suite};
 
@@ -62,10 +62,15 @@ pub struct Item {
 pub struct Lcg(u64);
 impl Lcg {
     pub fn new(seed: u64) -> Self {
-        Lcg(seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407))
+        Lcg(seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407))
     }
     pub fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.0 >> 33
     }
     pub fn below(&mut self, n: usize) -> usize {
@@ -102,11 +107,16 @@ fn saved_answers(runs: &Path) -> anyhow::Result<Vec<Saved>> {
     let mut out = vec![];
     for d in dirs {
         for line in std::fs::read_to_string(d.join("traces.jsonl"))?.lines() {
-            let Ok(t) = serde_json::from_str::<Value>(line) else { continue };
+            let Ok(t) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
             if t["status"] != "Scored" {
                 continue;
             }
-            let Some(suite) = t["suite"].as_str().and_then(Suite::parse).and_then(|s| s.first().copied())
+            let Some(suite) = t["suite"]
+                .as_str()
+                .and_then(Suite::parse)
+                .and_then(|s| s.first().copied())
             else {
                 continue;
             };
@@ -130,7 +140,14 @@ fn saved_answers(runs: &Path) -> anyhow::Result<Vec<Saved>> {
 }
 
 /// Pick up to `n` from `pool` (indices), at most `per_case` per case, in shuffled order.
-fn pick(pool: &[usize], saved: &[Saved], n: usize, per_case: usize, rng: &mut Lcg, taken: &mut Vec<usize>) -> Vec<usize> {
+fn pick(
+    pool: &[usize],
+    saved: &[Saved],
+    n: usize,
+    per_case: usize,
+    rng: &mut Lcg,
+    taken: &mut Vec<usize>,
+) -> Vec<usize> {
     let mut order = pool.to_vec();
     rng.shuffle(&mut order);
     let mut count: HashMap<String, usize> = HashMap::new();
@@ -185,7 +202,12 @@ fn draw_box(img: &mut image::RgbImage, b: [f32; 4]) {
 
 fn draw_box_colour(img: &mut image::RgbImage, b: [f32; 4], colour: [u8; 3]) {
     let (w, h) = (img.width() as i32, img.height() as i32);
-    let (x0, y0, x1, y1) = ((b[0] * w as f32) as i32, (b[1] * h as f32) as i32, (b[2] * w as f32) as i32, (b[3] * h as f32) as i32);
+    let (x0, y0, x1, y1) = (
+        (b[0] * w as f32) as i32,
+        (b[1] * h as f32) as i32,
+        (b[2] * w as f32) as i32,
+        (b[3] * h as f32) as i32,
+    );
     let mut put = |x: i32, y: i32, c: [u8; 3]| {
         if x >= 0 && y >= 0 && x < w && y < h {
             img.put_pixel(x as u32, y as u32, image::Rgb(c));
@@ -232,12 +254,15 @@ fn spoil_match(answer: &Value, flip: bool) -> Option<(Value, String)> {
     if ch.is_empty() {
         return None;
     }
-    
+
     let how = if flip {
         // The change with the largest step relative to its range proxy (|to − from| / max(|from|,|to|,1)).
         let k = (0..ch.len()).max_by(|&i, &j| {
             let s = |c: &Value| {
-                let (f, t) = (c["from"].as_f64().unwrap_or(0.0), c["to"].as_f64().unwrap_or(0.0));
+                let (f, t) = (
+                    c["from"].as_f64().unwrap_or(0.0),
+                    c["to"].as_f64().unwrap_or(0.0),
+                );
                 (t - f).abs() / f.abs().max(t.abs()).max(1.0)
             };
             s(&ch[i]).total_cmp(&s(&ch[j]))
@@ -247,7 +272,10 @@ fn spoil_match(answer: &Value, flip: bool) -> Option<(Value, String)> {
         format!("flip:{}", ch[k]["key"].as_str().unwrap_or(""))
     } else {
         for c in ch.iter_mut() {
-            let (f, t) = (c["from"].as_f64().unwrap_or(0.0), c["to"].as_f64().unwrap_or(0.0));
+            let (f, t) = (
+                c["from"].as_f64().unwrap_or(0.0),
+                c["to"].as_f64().unwrap_or(0.0),
+            );
             c["to"] = json!(f + (t - f) * 0.15);
         }
         "scale:0.15".into()
@@ -273,7 +301,9 @@ pub fn build_items(
             all.insert(c.id.clone(), c);
         }
     }
-    let usable: Vec<usize> = (0..saved.len()).filter(|&i| all.contains_key(&saved[i].case)).collect();
+    let usable: Vec<usize> = (0..saved.len())
+        .filter(|&i| all.contains_key(&saved[i].case))
+        .collect();
     let img_dir = out.join("img");
     std::fs::create_dir_all(&img_dir)?;
     let mut rng = Lcg::new(seed);
@@ -288,14 +318,25 @@ pub fn build_items(
 
     // ---- match: real answers (all code-check failures first, up to 10), then deliberate fails.
     {
-        let edits: Vec<usize> = usable.iter().copied().filter(|&i| saved[i].suite != Suite::Coach).collect();
-        let failed: Vec<usize> = edits.iter().copied().filter(|&i| saved[i].failed_code).collect();
+        let edits: Vec<usize> = usable
+            .iter()
+            .copied()
+            .filter(|&i| saved[i].suite != Suite::Coach)
+            .collect();
+        let failed: Vec<usize> = edits
+            .iter()
+            .copied()
+            .filter(|&i| saved[i].failed_code)
+            .collect();
         let mut taken = vec![];
         let mut real = pick(&failed, &saved, 10, 2, &mut rng, &mut taken);
         let more = 34 - real.len();
         real.extend(pick(&edits, &saved, more, 2, &mut rng, &mut taken));
         let spoil_from = pick(&edits, &saved, 30, 3, &mut rng, &mut taken);
-        let mut rows: Vec<(usize, Value, Option<String>)> = real.iter().map(|&i| (i, saved[i].answer.clone(), None)).collect();
+        let mut rows: Vec<(usize, Value, Option<String>)> = real
+            .iter()
+            .map(|&i| (i, saved[i].answer.clone(), None))
+            .collect();
         let mut spoiled = 0;
         for &i in &spoil_from {
             if spoiled == 16 {
@@ -320,9 +361,12 @@ pub fn build_items(
                 draw_box(&mut a, s.bounds);
                 legend.push("The amber box is the area the person selected.");
             }
-            if let Some(c) = crate::last_answer(&answer).and_then(|l| serde_json::from_value::<pe_assist::Rect>(l["crop"].clone()).ok()) {
+            if let Some(c) = crate::last_answer(&answer)
+                .and_then(|l| serde_json::from_value::<pe_assist::Rect>(l["crop"].clone()).ok())
+            {
                 draw_box_colour(&mut a, [c.left, c.top, c.right, c.bottom], [255, 255, 255]);
-                legend.push("The white box on AFTER is the new crop (the photo is shown uncropped).");
+                legend
+                    .push("The white box on AFTER is the new crop (the photo is shown uncropped).");
             }
             save(&b, &img_dir.join(format!("{id}-before.jpg")))?;
             save(&a, &img_dir.join(format!("{id}-after.jpg")))?;
@@ -350,9 +394,15 @@ pub fn build_items(
             if saved[i].suite == Suite::Coach {
                 continue;
             }
-            let Some(last) = crate::last_answer(&saved[i].answer) else { continue };
+            let Some(last) = crate::last_answer(&saved[i].answer) else {
+                continue;
+            };
             for n in last["notes"].as_array().into_iter().flatten() {
-                let (Some(x), Some(y), Some(t)) = (n["point"]["x"].as_f64(), n["point"]["y"].as_f64(), n["text"].as_str()) else {
+                let (Some(x), Some(y), Some(t)) = (
+                    n["point"]["x"].as_f64(),
+                    n["point"]["y"].as_f64(),
+                    n["text"].as_str(),
+                ) else {
                     continue;
                 };
                 notes.push((i, t.to_string(), x as f32, y as f32));
@@ -423,9 +473,17 @@ pub fn build_items(
             if saved[i].suite != Suite::Coach {
                 continue;
             }
-            for o in saved[i].answer["observations"].as_array().into_iter().flatten() {
+            for o in saved[i].answer["observations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
                 if let Some(t) = o["text"].as_str() {
-                    obs.push((i, t.to_string(), o["section"].as_str().unwrap_or("").to_string()));
+                    obs.push((
+                        i,
+                        t.to_string(),
+                        o["section"].as_str().unwrap_or("").to_string(),
+                    ));
                 }
             }
         }
@@ -454,7 +512,9 @@ pub fn build_items(
             }
             let photo = &all[&saved[obs[k].0].case].photo;
             let others: Vec<usize> = (0..obs.len())
-                .filter(|&j| &all[&saved[obs[j].0].case].photo != photo && !used.contains(&obs[j].1))
+                .filter(|&j| {
+                    &all[&saved[obs[j].0].case].photo != photo && !used.contains(&obs[j].1)
+                })
                 .collect();
             if others.is_empty() {
                 continue;
@@ -469,7 +529,11 @@ pub fn build_items(
         for (k, (oi, borrowed)) in rows.into_iter().enumerate() {
             let i = obs[oi].0;
             let (text, section, synthetic) = match borrowed {
-                Some(j) => (obs[j].1.clone(), obs[j].2.clone(), Some(format!("borrowed:{}", saved[obs[j].0].case))),
+                Some(j) => (
+                    obs[j].1.clone(),
+                    obs[j].2.clone(),
+                    Some(format!("borrowed:{}", saved[obs[j].0].case)),
+                ),
                 None => (obs[oi].1.clone(), obs[oi].2.clone(), None),
             };
             let case = &all[&saved[i].case];
@@ -522,20 +586,40 @@ pub fn build_batch(
         }
     }
     let mut items = load_items(out, judge)?;
-    let batch = format!("b{}", items.iter().filter_map(|i| i.batch.as_deref()).collect::<std::collections::HashSet<_>>().len() + 2);
+    let batch = format!(
+        "b{}",
+        items
+            .iter()
+            .filter_map(|i| i.batch.as_deref())
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            + 2
+    );
     let img_dir = out.join("img");
     let mut rng = Lcg::new(seed);
     let next = |items: &Vec<Item>, prefix: &str| {
-        let n = items.iter().filter_map(|i| i.id.strip_prefix(prefix).and_then(|s| s.parse::<usize>().ok())).max().unwrap_or(0);
+        let n = items
+            .iter()
+            .filter_map(|i| {
+                i.id.strip_prefix(prefix)
+                    .and_then(|s| s.parse::<usize>().ok())
+            })
+            .max()
+            .unwrap_or(0);
         format!("{prefix}{:03}", n + 1)
     };
     // `only_run`: answers from that run folder only (a spot-check of the judge on new answers).
     let usable: Vec<usize> = (0..saved.len())
-        .filter(|&i| all.contains_key(&saved[i].case) && only_run.is_none_or(|r| saved[i].source == r))
+        .filter(|&i| {
+            all.contains_key(&saved[i].case) && only_run.is_none_or(|r| saved[i].source == r)
+        })
         .collect();
     let (mut real, mut fake) = (0, 0);
     if judge == "match" {
-        let used: std::collections::HashSet<(String, String)> = items.iter().map(|i| (i.source.clone(), i.case.clone())).collect();
+        let used: std::collections::HashSet<(String, String)> = items
+            .iter()
+            .map(|i| (i.source.clone(), i.case.clone()))
+            .collect();
         let crops = |a: &Value| crate::last_answer(a).is_some_and(|l| !l["crop"].is_null());
         let pool: Vec<usize> = usable
             .iter()
@@ -550,7 +634,10 @@ pub fn build_batch(
         let mut taken = vec![];
         let chosen = pick(&pool, &saved, real_n, 3, &mut rng, &mut taken);
         let spoil_from = pick(&pool, &saved, fake_n * 3, 3, &mut rng, &mut taken);
-        let mut rows: Vec<(usize, Value, Option<String>)> = chosen.iter().map(|&i| (i, saved[i].answer.clone(), None)).collect();
+        let mut rows: Vec<(usize, Value, Option<String>)> = chosen
+            .iter()
+            .map(|&i| (i, saved[i].answer.clone(), None))
+            .collect();
         for &i in &spoil_from {
             if fake == fake_n {
                 break;
@@ -591,15 +678,22 @@ pub fn build_batch(
             });
         }
     } else if judge == "pins" {
-        let used: std::collections::HashSet<String> = items.iter().map(|i| i.text.clone()).collect();
+        let used: std::collections::HashSet<String> =
+            items.iter().map(|i| i.text.clone()).collect();
         let mut notes: Vec<(usize, String, f32, f32)> = vec![];
         for &i in &usable {
             if saved[i].suite == Suite::Coach {
                 continue;
             }
-            let Some(last) = crate::last_answer(&saved[i].answer) else { continue };
+            let Some(last) = crate::last_answer(&saved[i].answer) else {
+                continue;
+            };
             for n in last["notes"].as_array().into_iter().flatten() {
-                let (Some(x), Some(y), Some(t)) = (n["point"]["x"].as_f64(), n["point"]["y"].as_f64(), n["text"].as_str()) else {
+                let (Some(x), Some(y), Some(t)) = (
+                    n["point"]["x"].as_f64(),
+                    n["point"]["y"].as_f64(),
+                    n["text"].as_str(),
+                ) else {
                     continue;
                 };
                 if !used.contains(t) {
@@ -661,17 +755,26 @@ pub fn build_batch(
             });
         }
     } else {
-        let used: std::collections::HashSet<String> = items.iter().map(|i| i.text.clone()).collect();
+        let used: std::collections::HashSet<String> =
+            items.iter().map(|i| i.text.clone()).collect();
         let mut obs: Vec<(usize, String, String)> = vec![];
         let mut seen = std::collections::HashSet::new();
         for &i in &usable {
             if saved[i].suite != Suite::Coach {
                 continue;
             }
-            for o in saved[i].answer["observations"].as_array().into_iter().flatten() {
+            for o in saved[i].answer["observations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
                 if let Some(t) = o["text"].as_str() {
                     if !used.contains(t) && seen.insert(t.to_string()) {
-                        obs.push((i, t.to_string(), o["section"].as_str().unwrap_or("").to_string()));
+                        obs.push((
+                            i,
+                            t.to_string(),
+                            o["section"].as_str().unwrap_or("").to_string(),
+                        ));
                     }
                 }
             }
@@ -700,7 +803,9 @@ pub fn build_batch(
             }
             let photo = &all[&saved[obs[k].0].case].photo;
             let others: Vec<usize> = (0..obs.len())
-                .filter(|&j| !spent.contains(&j) && j != k && &all[&saved[obs[j].0].case].photo != photo)
+                .filter(|&j| {
+                    !spent.contains(&j) && j != k && &all[&saved[obs[j].0].case].photo != photo
+                })
                 .collect();
             if others.is_empty() {
                 continue;
@@ -715,7 +820,11 @@ pub fn build_batch(
         for (oi, borrowed) in rows {
             let i = obs[oi].0;
             let (text, section, synthetic) = match borrowed {
-                Some(j) => (obs[j].1.clone(), obs[j].2.clone(), Some(format!("borrowed:{}", saved[obs[j].0].case))),
+                Some(j) => (
+                    obs[j].1.clone(),
+                    obs[j].2.clone(),
+                    Some(format!("borrowed:{}", saved[obs[j].0].case)),
+                ),
                 None => (obs[oi].1.clone(), obs[oi].2.clone(), None),
             };
             let case = &all[&saved[i].case];
@@ -787,14 +896,23 @@ pub fn load_labels(dir: &Path, judge: &str) -> anyhow::Result<BTreeMap<String, L
 }
 
 /// Stratified split (by label and by real/deliberate): about 15% train, 45% dev, 40% test.
-pub fn split(items: &[Item], labels: &BTreeMap<String, Label>, seed: u64) -> BTreeMap<String, String> {
+pub fn split(
+    items: &[Item],
+    labels: &BTreeMap<String, Label>,
+    seed: u64,
+) -> BTreeMap<String, String> {
     let mut groups: BTreeMap<(String, bool), Vec<String>> = BTreeMap::new();
     for it in items {
-        let Some(l) = labels.get(&it.id) else { continue };
+        let Some(l) = labels.get(&it.id) else {
+            continue;
+        };
         if l.label != "pass" && l.label != "fail" {
             continue;
         }
-        groups.entry((l.label.clone(), it.synthetic.is_some())).or_default().push(it.id.clone());
+        groups
+            .entry((l.label.clone(), it.synthetic.is_some()))
+            .or_default()
+            .push(it.id.clone());
     }
     let mut rng = Lcg::new(seed);
     let mut out = BTreeMap::new();
@@ -804,7 +922,13 @@ pub fn split(items: &[Item], labels: &BTreeMap<String, Label>, seed: u64) -> BTr
         let train = ((n as f64) * 0.15).round() as usize;
         let dev = ((n as f64) * 0.45).round() as usize;
         for (k, id) in ids.into_iter().enumerate() {
-            let s = if k < train { "train" } else if k < train + dev { "dev" } else { "test" };
+            let s = if k < train {
+                "train"
+            } else if k < train + dev {
+                "dev"
+            } else {
+                "test"
+            };
             out.insert(id, s.to_string());
         }
     }
@@ -871,16 +995,27 @@ pub fn rogan_gladen(p_obs: f64, tpr: f64, tnr: f64) -> Option<f64> {
 }
 
 /// 95% bootstrap interval for the corrected pass rate, resampling the labelled (human, judge) pairs.
-pub fn bootstrap_ci(pairs: &[(bool, bool)], p_obs: f64, rounds: usize, seed: u64) -> Option<(f64, f64)> {
+pub fn bootstrap_ci(
+    pairs: &[(bool, bool)],
+    p_obs: f64,
+    rounds: usize,
+    seed: u64,
+) -> Option<(f64, f64)> {
     if pairs.is_empty() {
         return None;
     }
     let mut rng = Lcg::new(seed);
     let mut est = vec![];
     for _ in 0..rounds {
-        let sample: Vec<(bool, bool)> = (0..pairs.len()).map(|_| pairs[rng.below(pairs.len())]).collect();
+        let sample: Vec<(bool, bool)> = (0..pairs.len())
+            .map(|_| pairs[rng.below(pairs.len())])
+            .collect();
         let c = Confusion::from(&sample);
-        if let Some(t) = c.tpr().zip(c.tnr()).and_then(|(tpr, tnr)| rogan_gladen(p_obs, tpr, tnr)) {
+        if let Some(t) = c
+            .tpr()
+            .zip(c.tnr())
+            .and_then(|(tpr, tnr)| rogan_gladen(p_obs, tpr, tnr))
+        {
             est.push(t);
         }
     }
@@ -913,9 +1048,12 @@ pub struct Verdict {
 }
 
 fn image_block(img_dir: &Path, name: &str) -> anyhow::Result<Value> {
-    let bytes = std::fs::read(img_dir.join(name)).with_context(|| format!("missing image {name}"))?;
-    Ok(json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-        "data": base64::engine::general_purpose::STANDARD.encode(bytes)}}))
+    let bytes =
+        std::fs::read(img_dir.join(name)).with_context(|| format!("missing image {name}"))?;
+    Ok(
+        json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+        "data": base64::engine::general_purpose::STANDARD.encode(bytes)}}),
+    )
 }
 
 /// How much AFTER differs from BEFORE over the whole frame, as a reading aid for the match judge:
@@ -951,7 +1089,11 @@ fn item_blocks(it: &Item, img_dir: &Path) -> anyhow::Result<Vec<Value>> {
         "match" => {
             let mut req = String::new();
             for (k, t) in it.request.iter().enumerate() {
-                req.push_str(&if k == 0 { format!("Request: {t}\n") } else { format!("Follow-up {k}: {t}\n") });
+                req.push_str(&if k == 0 {
+                    format!("Request: {t}\n")
+                } else {
+                    format!("Follow-up {k}: {t}\n")
+                });
             }
             if !it.text.is_empty() {
                 req.push_str(&it.text);
@@ -964,7 +1106,9 @@ fn item_blocks(it: &Item, img_dir: &Path) -> anyhow::Result<Vec<Value>> {
                 // A whole-frame number misleads when the request is about a selected area.
                 let selected = it.text.contains("amber box");
                 if !selected {
-                    if let Some(m) = measure(&img_dir.join(&it.images[0]), &img_dir.join(&it.images[1])) {
+                    if let Some(m) =
+                        measure(&img_dir.join(&it.images[0]), &img_dir.join(&it.images[1]))
+                    {
                         req.push_str(&m);
                     }
                 }
@@ -1003,7 +1147,9 @@ pub fn judge_body(
     if !shots.is_empty() {
         content.push(json!({"type": "text", "text": "## Examples"}));
         for (k, s) in shots.iter().enumerate() {
-            let ex = items.get(&s.id).with_context(|| format!("few-shot {} is not an item", s.id))?;
+            let ex = items
+                .get(&s.id)
+                .with_context(|| format!("few-shot {} is not an item", s.id))?;
             content.push(json!({"type": "text", "text": format!("### Example {}", k + 1)}));
             content.extend(item_blocks(ex, img_dir)?);
             content.push(json!({"type": "text", "text": format!("Critique: {}\nResult: {}", s.critique, s.result)}));
@@ -1050,7 +1196,8 @@ pub fn run(cfg: &RunCfg) -> anyhow::Result<(Vec<Verdict>, f64)> {
     let items = load_items(cfg.dir, cfg.judge)?;
     let labels = load_labels(cfg.dir, cfg.judge)?;
     let splits: BTreeMap<String, String> = serde_json::from_slice(
-        &std::fs::read(jd.join("splits.json")).context("no splits.json: pe eval judge split first")?,
+        &std::fs::read(jd.join("splits.json"))
+            .context("no splits.json: pe eval judge split first")?,
     )?;
     let shots: Vec<FewShot> = if jd.join("fewshot.json").exists() {
         serde_json::from_slice(&std::fs::read(jd.join("fewshot.json"))?)?
@@ -1059,7 +1206,10 @@ pub fn run(cfg: &RunCfg) -> anyhow::Result<(Vec<Verdict>, f64)> {
     };
     for s in &shots {
         if splits.get(&s.id).map(String::as_str) != Some("train") {
-            bail!("few-shot {} is not in the train split (that would leak dev/test into the prompt)", s.id);
+            bail!(
+                "few-shot {} is not in the train split (that would leak dev/test into the prompt)",
+                s.id
+            );
         }
     }
     let by_id: HashMap<String, Item> = items.iter().map(|i| (i.id.clone(), i.clone())).collect();
@@ -1072,7 +1222,19 @@ pub fn run(cfg: &RunCfg) -> anyhow::Result<(Vec<Verdict>, f64)> {
             continue;
         }
         let human = labels[&it.id].label == "pass";
-        let Some((pass, critique, cost)) = judge_one(&jd, &img_dir, &by_id, &shots, it, cfg.model, cfg.key, cfg.live, &mut spent, cfg.max_spend)? else {
+        let Some((pass, critique, cost)) = judge_one(
+            &jd,
+            &img_dir,
+            &by_id,
+            &shots,
+            it,
+            cfg.model,
+            cfg.key,
+            cfg.live,
+            &mut spent,
+            cfg.max_spend,
+        )?
+        else {
             eprintln!("  {}: no cached verdict (run with --live)", it.id);
             continue;
         };
@@ -1120,13 +1282,19 @@ fn judge_one(
         if it.judge == "match" {
             h.update(MEASURE_VERSION.as_bytes());
         }
-        h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
+        h.finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
     };
     let cache = jd.join("cache");
     std::fs::create_dir_all(&cache)?;
     let path = cache.join(format!("{}-{}.json", it.id, &fp[..16]));
     let (resp, cost) = if path.exists() {
-        (serde_json::from_slice::<Value>(&std::fs::read(&path)?)?, 0.0)
+        (
+            serde_json::from_slice::<Value>(&std::fs::read(&path)?)?,
+            0.0,
+        )
     } else if live {
         let body = judge_body(jd, img_dir, by_id, shots, it, model)?;
         if *spent >= max_spend {
@@ -1147,7 +1315,11 @@ fn judge_one(
         .and_then(|b| b["text"].as_str())
         .unwrap_or("{}");
     let v: Value = serde_json::from_str(text).unwrap_or(json!({}));
-    Ok(Some((v["result"] == "Pass", v["critique"].as_str().unwrap_or("").to_string(), cost)))
+    Ok(Some((
+        v["result"] == "Pass",
+        v["critique"].as_str().unwrap_or("").to_string(),
+        cost,
+    )))
 }
 
 /// What a judge is used for. `match` judges whole-photo requests only: on a selected area the change is
@@ -1170,13 +1342,22 @@ pub struct Validated {
 pub fn validated(dir: &Path) -> Vec<Validated> {
     let mut out = vec![];
     for j in JUDGES {
-        let Ok(bytes) = std::fs::read(dir.join(j).join("test-verdicts.json")) else { continue };
-        let Ok(vs) = serde_json::from_slice::<Vec<Verdict>>(&bytes) else { continue };
+        let Ok(bytes) = std::fs::read(dir.join(j).join("test-verdicts.json")) else {
+            continue;
+        };
+        let Ok(vs) = serde_json::from_slice::<Vec<Verdict>>(&bytes) else {
+            continue;
+        };
         let pairs: Vec<(bool, bool)> = vs.iter().map(|v| (v.human, v.pass)).collect();
         let c = Confusion::from(&pairs);
         if let Some((tpr, tnr)) = c.tpr().zip(c.tnr()) {
             if tpr >= BAR && tnr >= BAR {
-                out.push(Validated { judge: j.to_string(), tpr, tnr, pairs });
+                out.push(Validated {
+                    judge: j.to_string(),
+                    tpr,
+                    tnr,
+                    pairs,
+                });
             }
         }
     }
@@ -1186,7 +1367,14 @@ pub fn validated(dir: &Path) -> Vec<Validated> {
 /// Items for the validated judges from one eval run's answers: each whole-photo answer (before and
 /// after), every pin note with a point (on the after image) and every coach observation (on the photo
 /// as it came in).
-fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, img_dir: &Path, model: &str, judges: &[&str]) -> anyhow::Result<Vec<Item>> {
+fn run_items(
+    results: &[crate::CaseResult],
+    cases_dir: &Path,
+    raw_dir: &Path,
+    img_dir: &Path,
+    model: &str,
+    judges: &[&str],
+) -> anyhow::Result<Vec<Item>> {
     use sha2::{Digest, Sha256};
     let mut all: HashMap<String, PhotoCase> = HashMap::new();
     for s in [Suite::Describe, Suite::Selection, Suite::Coach] {
@@ -1202,7 +1390,11 @@ fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, im
             continue;
         }
         let Some(case) = all.get(&r.id) else { continue };
-        let tag: String = Sha256::digest(serde_json::to_vec(&r.trace)?).iter().take(6).map(|b| format!("{b:02x}")).collect();
+        let tag: String = Sha256::digest(serde_json::to_vec(&r.trace)?)
+            .iter()
+            .take(6)
+            .map(|b| format!("{b:02x}"))
+            .collect();
         let source = format!("{}@{tag}", r.id);
         if r.suite == Suite::Coach {
             if !judges.contains(&"coach") {
@@ -1212,7 +1404,12 @@ fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, im
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|o| Some((o["text"].as_str()?.to_string(), o["section"].as_str().unwrap_or("").to_string())))
+                .filter_map(|o| {
+                    Some((
+                        o["text"].as_str()?.to_string(),
+                        o["section"].as_str().unwrap_or("").to_string(),
+                    ))
+                })
                 .collect();
             if obs.is_empty() {
                 continue;
@@ -1239,8 +1436,14 @@ fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, im
                 });
             }
         } else {
-            if judges.contains(&"match") && case.selection.is_none() && crate::last_answer(&r.trace).is_some_and(|l| l["crop"].is_null()) {
-                let (b, a) = (format!("run/{}-{tag}-before.jpg", r.id), format!("run/{}-{tag}-after.jpg", r.id));
+            if judges.contains(&"match")
+                && case.selection.is_none()
+                && crate::last_answer(&r.trace).is_some_and(|l| l["crop"].is_null())
+            {
+                let (b, a) = (
+                    format!("run/{}-{tag}-before.jpg", r.id),
+                    format!("run/{}-{tag}-after.jpg", r.id),
+                );
                 if !img_dir.join(&a).exists() {
                     let f = pe_raw::decode_file(raw_dir.join(&case.photo))?;
                     let (before, after) = crate::render_pair(&f, case, &r.trace, model, true)?;
@@ -1262,12 +1465,20 @@ fn run_items(results: &[crate::CaseResult], cases_dir: &Path, raw_dir: &Path, im
                 });
             }
             if judges.contains(&"pins") {
-                let Some(last) = crate::last_answer(&r.trace) else { continue };
+                let Some(last) = crate::last_answer(&r.trace) else {
+                    continue;
+                };
                 let notes: Vec<(String, f32, f32)> = last["notes"]
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter_map(|n| Some((n["text"].as_str()?.to_string(), n["point"]["x"].as_f64()? as f32, n["point"]["y"].as_f64()? as f32)))
+                    .filter_map(|n| {
+                        Some((
+                            n["text"].as_str()?.to_string(),
+                            n["point"]["x"].as_f64()? as f32,
+                            n["point"]["y"].as_f64()? as f32,
+                        ))
+                    })
                     .collect();
                 if notes.is_empty() {
                     continue;
@@ -1326,7 +1537,8 @@ pub fn judge_results(
     for v in &ok {
         let jd = dir.join(&v.judge);
         let labelled = load_items(dir, &v.judge)?;
-        let by_id: HashMap<String, Item> = labelled.iter().map(|i| (i.id.clone(), i.clone())).collect();
+        let by_id: HashMap<String, Item> =
+            labelled.iter().map(|i| (i.id.clone(), i.clone())).collect();
         let shots: Vec<FewShot> = if jd.join("fewshot.json").exists() {
             serde_json::from_slice(&std::fs::read(jd.join("fewshot.json"))?)?
         } else {
@@ -1336,12 +1548,17 @@ pub fn judge_results(
         let mut n = 0;
         let mut missing = 0;
         for it in items.iter().filter(|i| i.judge == v.judge) {
-            match judge_one(&jd, &img_dir, &by_id, &shots, it, model, key, live, &mut spent, max_spend)? {
+            match judge_one(
+                &jd, &img_dir, &by_id, &shots, it, model, key, live, &mut spent, max_spend,
+            )? {
                 Some((p, critique, _)) => {
                     n += 1;
                     pass += p as usize;
                     if !p {
-                        fails.push(format!("- **{}** ({}): {}\n  Judge: {}\n", it.case, v.judge, it.text, critique));
+                        fails.push(format!(
+                            "- **{}** ({}): {}\n  Judge: {}\n",
+                            it.case, v.judge, it.text, critique
+                        ));
                     }
                 }
                 None => missing += 1,
@@ -1354,13 +1571,23 @@ pub fn judge_results(
             _ => "Result matches the request",
         };
         if n == 0 {
-            md += &format!("| {name} | 0 ({missing} not judged yet: --live) | – | – | – | {} / {} |\n", pct(Some(v.tpr)), pct(Some(v.tnr)));
+            md += &format!(
+                "| {name} | 0 ({missing} not judged yet: --live) | – | – | – | {} / {} |\n",
+                pct(Some(v.tpr)),
+                pct(Some(v.tnr))
+            );
             continue;
         }
         let p_obs = pass as f64 / n as f64;
         let theta = rogan_gladen(p_obs, v.tpr, v.tnr);
-        let ci = bootstrap_ci(&v.pairs, p_obs, 2000, 7).map(|(a, b)| format!("{:.0}–{:.0}%", a * 100.0, b * 100.0)).unwrap_or_default();
-        let more = if missing > 0 { format!(" (+{missing} not judged: --live)") } else { String::new() };
+        let ci = bootstrap_ci(&v.pairs, p_obs, 2000, 7)
+            .map(|(a, b)| format!("{:.0}–{:.0}%", a * 100.0, b * 100.0))
+            .unwrap_or_default();
+        let more = if missing > 0 {
+            format!(" (+{missing} not judged: --live)")
+        } else {
+            String::new()
+        };
         md += &format!(
             "| {name} | {n}{more} | {} ({pass}/{n}) | {} | {ci} | {} / {} |\n",
             pct(Some(p_obs)),
@@ -1372,41 +1599,81 @@ pub fn judge_results(
     if !fails.is_empty() {
         md += &format!("\n### Judged Fail ({})\n\n{}", fails.len(), fails.join(""));
     }
-    let skipped: Vec<&str> = JUDGES.iter().copied().filter(|j| !names.contains(j)).collect();
+    let skipped: Vec<&str> = JUDGES
+        .iter()
+        .copied()
+        .filter(|j| !names.contains(j))
+        .collect();
     if !skipped.is_empty() {
-        md += &format!("\nNot run (did not meet the bar on test, see evals/judges/README.md): {}.\n", skipped.join(", "));
+        md += &format!(
+            "\nNot run (did not meet the bar on test, see evals/judges/README.md): {}.\n",
+            skipped.join(", ")
+        );
     }
     md += "\nThe corrected rate removes the judge's known errors: θ = (p + TNR − 1) / (TPR + TNR − 1). The interval resamples the judge's test labels, so it reflects how well the judge itself is known.\n";
     Ok((md, spent))
 }
 
 fn pct(x: Option<f64>) -> String {
-    x.map(|v| format!("{:.0}%", v * 100.0)).unwrap_or_else(|| "–".into())
+    x.map(|v| format!("{:.0}%", v * 100.0))
+        .unwrap_or_else(|| "–".into())
 }
 
 fn ci(k: usize, n: usize) -> String {
-    wilson(k, n).map(|(a, b)| format!("{:.0}–{:.0}%", a * 100.0, b * 100.0)).unwrap_or_default()
+    wilson(k, n)
+        .map(|(a, b)| format!("{:.0}–{:.0}%", a * 100.0, b * 100.0))
+        .unwrap_or_default()
 }
 
 /// The agreement report: confusion table, TPR/TNR with intervals (all items, and real answers only),
 /// and every disagreement with the judge's critique.
-pub fn report(judge: &str, split: &str, model: &str, verdicts: &[Verdict], items: &[Item], labels: &BTreeMap<String, Label>) -> String {
+pub fn report(
+    judge: &str,
+    split: &str,
+    model: &str,
+    verdicts: &[Verdict],
+    items: &[Item],
+    labels: &BTreeMap<String, Label>,
+) -> String {
     let pairs: Vec<(bool, bool)> = verdicts.iter().map(|v| (v.human, v.pass)).collect();
-    let real: Vec<(bool, bool)> = verdicts.iter().filter(|v| !v.synthetic).map(|v| (v.human, v.pass)).collect();
+    let real: Vec<(bool, bool)> = verdicts
+        .iter()
+        .filter(|v| !v.synthetic)
+        .map(|v| (v.human, v.pass))
+        .collect();
     let c = Confusion::from(&pairs);
     let r = Confusion::from(&real);
-    let mut s = format!("# Judge `{judge}` on {split} ({} items, {model})\n\n", verdicts.len());
+    let mut s = format!(
+        "# Judge `{judge}` on {split} ({} items, {model})\n\n",
+        verdicts.len()
+    );
     s.push_str("| | Judge Pass | Judge Fail |\n|---|---|---|\n");
-    s.push_str(&format!("| **Human Pass** | {} | {} |\n| **Human Fail** | {} | {} |\n\n", c.tp, c.fn_, c.fp, c.tn));
-    s.push_str("| | TPR (human Pass → judge Pass) | TNR (human Fail → judge Fail) |\n|---|---|---|\n");
+    s.push_str(&format!(
+        "| **Human Pass** | {} | {} |\n| **Human Fail** | {} | {} |\n\n",
+        c.tp, c.fn_, c.fp, c.tn
+    ));
+    s.push_str(
+        "| | TPR (human Pass → judge Pass) | TNR (human Fail → judge Fail) |\n|---|---|---|\n",
+    );
     s.push_str(&format!(
         "| All items | {} ({}/{}, 95% CI {}) | {} ({}/{}, 95% CI {}) |\n",
-        pct(c.tpr()), c.tp, c.tp + c.fn_, ci(c.tp, c.tp + c.fn_),
-        pct(c.tnr()), c.tn, c.tn + c.fp, ci(c.tn, c.tn + c.fp)
+        pct(c.tpr()),
+        c.tp,
+        c.tp + c.fn_,
+        ci(c.tp, c.tp + c.fn_),
+        pct(c.tnr()),
+        c.tn,
+        c.tn + c.fp,
+        ci(c.tn, c.tn + c.fp)
     ));
     s.push_str(&format!(
         "| Real answers only | {} ({}/{}) | {} ({}/{}) |\n\n",
-        pct(r.tpr()), r.tp, r.tp + r.fn_, pct(r.tnr()), r.tn, r.tn + r.fp
+        pct(r.tpr()),
+        r.tp,
+        r.tp + r.fn_,
+        pct(r.tnr()),
+        r.tn,
+        r.tn + r.fp
     ));
     s.push_str("Deliberate fails (made by spoiling a real answer) are easier to catch than real ones, so the\nreal-only row is the honest TNR when it has enough Fail labels.\n\n## Disagreements\n\n");
     let by_id: HashMap<&str, &Item> = items.iter().map(|i| (i.id.as_str(), i)).collect();
@@ -1414,16 +1681,28 @@ pub fn report(judge: &str, split: &str, model: &str, verdicts: &[Verdict], items
     for v in verdicts.iter().filter(|v| v.human != v.pass) {
         any = true;
         let it = by_id[v.id.as_str()];
-        let what = if it.judge == "match" { it.request.join(" → ") } else { it.text.clone() };
+        let what = if it.judge == "match" {
+            it.request.join(" → ")
+        } else {
+            it.text.clone()
+        };
         s.push_str(&format!(
             "### {} — human {}, judge {}{}\n\n- Item: {} ({})\n- Your reason: {}\n- Judge: {}\n\n",
             v.id,
             if v.human { "Pass" } else { "Fail" },
             if v.pass { "Pass" } else { "Fail" },
-            if v.human { " (false fail: too strict)" } else { " (false pass: too lenient)" },
+            if v.human {
+                " (false fail: too strict)"
+            } else {
+                " (false pass: too lenient)"
+            },
             what,
             it.case,
-            labels.get(&v.id).map(|l| l.reason.as_str()).filter(|r| !r.is_empty()).unwrap_or("–"),
+            labels
+                .get(&v.id)
+                .map(|l| l.reason.as_str())
+                .filter(|r| !r.is_empty())
+                .unwrap_or("–"),
             v.critique.replace('\n', " ")
         ));
     }
@@ -1445,7 +1724,15 @@ mod tests {
         p.extend([(false, false); 3]);
         p.push((false, true));
         let c = Confusion::from(&p);
-        assert_eq!(c, Confusion { tp: 7, fn_: 1, tn: 3, fp: 1 });
+        assert_eq!(
+            c,
+            Confusion {
+                tp: 7,
+                fn_: 1,
+                tn: 3,
+                fp: 1
+            }
+        );
         assert!((c.tpr().unwrap() - 0.875).abs() < 1e-9);
         assert!((c.tnr().unwrap() - 0.75).abs() < 1e-9);
         assert_eq!(Confusion::from(&[(true, true)]).tnr(), None);
@@ -1499,17 +1786,37 @@ mod tests {
         let labels: BTreeMap<String, Label> = items
             .iter()
             .enumerate()
-            .map(|(k, i)| (i.id.clone(), Label { label: if k < 20 { "pass" } else { "fail" }.into(), reason: String::new() }))
+            .map(|(k, i)| {
+                (
+                    i.id.clone(),
+                    Label {
+                        label: if k < 20 { "pass" } else { "fail" }.into(),
+                        reason: String::new(),
+                    },
+                )
+            })
             .collect();
         let a = split(&items, &labels, 1);
         assert_eq!(a, split(&items, &labels, 1));
         let n = |s: &str| a.values().filter(|v| *v == s).count();
         assert_eq!(n("train") + n("dev") + n("test"), 40);
-        assert!(n("train") >= 4 && n("dev") >= 16 && n("test") >= 14, "{} {} {}", n("train"), n("dev"), n("test"));
+        assert!(
+            n("train") >= 4 && n("dev") >= 16 && n("test") >= 14,
+            "{} {} {}",
+            n("train"),
+            n("dev"),
+            n("test")
+        );
         // Each split has both labels.
         for s in ["train", "dev", "test"] {
-            let pass = a.iter().filter(|(id, v)| *v == s && labels[*id].label == "pass").count();
-            assert!(pass > 0 && pass < a.values().filter(|v| *v == s).count(), "{s}");
+            let pass = a
+                .iter()
+                .filter(|(id, v)| *v == s && labels[*id].label == "pass")
+                .count();
+            assert!(
+                pass > 0 && pass < a.values().filter(|v| *v == s).count(),
+                "{s}"
+            );
         }
     }
 
@@ -1518,7 +1825,12 @@ mod tests {
         let a = json!([{"changes": [{"key": "exposure", "from": 0.0, "to": 1.0}, {"key": "contrast", "from": 0.0, "to": 5.0}]}]);
         let (f, how) = spoil_match(&a, true).unwrap();
         assert!(how.starts_with("flip:"));
-        let flipped: Vec<f64> = f[0]["changes"].as_array().unwrap().iter().map(|c| c["to"].as_f64().unwrap()).collect();
+        let flipped: Vec<f64> = f[0]["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["to"].as_f64().unwrap())
+            .collect();
         assert!(flipped.contains(&-1.0) || flipped.contains(&-5.0));
         let (s, _) = spoil_match(&a, false).unwrap();
         assert!((s[0]["changes"][1]["to"].as_f64().unwrap() - 0.75).abs() < 1e-9);

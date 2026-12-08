@@ -89,6 +89,11 @@ enum Cmd {
         model: String,
         #[arg(long)]
         apply: bool,
+        /// Ask as a follow-up to a saved answer (its JSON, as printed here); --after-prompt is what was asked.
+        #[arg(long)]
+        after: Option<PathBuf>,
+        #[arg(long, default_value = "")]
+        after_prompt: String,
     },
     /// Turn a description into auto-collection rules with Claude (needs ANTHROPIC_API_KEY), e.g.
     /// `pe describe-collection Lib.pecat "beach photos with closed eyes from last summer"`.
@@ -310,47 +315,120 @@ fn judge(cmd: JudgeCmd) -> Result<()> {
     match cmd {
         JudgeCmd::Items { dir, raw, seed } => {
             let out = dir.join("judges");
-            let counts = judges::build_items(&dir.join("cases"), &raw, &dir.join("runs"), &out, "claude-sonnet-5-5", seed)?;
+            let counts = judges::build_items(
+                &dir.join("cases"),
+                &raw,
+                &dir.join("runs"),
+                &out,
+                "claude-sonnet-5-5",
+                seed,
+            )?;
             for (j, real, fake) in counts {
-                println!("{j:>6}: {real} real, {fake} deliberate fails  ({})", out.join(&j).join("items.jsonl").display());
+                println!(
+                    "{j:>6}: {real} real, {fake} deliberate fails  ({})",
+                    out.join(&j).join("items.jsonl").display()
+                );
             }
             println!("label them: python3 evals/review/label.py");
             Ok(())
         }
-        JudgeCmd::Batch { judge, real, deliberate, dir, raw, seed, run } => {
+        JudgeCmd::Batch {
+            judge,
+            real,
+            deliberate,
+            dir,
+            raw,
+            seed,
+            run,
+        } => {
             let out = dir.join("judges");
-            let (r, f) = judges::build_batch(&dir.join("cases"), &raw, &dir.join("runs"), &out, "claude-sonnet-5-5", seed, &judge, real, deliberate, run.as_deref())?;
+            let (r, f) = judges::build_batch(
+                &dir.join("cases"),
+                &raw,
+                &dir.join("runs"),
+                &out,
+                "claude-sonnet-5-5",
+                seed,
+                &judge,
+                real,
+                deliberate,
+                run.as_deref(),
+            )?;
             println!("{judge}: added {r} real, {f} deliberate fails; label them: python3 evals/review/label.py");
             Ok(())
         }
-        JudgeCmd::Split { judge, dir, seed, force } => {
+        JudgeCmd::Split {
+            judge,
+            dir,
+            seed,
+            force,
+        } => {
             let jd = dir.join("judges");
             let path = jd.join(&judge).join("splits.json");
-            anyhow::ensure!(!path.exists() || force, "{} exists; splits are fixed once made (--force before any run)", path.display());
+            anyhow::ensure!(
+                !path.exists() || force,
+                "{} exists; splits are fixed once made (--force before any run)",
+                path.display()
+            );
             let items = judges::load_items(&jd, &judge)?;
             let labels = judges::load_labels(&jd, &judge)?;
             let s = judges::split(&items, &labels, seed);
             std::fs::write(&path, serde_json::to_vec_pretty(&s)?)?;
             for name in ["train", "dev", "test"] {
-                let ids: Vec<&String> = s.iter().filter(|(_, v)| *v == name).map(|(k, _)| k).collect();
-                let pass = ids.iter().filter(|id| labels[id.as_str()].label == "pass").count();
-                println!("{name:>5}: {} items ({pass} pass, {} fail)", ids.len(), ids.len() - pass);
+                let ids: Vec<&String> = s
+                    .iter()
+                    .filter(|(_, v)| *v == name)
+                    .map(|(k, _)| k)
+                    .collect();
+                let pass = ids
+                    .iter()
+                    .filter(|id| labels[id.as_str()].label == "pass")
+                    .count();
+                println!(
+                    "{name:>5}: {} items ({pass} pass, {} fail)",
+                    ids.len(),
+                    ids.len() - pass
+                );
             }
             Ok(())
         }
-        JudgeCmd::Run { judge, split, live, model, max_spend, dir } => {
-            anyhow::ensure!(["dev", "test", "spot"].contains(&split.as_str()), "split: dev, test or spot");
+        JudgeCmd::Run {
+            judge,
+            split,
+            live,
+            model,
+            max_spend,
+            dir,
+        } => {
+            anyhow::ensure!(
+                ["dev", "test", "spot"].contains(&split.as_str()),
+                "split: dev, test or spot"
+            );
             let jd = dir.join("judges");
             let key = std::env::var("ANTHROPIC_API_KEY").unwrap_or_default();
-            anyhow::ensure!(!live || !key.trim().is_empty(), "--live needs ANTHROPIC_API_KEY");
-            let cfg = judges::RunCfg { dir: &jd, judge: &judge, split: &split, model: &model, key: &key, live, max_spend };
+            anyhow::ensure!(
+                !live || !key.trim().is_empty(),
+                "--live needs ANTHROPIC_API_KEY"
+            );
+            let cfg = judges::RunCfg {
+                dir: &jd,
+                judge: &judge,
+                split: &split,
+                model: &model,
+                key: &key,
+                live,
+                max_spend,
+            };
             let (verdicts, spent) = judges::run(&cfg)?;
             let items = judges::load_items(&jd, &judge)?;
             let labels = judges::load_labels(&jd, &judge)?;
             let md = judges::report(&judge, &split, &model, &verdicts, &items, &labels);
             let out = jd.join(&judge).join(format!("{split}-report.md"));
             std::fs::write(&out, &md)?;
-            std::fs::write(jd.join(&judge).join(format!("{split}-verdicts.json")), serde_json::to_vec_pretty(&verdicts)?)?;
+            std::fs::write(
+                jd.join(&judge).join(format!("{split}-verdicts.json")),
+                serde_json::to_vec_pretty(&verdicts)?,
+            )?;
             print!("{}", md.split("## Disagreements").next().unwrap_or(""));
             println!("spent ${spent:.3}; full report: {}", out.display());
             Ok(())
@@ -395,8 +473,15 @@ fn eval(cmd: EvalCmd) -> Result<()> {
             let mut report = pe_evals::report(&results, spent, &model);
             if judges {
                 let (md, judged) = pe_evals::judges::judge_results(
-                    &dir.join("judges"), &cfg.cases_dir, &cfg.raw_dir, &results, &model, "claude-sonnet-5-5",
-                    &cfg.key, live, max_spend,
+                    &dir.join("judges"),
+                    &cfg.cases_dir,
+                    &cfg.raw_dir,
+                    &results,
+                    &model,
+                    "claude-sonnet-5-5",
+                    &cfg.key,
+                    live,
+                    max_spend,
                 )?;
                 report = format!("{report}\n{md}\nJudges spent ${judged:.3}.\n");
             }
@@ -754,6 +839,8 @@ fn main() -> Result<()> {
             coach,
             model,
             apply,
+            after,
+            after_prompt,
         } => {
             let mut cat = pe_catalog::Catalog::open(&catalog)?;
             let img = cat.image(id)?.context("no such photo")?;
@@ -766,7 +853,19 @@ fn main() -> Result<()> {
                 as_shot_temperature: as_shot.map(|t| t.0),
                 as_shot_tint: as_shot.map(|t| t.1),
                 model,
-                history: vec![],
+                history: match &after {
+                    Some(path) => {
+                        let prev: serde_json::Value =
+                            serde_json::from_str(&std::fs::read_to_string(path)?)?;
+                        vec![serde_json::from_value(serde_json::json!({
+                            "prompt": after_prompt,
+                            "explanation": prev["explanation"],
+                            "changes": prev["changes"].as_array().map(|cs| cs.iter()
+                                .map(|c| serde_json::json!({"key": c["key"], "to": c["to"]})).collect::<Vec<_>>()),
+                        }))?]
+                    }
+                    None => vec![],
+                },
                 selection: None,
                 preview_aspect: None,
             };

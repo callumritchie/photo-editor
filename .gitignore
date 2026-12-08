@@ -8,3 +8,9 @@
 
 # Judge item images (rebuilt by `pe eval judge items` from the local runs)
 /evals/judges/img/
+
+# Demo reel (scripts/capture-demo.sh, demo/)
+/demo/public/frames/
+/demo/out/
+/demo/node_modules/
+/demo/local-photos/
