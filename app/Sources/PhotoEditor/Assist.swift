@@ -176,6 +176,8 @@ struct AssistState {
     var vote: Int?
     var noteVotes: [Int: Int] = [:]
     var noteReasons: [Int: String] = [:]
+    /// Demo reel only (DemoCapture.swift): text the composer shows as if typed, a few characters per frame.
+    var demoTyping: String?
 
     var accepted: [AssistChange] { proposal?.changes.filter { !off.contains($0.key) } ?? [] }
 }
@@ -670,6 +672,7 @@ struct AssistStartChips: View, Equatable {
             PromptChip("What would improve this?", action: coach)
                 .help("Ask the edit coach (Claude) for up to three observations and suggested changes")
             PromptChip("Auto (my style)", action: style)
+                .demoAnchor("chip.style")
                 .help("Suggest settings learnt from photos you've edited (on this Mac)")
             ForEach(chips, id: \.self) { c in PromptChip(c) { send(c) } }
         }

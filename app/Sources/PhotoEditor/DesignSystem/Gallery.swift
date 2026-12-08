@@ -10,6 +10,9 @@ struct GalleryView: View {
     @State private var values: [String: Double] = [:]
     @State private var curve: [[Double]] = []
     @StateObject private var live = OnPhotoState()
+    /// Dev only, for the demo reel: PE_GALLERY_SCROLL=<points> shifts the content up so a window
+    /// snapshot (clamped to the screen's height) can capture the gallery in strips.
+    private let scrollY = Double(ProcessInfo.processInfo.environment["PE_GALLERY_SCROLL"] ?? "") ?? 0
 
     private var d: GalleryData { worst ? .worst : .demo }
 
@@ -109,6 +112,7 @@ struct GalleryView: View {
             .padding(.top, 44)  // clear of the title bar (no toolbar in the gallery window)
             .padding(.bottom, FX.S.s8)
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .offset(y: -scrollY)
         }
         .background(FX.C.canvas)
         .onChange(of: worst) { values = [:]; loadOnPhoto() }
