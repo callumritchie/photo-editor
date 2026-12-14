@@ -45,38 +45,43 @@ final class DevelopModel: ObservableObject {
     var cropSuggestionIndex = 0
     var maskEditing: Bool { selectedMask != nil }
 
-    // 1:1 zoom: centre in fractions of the full-resolution output; viewport in device pixels.
+    // Zoom (Zoom.swift): `zoomed` is false at Fit. The level and centre change on every pinch or scroll
+    // event, so they live in `zoom` (only the zoom views observe it), not here. `viewport` is the photo
+    // area above the status bar in device pixels, `backing` its points-to-pixels scale.
     @Published var zoomed = false
-    @Published var zoomCenter = CGPoint(x: 0.5, y: 0.5)
+    let zoom = ZoomState()
     @Published var zoomImage: NSImage?
-    @Published private(set) var fullSize = CGSize.zero
+    @Published var fullSize = CGSize.zero
     var viewport = CGSize(width: 1600, height: 1000)
-    private var zoomRendering = false
-    private var zoomPending = false
+    var backing: CGFloat = NSScreen.main?.backingScaleFactor ?? 2
+    var zoomRendering = false
+    var zoomPending = false
+    var zoomDebounce: Task<Void, Never>?
 
-    /// Render the visible 1:1 rectangle, coalescing bursts (drags, slider moves).
+    /// Render the visible region at 1:1, coalescing bursts (drags, slider moves). Below
+    /// `ZoomMath.regionMinLevel` the fitted preview is shown instead (a region that large costs too much).
     func requestZoomRender() {
         guard zoomed, let preview else { return }
         if zoomRendering { zoomPending = true; return }
         zoomRendering = true
         let s = compare == .original ? DevelopSettings() : settings
         let vp = viewport
-        let centre = zoomCenter
+        let level = zoom.level
+        let centre = zoom.center
         Task {
             let (size, img, rect) = await Task.detached(priority: .userInitiated) { () -> (CGSize, NSImage?, CGRect) in
                 let full = preview.outputSize(s)
-                let w = min(vp.width.rounded(), full.width), h = min(vp.height.rounded(), full.height)
-                let x = min(max(centre.x * full.width - w / 2, 0), full.width - w).rounded()
-                let y = min(max(centre.y * full.height - h / 2, 0), full.height - h).rounded()
-                let r = CGRect(x: x, y: y, width: w, height: h)
+                let r = ZoomMath.visibleRect(full: full, viewport: vp, level: level, center: centre).integral
+                guard level >= ZoomMath.regionMinLevel, r.width >= 1, r.height >= 1 else { return (full, nil, r) }
                 return (full, preview.renderRegion(s, r), r)
             }.value
             fullSize = size
             // Keep the centre where the rectangle actually is (after clamping at the edges).
             if size.width > 0, size.height > 0, !zoomPending {
-                zoomCenter = CGPoint(x: rect.midX / size.width, y: rect.midY / size.height)
+                zoom.center = ZoomMath.clampedCenter(full: size, viewport: vp, level: level, center: centre)
             }
             if let img { zoomImage = img; zoomRect = rect; requestAnalysis() }
+            else if level < ZoomMath.regionMinLevel { zoomImage = nil; requestAnalysis() }
             zoomRendering = false
             if zoomPending { zoomPending = false; requestZoomRender() }
         }
@@ -209,9 +214,9 @@ final class DevelopModel: ObservableObject {
         // Development aids for UI snapshots: PE_SELECT_MASK=<index>, PE_ADD_MASK=subject|sky|radial|...
         let env = ProcessInfo.processInfo.environment
         if let i = Int(env["PE_SELECT_MASK"] ?? ""), settings.masks.indices.contains(i) { selectedMask = i }
-        // PE_START_ZOOM="x,y" (fractions of the photo): open zoomed to 1:1 there.
-        if let z = env["PE_START_ZOOM"]?.split(separator: ",").compactMap({ Double($0) }), z.count == 2 {
-            setZoom(true, at: CGPoint(x: z[0], y: z[1]))
+        // PE_START_ZOOM="x,y[,percent]" (fractions of the photo): open zoomed there (100% by default).
+        if let z = env["PE_START_ZOOM"]?.split(separator: ",").compactMap({ Double($0) }), z.count >= 2 {
+            setZoom(true, at: CGPoint(x: z[0], y: z[1]), level: z.count > 2 ? CGFloat(z[2] / 100) : 1)
         }
         if let k = env["PE_ADD_MASK"], let kind = MaskKind.allCases.first(where: { $0.rawValue.lowercased().contains(k) }) {
             addMask(kind)
