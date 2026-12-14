@@ -591,7 +591,7 @@ struct MaskCanvas: View {
         case .radial(let cx, let cy, let rx, let ry, let angle, let feather):
             // Centre, end of the first axis, end of the second axis, and a rotation handle beyond the
             // first, in frame fractions (radii are fractions of the frame's width / height).
-            let aspect = model.frameAspect
+            let aspect = model.maskFrameAspect
             let a = angle * .pi / 180
             let c = CGPoint(x: cx, y: cy)
             let pa = CGPoint(x: cx + rx * cos(a), y: cy + rx * aspect * sin(a))

@@ -226,7 +226,7 @@ fn scene_stage_in(
     let (w, h) = (scene.width, scene.height);
     let mut data = scene.data;
     let geo = geometry::GeometryParams::for_frame(settings, frame, ctx.full_w, ctx.full_h);
-    let mp = masks::MaskParams::new(&settings.masks, &settings.rasters, geo.frame_w, geo.frame_h);
+    let mp = masks::MaskParams::new(&settings.masks, &settings.rasters, geo.mframe_w, geo.mframe_h);
     let mask_dehaze = settings
         .masks
         .iter()
@@ -428,7 +428,7 @@ pub fn mask_overlay(
             } else {
                 c
             };
-            let (fx, fy) = masks::frame_position(x, y, w, h, st.geo.orientation);
+            let (fx, fy) = masks::frame_position(x, y, w, h, st.geo.exif);
             let v = st.mp.value(m, fx, fy, display);
             row[x * 3..x * 3 + 3].copy_from_slice(&[v, v, v]);
         }
@@ -548,9 +548,9 @@ pub fn sample_point(
     let (x, y) = sensor_xy(
         st.w,
         st.h,
-        st.geo.frame_w,
-        st.geo.frame_h,
-        st.geo.orientation,
+        st.geo.mframe_w,
+        st.geo.mframe_h,
+        st.geo.exif,
         fx,
         fy,
     );
@@ -598,9 +598,9 @@ pub fn neutral_white_balance(
     let (x, y) = sensor_xy(
         frame.width,
         frame.height,
-        geo.frame_w,
-        geo.frame_h,
-        geo.orientation,
+        geo.mframe_w,
+        geo.mframe_h,
+        geo.exif,
         fx,
         fy,
     );
@@ -710,7 +710,7 @@ fn render_display_in(
                     y + ctx.y0,
                     ctx.full_w,
                     ctx.full_h,
-                    geo.orientation,
+                    geo.exif,
                 );
                 let three = |p: &Option<Vec<f32>>| {
                     p.as_ref()

@@ -189,6 +189,7 @@ fn cases() -> Vec<(&'static str, Settings)> {
                     right: 0.85,
                     bottom: 0.9,
                     angle: 7.5,
+                    rotate: 0.0,
                 },
                 transform: pe_pipeline::Transform {
                     vertical: 40.0,
@@ -221,6 +222,28 @@ fn cases() -> Vec<(&'static str, Settings)> {
             },
         ),
         ("masks: gradients and brush", masks_case_a()),
+        (
+            "masks with a quarter turn",
+            {
+                let mut s = masks_case_a();
+                s.crop.rotate = 1.0;
+                s
+            },
+        ),
+        (
+            "crop and angle with three quarter turns",
+            Settings {
+                crop: pe_pipeline::Crop {
+                    left: 0.1,
+                    top: 0.15,
+                    right: 0.85,
+                    bottom: 0.9,
+                    angle: 5.0,
+                    rotate: 3.0,
+                },
+                ..d.clone()
+            },
+        ),
         ("masks: ranges, raster, local detail", masks_case_b()),
         (
             "masks: local noise reduction, dehaze, sharpness",

@@ -126,6 +126,7 @@ extension DevelopSettings {
         var s = self
         s.crop = .full
         s.cropAngle = 0
+        s.cropRotate = 0  // masks and their rasters live in the camera-oriented frame
         s.value[["transform"][...]] = .object([:])  // the core fills in defaults (null would be rejected)
         for k in ["distortion", "caRedCyan", "caBlueYellow"] { s.setNumber("lens.\(k)", 0) }
         return s

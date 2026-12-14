@@ -32,9 +32,16 @@ pub struct GeometryParams {
     /// Sensor-space frame size.
     pub src_w: usize,
     pub src_h: usize,
-    /// EXIF orientation applied (1 = none).
+    /// Orientation applied to the sensor image (1 = none): the camera's EXIF code composed with the
+    /// user's quarter turns (`crop.rotate`). One of the 8 dihedral codes.
     pub orientation: u8,
-    /// Oriented (displayed) frame size.
+    /// The camera's EXIF code alone. Masks and the positions picked on the photo live in this frame, so
+    /// turning the photo never moves them.
+    pub exif: u8,
+    /// Size of the camera-oriented frame that masks and picks are measured in.
+    pub mframe_w: usize,
+    pub mframe_h: usize,
+    /// Oriented and turned (displayed) frame size.
     pub frame_w: usize,
     pub frame_h: usize,
     pub out_w: usize,
@@ -68,12 +75,29 @@ pub struct GeometryParams {
 const PDIST_IDENTITY: [f32; 5] = [1.0, 0.0, 0.0, 0.0, 0.0];
 const PTCA_IDENTITY: [[f32; 3]; 2] = [[1.0, 0.0, 0.0]; 2];
 
+/// The EXIF orientation code `code` (1..=8) followed by `turns` quarter turns clockwise.
+pub fn turn(code: u8, turns: i32) -> u8 {
+    // One clockwise quarter turn on the 8 dihedral codes (rotations 1 -> 6 -> 3 -> 8, mirrors 2 -> 7 -> 4 -> 5).
+    const CW: [u8; 9] = [1, 6, 7, 8, 5, 2, 3, 4, 1];
+    let mut c = code.clamp(1, 8);
+    for _ in 0..turns.rem_euclid(4) {
+        c = CW[c as usize];
+    }
+    c
+}
+
 impl GeometryParams {
     pub fn new(s: &Settings, src_w: usize, src_h: usize, orientation: u8) -> Self {
-        let orientation = if s.apply_orientation && (2..=8).contains(&orientation) {
+        let exif = if s.apply_orientation && (2..=8).contains(&orientation) {
             orientation
         } else {
             1
+        };
+        let orientation = turn(exif, s.crop.rotate.round() as i32);
+        let (mframe_w, mframe_h) = if exif >= 5 {
+            (src_h, src_w)
+        } else {
+            (src_w, src_h)
         };
         let (frame_w, frame_h) = if orientation >= 5 {
             (src_h, src_w)
@@ -108,6 +132,9 @@ impl GeometryParams {
             src_w,
             src_h,
             orientation,
+            exif,
+            mframe_w,
+            mframe_h,
             frame_w,
             frame_h,
             out_w: ((frame_w as f32 * cw).round() as usize).max(1),
@@ -404,8 +431,8 @@ impl GeometryParams {
         // Continuous output pixel position (source() takes pixel indices; subtract the centre offset).
         let (ox, oy) = (u * q.out_w as f32 - 0.5, v * q.out_h as f32 - 0.5);
         let (sx, sy) = q.source_at(ox, oy, 1);
-        let (fx, fy) = crate::masks::frame_position_at(sx, sy, q.src_w, q.src_h, q.orientation);
-        (fx / q.frame_w as f32, fy / q.frame_h as f32)
+        let (fx, fy) = crate::masks::frame_position_at(sx, sy, q.src_w, q.src_h, q.exif);
+        (fx / q.mframe_w as f32, fy / q.mframe_h as f32)
     }
 
     /// Output position (fractions) of a mask position (fractions): the inverse of
@@ -503,6 +530,57 @@ mod tests {
         }
     }
 
+    /// A quarter turn composed into the orientation code equals turning the oriented image.
+    #[test]
+    fn quarter_turns_compose_with_every_exif_code() {
+        let (w, h) = (7, 5);
+        let img = grid(w, h);
+        for code in 1..=8u8 {
+            let (mut cw, mut ch, mut turned) = crate::orient::apply(code, w, h, &img);
+            for turns in 0..4 {
+                let (ew, eh, expect) = crate::orient::apply(turn(code, turns), w, h, &img);
+                assert_eq!((cw, ch), (ew, eh), "code {code}, {turns} turns");
+                assert_eq!(turned, expect, "code {code}, {turns} turns");
+                // One more clockwise quarter turn of what we have (EXIF 6 is a clockwise turn).
+                (cw, ch, turned) = crate::orient::apply(6, cw, ch, &turned);
+            }
+        }
+    }
+
+    /// Settings with `rotate` quarter turns clockwise swap the frame for odd turns and leave 4 as 0.
+    #[test]
+    fn rotate_setting_swaps_the_frame_and_wraps() {
+        let mut s = Settings::default();
+        s.crop.rotate = 1.0;
+        let g = GeometryParams::new(&s, 600, 400, 1);
+        assert_eq!((g.frame_w, g.frame_h), (400, 600));
+        assert_eq!((g.mframe_w, g.mframe_h), (600, 400));
+        s.crop.rotate = 4.0;
+        assert_eq!(s.clone().clamped().crop.rotate, 0.0);
+        s.crop.rotate = -1.0;
+        assert_eq!(s.clamped().crop.rotate, 3.0);
+    }
+
+    /// Turning the photo moves the picture, not the masks: a point's frame position is the same.
+    #[test]
+    fn frame_positions_do_not_move_when_the_photo_turns() {
+        for exif in 1..=8u8 {
+            let s0 = Settings::default();
+            let mut s1 = Settings::default();
+            s1.crop.rotate = 1.0;
+            let g0 = GeometryParams::new(&s0, 600, 400, exif);
+            let g1 = GeometryParams::new(&s1, 600, 400, exif);
+            for (u, v) in [(0.2f32, 0.3f32), (0.7, 0.9), (0.5, 0.5)] {
+                // The point (u, v) of the displayed photo is (1 - v, u) after a clockwise turn.
+                let a = g0.output_to_frame(u, v);
+                let b = g1.output_to_frame(1.0 - v, u);
+                assert!((a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3, "exif {exif}: {a:?} {b:?}");
+                let (bu, bv) = g1.frame_to_output(b.0, b.1);
+                assert!((bu - (1.0 - v)).abs() < 1e-3 && (bv - u).abs() < 1e-3, "exif {exif} round trip");
+            }
+        }
+    }
+
     #[test]
     fn crop_selects_the_region_and_rotation_fits() {
         let (w, h) = (100, 50);
@@ -514,6 +592,7 @@ mod tests {
                 right: 1.0,
                 bottom: 0.5,
                 angle: 0.0,
+                rotate: 0.0,
             },
             ..Default::default()
         };
@@ -534,6 +613,7 @@ mod tests {
                 right: 1.0 - m,
                 bottom: 1.0 - m,
                 angle: 10.0,
+                rotate: 0.0,
             },
             ..Default::default()
         };
