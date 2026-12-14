@@ -121,8 +121,17 @@ extension DevelopModel {
     static let dragGain = 0.5
     static let fineFactor = 0.25
 
-    /// The image on screen: the 1:1 region when zoomed, else the fitted preview.
-    var shownImage: NSImage? { zoomed ? zoomImage : image }
+    /// The image on screen: the rendered region when zoomed in far enough for one, else the fitted preview.
+    var shownImage: NSImage? { regionShown ? zoomImage : image }
+
+    /// True when the zoomed view shows a full-resolution region rather than the fitted preview.
+    var regionShown: Bool { zoomed && zoom.level >= ZoomMath.regionMinLevel && zoomImage != nil }
+
+    /// False when the clipping overlay (analysed from `shownImage`) would not line up with what is on
+    /// screen: zoomed out on a large photo, where the preview is wider than the visible part.
+    var clippingAligned: Bool {
+        !zoomed || regionShown || visibleRect.size == fullSize
+    }
 
     /// Mixer targets follow the treatment: a black-and-white photo has a B&W mix, not a colour mixer.
     var activeTarget: TargetKind {
@@ -173,8 +182,9 @@ extension DevelopModel {
     /// Fractions of the shown image → fractions of the full output (after crop and geometry).
     private func outputPoint(_ f: CGPoint) -> CGPoint {
         guard zoomed, fullSize.width > 0, fullSize.height > 0 else { return f }
-        return CGPoint(x: (zoomRect.minX + f.x * zoomRect.width) / fullSize.width,
-                       y: (zoomRect.minY + f.y * zoomRect.height) / fullSize.height)
+        let r = visibleRect
+        return CGPoint(x: (r.minX + f.x * r.width) / fullSize.width,
+                       y: (r.minY + f.y * r.height) / fullSize.height)
     }
 
     /// Fractions of the shown image → fractions of the oriented, uncropped frame (what the core samples).
