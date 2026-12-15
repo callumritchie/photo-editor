@@ -17,7 +17,7 @@ struct OnPhotoOverlay: View {
     init(model: DevelopModel, image: NSImage) {
         self.model = model
         tool = model.tool
-        showClipping = model.showClipping
+        showClipping = model.showClipping && model.clippingAligned
         _live = ObservedObject(wrappedValue: model.onPhoto)
         self.image = image
     }

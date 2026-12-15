@@ -99,10 +99,22 @@ struct PhotoEditorApp: App {
                     .disabled(state.exportTargets.isEmpty)
             }
             CommandGroup(after: .toolbar) {
-                Button("Larger Thumbnails") { state.thumbSize = min(360, state.thumbSize + 40) }
-                    .keyboardShortcut("=", modifiers: .command)
-                Button("Smaller Thumbnails") { state.thumbSize = max(100, state.thumbSize - 40) }
-                    .keyboardShortcut("-", modifiers: .command)
+                // ⌘+ and ⌘− zoom the photo in Develop and resize thumbnails in the library.
+                if state.mode == .single, let dev = state.develop {
+                    Button("Zoom In") { dev.zoomStep(1) }
+                        .keyboardShortcut("=", modifiers: .command)
+                    Button("Zoom Out") { dev.zoomStep(-1) }
+                        .keyboardShortcut("-", modifiers: .command)
+                    Button("Fit") { dev.zoomTo(nil) }
+                        .keyboardShortcut("0", modifiers: .command)
+                    Button("Actual Size") { dev.zoomTo(1) }
+                        .keyboardShortcut("1", modifiers: .command)
+                } else {
+                    Button("Larger Thumbnails") { state.thumbSize = min(360, state.thumbSize + 40) }
+                        .keyboardShortcut("=", modifiers: .command)
+                    Button("Smaller Thumbnails") { state.thumbSize = max(100, state.thumbSize - 40) }
+                        .keyboardShortcut("-", modifiers: .command)
+                }
             }
             CommandGroup(replacing: .undoRedo) {
                 Button("Undo Edit") { state.undo() }.keyboardShortcut("z", modifiers: .command)
@@ -501,7 +513,7 @@ struct SingleImage: View {
             FX.C.canvas
             Group {
                 if model.zoomed && !model.cropping && !model.maskEditing && model.image != nil {
-                    ZoomView(model: model).padding(.bottom, 36)
+                    ZoomView(model: model, zoom: model.zoom).padding(.bottom, 36)
                 } else if let image = model.image ?? fallback {
                     Image(nsImage: image).resizable().scaledToFit()
                         .demoAnchor("photo")
@@ -575,12 +587,18 @@ struct SingleImage: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                // Pinch, scroll and smart zoom; claims only those events, over the photo area.
+                if !model.cropping && !model.maskEditing && model.image != nil {
+                    ZoomInput(model: model).padding(.bottom, 36)
+                }
+            }
             HStack(spacing: 12) {
                 Text([item.camera ?? "", item.exposureSummary].filter { !$0.isEmpty }.joined(separator: "  ·  "))
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 8)
                 if currentRating > 0 { RatingView(rating: currentRating) }
-                if model.zoomed { Text("1:1").font(FX.T.micro).foregroundStyle(FX.C.accent) }
+                if model.image != nil && !model.cropping && !model.maskEditing { ZoomPill(model: model, zoom: model.zoom) }
                 if model.image != nil && !model.cropping && !model.maskEditing && !DevFlags.perfOff.contains("compare") { CompareControl(model: model) }
                 if let ms = model.lastRenderMs {
                     Text("\(ms) ms · \(Core.rendererName == "CPU" ? "CPU" : "GPU")")
@@ -620,7 +638,7 @@ struct SingleImage: View {
         .onKeyPress("w") { toolKey { model.setTool(.whiteBalance) } }
         .onKeyPress("t") { toolKey { model.setTool(.targeted) } }
         .onKeyPress("j") { toolKey { model.showClipping.toggle() } }
-        .onKeyPress("z") { model.setZoom(!model.zoomed); return .handled }
+        .onKeyPress("z") { model.toggleZoom(); return .handled }
         // Compare: \ shows the original, Y splits before and after.
         .onKeyPress("\\") { toolKey { model.toggleOriginal() } }
         .onKeyPress("y") { toolKey { model.toggleSplit() } }

@@ -20,6 +20,7 @@ let package = Package(
                 .linkedFramework("CoreFoundation"),
             ]
         ),
+        .testTarget(name: "PhotoEditorTests", dependencies: ["PhotoEditor"], path: "Tests/PhotoEditorTests"),
     ],
     swiftLanguageVersions: [.v5]
 )
