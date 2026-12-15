@@ -574,9 +574,15 @@ mod tests {
                 // The point (u, v) of the displayed photo is (1 - v, u) after a clockwise turn.
                 let a = g0.output_to_frame(u, v);
                 let b = g1.output_to_frame(1.0 - v, u);
-                assert!((a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3, "exif {exif}: {a:?} {b:?}");
+                assert!(
+                    (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3,
+                    "exif {exif}: {a:?} {b:?}"
+                );
                 let (bu, bv) = g1.frame_to_output(b.0, b.1);
-                assert!((bu - (1.0 - v)).abs() < 1e-3 && (bv - u).abs() < 1e-3, "exif {exif} round trip");
+                assert!(
+                    (bu - (1.0 - v)).abs() < 1e-3 && (bv - u).abs() < 1e-3,
+                    "exif {exif} round trip"
+                );
             }
         }
     }

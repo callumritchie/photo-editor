@@ -490,7 +490,11 @@ impl Settings {
             };
         }
         c.angle = c.angle.clamp(-45.0, 45.0);
-        c.rotate = if c.rotate.is_finite() { (c.rotate.round() as i32).rem_euclid(4) as f32 } else { 0.0 };
+        c.rotate = if c.rotate.is_finite() {
+            (c.rotate.round() as i32).rem_euclid(4) as f32
+        } else {
+            0.0
+        };
         let t = &mut self.transform;
         t.vertical = t.vertical.clamp(-100.0, 100.0);
         t.horizontal = t.horizontal.clamp(-100.0, 100.0);

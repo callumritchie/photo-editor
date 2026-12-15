@@ -222,14 +222,11 @@ fn cases() -> Vec<(&'static str, Settings)> {
             },
         ),
         ("masks: gradients and brush", masks_case_a()),
-        (
-            "masks with a quarter turn",
-            {
-                let mut s = masks_case_a();
-                s.crop.rotate = 1.0;
-                s
-            },
-        ),
+        ("masks with a quarter turn", {
+            let mut s = masks_case_a();
+            s.crop.rotate = 1.0;
+            s
+        }),
         (
             "crop and angle with three quarter turns",
             Settings {

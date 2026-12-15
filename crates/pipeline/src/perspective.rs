@@ -308,7 +308,7 @@ pub fn suggest_crops(frame_aspect: f32, salient: Option<[f32; 4]>) -> Vec<CropSu
                     right: left + w,
                     bottom: top + h,
                     angle: 0.0,
-                rotate: 0.0,
+                    rotate: 0.0,
                 },
                 score,
             });

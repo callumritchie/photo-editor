@@ -226,7 +226,12 @@ fn scene_stage_in(
     let (w, h) = (scene.width, scene.height);
     let mut data = scene.data;
     let geo = geometry::GeometryParams::for_frame(settings, frame, ctx.full_w, ctx.full_h);
-    let mp = masks::MaskParams::new(&settings.masks, &settings.rasters, geo.mframe_w, geo.mframe_h);
+    let mp = masks::MaskParams::new(
+        &settings.masks,
+        &settings.rasters,
+        geo.mframe_w,
+        geo.mframe_h,
+    );
     let mask_dehaze = settings
         .masks
         .iter()
@@ -705,13 +710,8 @@ fn render_display_in(
                 let i = y * w + x;
                 let cd = planes.clarity.as_ref().map_or(0.0, |p| p[i]);
                 let td = planes.texture.as_ref().map_or(0.0, |p| p[i]);
-                let (fx, fy) = masks::frame_position(
-                    x + ctx.x0,
-                    y + ctx.y0,
-                    ctx.full_w,
-                    ctx.full_h,
-                    geo.exif,
-                );
+                let (fx, fy) =
+                    masks::frame_position(x + ctx.x0, y + ctx.y0, ctx.full_w, ctx.full_h, geo.exif);
                 let three = |p: &Option<Vec<f32>>| {
                     p.as_ref()
                         .map_or([0.0; 3], |v| [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]])
