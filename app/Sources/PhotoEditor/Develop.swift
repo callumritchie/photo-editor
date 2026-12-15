@@ -188,6 +188,13 @@ final class DevelopModel: ObservableObject {
         if let r = cropAspect.ratio, r != 0 { cropAspect = CropAspect.presets[0] }
         objectPoints = []
         clearSelection()
+        if zoomed {
+            // Keep looking at the same part of the photo: the zoom centre turns with it.
+            let c = zoom.center
+            refreshFullSize()
+            zoom.center = ZoomMath.clampedCenter(full: fullSize, viewport: viewport, level: zoom.level,
+                                                 center: clockwise ? CGPoint(x: 1 - c.y, y: c.x) : CGPoint(x: c.y, y: 1 - c.x))
+        }
         requestRender()
         commit(label: clockwise ? "Rotate Right" : "Rotate Left")
     }
