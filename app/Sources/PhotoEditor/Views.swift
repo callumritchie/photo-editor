@@ -127,6 +127,14 @@ struct PhotoEditorApp: App {
                     .keyboardShortcut("v", modifiers: [.command, .shift])
                     .disabled(state.copiedSettings == nil)
                 Divider()
+                // Develop only: turns the photo you are editing.
+                Button("Rotate Left") { state.develop?.rotate(clockwise: false) }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .disabled(state.mode != .single || state.develop == nil)
+                Button("Rotate Right") { state.develop?.rotate(clockwise: true) }
+                    .keyboardShortcut("]", modifiers: .command)
+                    .disabled(state.mode != .single || state.develop == nil)
+                Divider()
                 // ⌘K asks Assist in Develop (where the Ask field is) and opens keywords in Library.
                 if state.mode == .single {
                     Button("Describe an Edit…") { state.askFocusRequest += 1 }

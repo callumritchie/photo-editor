@@ -16,7 +16,7 @@ struct Params {
     tone: vec4<f32>,      // contrast power, white norm, black level, log2(mid grey)
     local: vec4<f32>,     // shadow EV, highlight EV, clarity gain, texture gain
     dims: vec4<u32>,      // source width, height; reduced width, height
-    dims2: vec4<u32>,     // reduction factor, unused, orientation, has curve
+    dims2: vec4<u32>,     // reduction factor, camera (EXIF) orientation for masks, orientation with the user's turns, has curve
     dims3: vec4<u32>,     // output width, height, unused, unused
     haze: vec4<f32>,      // airlight rgb, airlight luminance
     haze2: vec4<f32>,     // omega (dehaze) , beta (add haze), unused, unused
@@ -646,7 +646,7 @@ fn frame_pos(x: u32, y: u32) -> vec2<f32> {
     let sy = f32(y + P.full.w) + 0.5;
     let sw = f32(P.full.x);
     let sh = f32(P.full.y);
-    switch P.dims2.z {
+    switch P.dims2.y {
         case 2u: { return vec2<f32>(sw - sx, sy); }
         case 3u: { return vec2<f32>(sw - sx, sh - sy); }
         case 4u: { return vec2<f32>(sx, sh - sy); }

@@ -813,7 +813,7 @@ impl Gpu {
         let (sev, hev) = tone::local_tone_amounts(s.shadows, s.highlights);
         let use_sh = s.shadows != 0.0 || s.highlights != 0.0;
         let mask_geo = geometry::GeometryParams::for_frame(&s, &f.header, ctx.full_w, ctx.full_h);
-        let mp = MaskParams::new(&s.masks, &s.rasters, mask_geo.frame_w, mask_geo.frame_h);
+        let mp = MaskParams::new(&s.masks, &s.rasters, mask_geo.mframe_w, mask_geo.mframe_h);
         let (use_cl, use_tx) = (
             s.clarity != 0.0 || mp.needs_clarity,
             s.texture != 0.0 || mp.needs_texture,
@@ -957,7 +957,7 @@ impl Gpu {
             dims: [f.width, f.height, g.small_w as u32, g.small_h as u32],
             dims2: [
                 g.factor as u32,
-                0,
+                geo.exif as u32,
                 orientation as u32,
                 curve.is_some() as u32,
             ],

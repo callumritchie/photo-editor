@@ -166,11 +166,37 @@ final class DevelopModel: ObservableObject {
 
     var asShotTemperature: Double { preview?.asShotTemperature ?? 5500 }
     var asShotTint: Double { preview?.asShotTint ?? 0 }
-    /// Width / height of the corrected (oriented, uncropped) frame.
-    var frameAspect: Double {
+    /// Width / height of the camera-oriented, uncropped frame (what masks are measured in).
+    var maskFrameAspect: Double {
         guard let p = preview else { return 1.5 }
         let swap = (5...8).contains(item.orientation) && settings.value[["applyOrientation"][...]] != .bool(false)
         return swap ? Double(p.height) / Double(p.width) : Double(p.width) / Double(p.height)
+    }
+
+    /// Width / height of the corrected (oriented, turned, uncropped) frame, as the crop tool shows it.
+    var frameAspect: Double {
+        settings.cropRotate % 2 == 1 ? 1 / maskFrameAspect : maskFrameAspect
+    }
+
+    /// Turn the photo a quarter clockwise or anticlockwise: one history step. The crop turns with the photo;
+    /// masks stay where they are on the scene.
+    func rotate(clockwise: Bool) {
+        guard preview != nil else { return }
+        settings.cropRotate += clockwise ? 1 : 3
+        settings.crop = settings.crop.rotated(clockwise: clockwise)
+        // A fixed ratio would now be the wrong way round; the photo's own ratio and Free still make sense.
+        if let r = cropAspect.ratio, r != 0 { cropAspect = CropAspect.presets[0] }
+        objectPoints = []
+        clearSelection()
+        if zoomed {
+            // Keep looking at the same part of the photo: the zoom centre turns with it.
+            let c = zoom.center
+            refreshFullSize()
+            zoom.center = ZoomMath.clampedCenter(full: fullSize, viewport: viewport, level: zoom.level,
+                                                 center: clockwise ? CGPoint(x: 1 - c.y, y: c.x) : CGPoint(x: c.y, y: 1 - c.x))
+        }
+        requestRender()
+        commit(label: clockwise ? "Rotate Right" : "Rotate Left")
     }
 
     /// Straighten: set the angle and re-fit the crop to the largest rectangle inside the rotated frame.
@@ -537,6 +563,11 @@ struct DevelopPanel: View {
                 ParamSlider(spec: angle, value: binding(angle), onCommit: { model.commit(label: "Straighten") })
             }
             // auto perspective and crop suggestions (Assist, on device): each is one history step you can undo.
+            HStack(spacing: 6) {
+                Text("Rotate").font(FX.T.caption).foregroundStyle(FX.C.textTertiary)
+                FXIconButton(systemImage: "rotate.left", label: "Rotate Left", shortcut: "⌘[") { model.rotate(clockwise: false) }
+                FXIconButton(systemImage: "rotate.right", label: "Rotate Right", shortcut: "⌘]") { model.rotate(clockwise: true) }
+            }
             HStack(spacing: 6) {
                 Button("Straighten") { model.autoPerspective("level") }
                     .help("Make verticals upright, or the horizon level when there are no verticals")

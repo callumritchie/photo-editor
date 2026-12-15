@@ -7,6 +7,13 @@ struct CropRect: Equatable {
     static let full = CropRect()
     var width: Double { right - left }
     var height: Double { bottom - top }
+
+    /// The same rectangle after the photo turns a quarter clockwise (or back), in fractions of the turned frame.
+    func rotated(clockwise: Bool) -> CropRect {
+        clockwise
+            ? CropRect(left: 1 - bottom, top: left, right: 1 - top, bottom: right)
+            : CropRect(left: top, top: 1 - right, right: bottom, bottom: 1 - left)
+    }
 }
 
 /// Aspect-ratio presets for the crop tool. `nil` ratio = free; 0 = the photo's own ratio.
@@ -42,6 +49,12 @@ extension DevelopSettings {
     var cropAngle: Double {
         get { number("crop.angle") ?? 0 }
         set { setNumber("crop.angle", newValue) }
+    }
+
+    /// Quarter turns clockwise (0...3) on top of the camera's orientation.
+    var cropRotate: Int {
+        get { ((Int((number("crop.rotate") ?? 0).rounded()) % 4) + 4) % 4 }
+        set { setNumber("crop.rotate", Double(((newValue % 4) + 4) % 4)) }
     }
 }
 

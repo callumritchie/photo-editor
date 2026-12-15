@@ -251,6 +251,9 @@ pub struct Crop {
     pub right: f32,
     pub bottom: f32,
     pub angle: f32,
+    /// Quarter turns clockwise (0..3), applied on top of the camera's orientation. The crop and angle
+    /// above are in the turned (displayed) frame; masks stay in the camera-oriented frame.
+    pub rotate: f32,
 }
 
 impl Default for Crop {
@@ -261,6 +264,7 @@ impl Default for Crop {
             right: 1.0,
             bottom: 1.0,
             angle: 0.0,
+            rotate: 0.0,
         }
     }
 }
@@ -481,10 +485,16 @@ impl Settings {
         if c.right - c.left < 0.01 || c.bottom - c.top < 0.01 {
             *c = Crop {
                 angle: c.angle,
+                rotate: c.rotate,
                 ..Crop::default()
             };
         }
         c.angle = c.angle.clamp(-45.0, 45.0);
+        c.rotate = if c.rotate.is_finite() {
+            (c.rotate.round() as i32).rem_euclid(4) as f32
+        } else {
+            0.0
+        };
         let t = &mut self.transform;
         t.vertical = t.vertical.clamp(-100.0, 100.0);
         t.horizontal = t.horizontal.clamp(-100.0, 100.0);
